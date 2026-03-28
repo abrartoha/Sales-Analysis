@@ -1,0 +1,85 @@
+import { readFileSync, existsSync } from "fs";
+import { resolve, dirname } from "path";
+import { fileURLToPath } from "url";
+
+// Load .env manually (no dotenv dependency)
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const envPath = resolve(__dirname, ".env");
+if (existsSync(envPath)) {
+  const lines = readFileSync(envPath, "utf-8").split("\n");
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const idx = trimmed.indexOf("=");
+    if (idx === -1) continue;
+    const key = trimmed.slice(0, idx).trim();
+    const value = trimmed.slice(idx + 1).trim();
+    if (!(key in process.env)) process.env[key] = value;
+  }
+}
+
+import express from "express";
+import cors from "cors";
+import helmet from "helmet";
+import cookieParser from "cookie-parser";
+import authRouter from "./routes/auth.js";
+import staffAuthRouter from "./routes/staffAuth.js";
+import dataRouter from "./routes/data.js";
+import emailRouter from "./routes/email.js";
+import staffRouter from "./routes/staff.js";
+import staffPortalRouter from "./routes/staffPortal.js";
+import rosterRouter from "./routes/roster.js";
+import availabilityRouter from "./routes/availability.js";
+import complianceRouter from "./routes/compliance.js";
+import { generalLimiter } from "./middleware/rateLimiter.js";
+
+const app = express();
+const PORT = process.env.PORT || 5000;
+const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || "http://localhost:5173";
+
+// Security headers
+app.use(helmet());
+
+// CORS — allow frontend origin with credentials (for cookies)
+app.use(
+  cors({
+    origin: CLIENT_ORIGIN,
+    credentials: true,
+  })
+);
+
+app.use(express.json({ limit: "10kb" }));
+app.use(cookieParser());
+
+// Apply general rate limiter to all routes
+app.use(generalLimiter);
+
+// Routes
+app.use("/auth/staff", staffAuthRouter);
+app.use("/auth", authRouter);
+// Specific /api routes must come BEFORE the generic /api dataRouter
+// (dataRouter has a blanket requireAuth that would reject staff tokens)
+app.use("/api/staff-portal", staffPortalRouter);
+app.use("/api/staff", staffRouter);
+app.use("/api/roster", rosterRouter);
+app.use("/api/availability", availabilityRouter);
+app.use("/api/compliance", complianceRouter);
+app.use("/api/email", emailRouter);
+app.use("/api", dataRouter);
+
+// Health check
+app.get("/health", (_req, res) => res.json({ status: "ok" }));
+
+// 404 handler
+app.use((_req, res) => res.status(404).json({ error: "Route not found." }));
+
+// Global error handler
+app.use((err, _req, res, _next) => {
+  console.error(err);
+  res.status(500).json({ error: "Internal server error." });
+});
+
+app.listen(PORT, () => {
+  console.log(`InsightBrew backend running on http://localhost:${PORT}`);
+  console.log(`Default login: admin@insightbrew.com / password123`);
+});

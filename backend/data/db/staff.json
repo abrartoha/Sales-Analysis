@@ -1,0 +1,23 @@
+[
+  {
+    "id": "537254c0-866f-47c2-ba10-7150bae60f8a",
+    "name": "Abrar Hossain Chy Toha",
+    "email": "abrartoha6@gmail.com",
+    "phone": "0472533475",
+    "role": "barista",
+    "employmentType": "casual",
+    "baseHourlyRate": 26,
+    "startDate": "2026-03-26",
+    "tfnLastFour": null,
+    "emergencyContact": {
+      "name": "Arman",
+      "phone": "0430514560"
+    },
+    "notes": "He has 10 years experience",
+    "branch": "CBD",
+    "active": true,
+    "passwordHash": "$2a$12$LiCjBMnTtu7iydfqLTGdJuC3eifsjUE6siIoiBLySfGSSYgXrB/Sa",
+    "createdAt": "2026-03-26T16:56:13.609Z",
+    "updatedAt": "2026-03-26T16:56:27.645Z"
+  }
+]
