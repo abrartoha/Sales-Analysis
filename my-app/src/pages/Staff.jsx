@@ -1,0 +1,483 @@
+import { useState } from "react";
+import {
+  Users, Plus, Edit2, Trash2, Phone, Mail,
+  Briefcase, ChevronDown, ChevronUp, X, Check, AlertCircle,
+  Eye, EyeOff,
+} from "lucide-react";
+import { useApiData } from "../hooks/useApiData";
+import { apiPost, apiPut, apiDelete, apiGet } from "../api/client";
+import { formatCurrency } from "../utils/helpers";
+
+const ROLES = ["barista", "senior-barista", "cashier", "kitchen", "supervisor", "manager", "cleaner"];
+const EMP_TYPES = ["casual", "part-time", "full-time"];
+const BRANCHES = ["CBD", "Fitzroy", "South Yarra"];
+
+const EMPTY_FORM = {
+  name: "", email: "", phone: "", role: "barista",
+  employmentType: "casual", baseHourlyRate: "", startDate: "",
+  tfnLastFour: "", emergencyContactName: "", emergencyContactPhone: "",
+  notes: "", branch: "CBD", password: "",
+};
+
+const EMP_COLORS = {
+  "full-time": "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300",
+  "part-time": "bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300",
+  casual: "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300",
+};
+
+export default function Staff() {
+  const { data: staff, loading, error: fetchError, refetch } = useApiData("/api/staff", []);
+  const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [formError, setFormError] = useState("");
+  const [formLoading, setFormLoading] = useState(false);
+  const [showPw, setShowPw] = useState(false);
+  const [deleteId, setDeleteId] = useState(null);
+  const [search, setSearch] = useState("");
+  const [filterEmp, setFilterEmp] = useState("All");
+  const [expandedId, setExpandedId] = useState(null);
+  const [payData, setPayData] = useState({});
+
+  const filtered = staff
+    .filter((s) => filterEmp === "All" || s.employmentType === filterEmp)
+    .filter((s) =>
+      s.name.toLowerCase().includes(search.toLowerCase()) ||
+      s.email.toLowerCase().includes(search.toLowerCase()) ||
+      s.role.toLowerCase().includes(search.toLowerCase())
+    );
+
+  function openAdd() {
+    setForm(EMPTY_FORM);
+    setEditingId(null);
+    setFormError("");
+    setShowForm(true);
+  }
+
+  function openEdit(member) {
+    setForm({
+      name: member.name,
+      email: member.email,
+      phone: member.phone || "",
+      role: member.role,
+      employmentType: member.employmentType,
+      baseHourlyRate: String(member.baseHourlyRate),
+      startDate: member.startDate || "",
+      tfnLastFour: "",
+      emergencyContactName: member.emergencyContact?.name || "",
+      emergencyContactPhone: member.emergencyContact?.phone || "",
+      notes: member.notes || "",
+      branch: member.branch || "CBD",
+      password: "",
+    });
+    setShowPw(false);
+    setEditingId(member.id);
+    setFormError("");
+    setShowForm(true);
+  }
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    setFormLoading(true);
+    setFormError("");
+    try {
+      const { password, ...rest } = form;
+      const payload = { ...rest, baseHourlyRate: parseFloat(form.baseHourlyRate) };
+
+      if (editingId) {
+        await apiPut(`/api/staff/${editingId}`, payload);
+        if (password) {
+          await apiPut(`/api/staff/${editingId}/password`, { password });
+        }
+      } else {
+        await apiPost("/api/staff", { ...payload, password: password || undefined });
+      }
+      setShowForm(false);
+      refetch();
+    } catch (err) {
+      setFormError(err.message || "Failed to save staff member.");
+    } finally {
+      setFormLoading(false);
+    }
+  }
+
+  async function handleDelete(id) {
+    try {
+      await apiDelete(`/api/staff/${id}`);
+      setDeleteId(null);
+      refetch();
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  async function loadPaySummary(id) {
+    if (expandedId === id) { setExpandedId(null); return; }
+    setExpandedId(id);
+    if (payData[id]) return;
+    try {
+      // Default to last 30 days
+      const end = new Date().toISOString().slice(0, 10);
+      const start = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+      const data = await apiGet(`/api/staff/${id}/pay?startDate=${start}&endDate=${end}`);
+      setPayData((p) => ({ ...p, [id]: data }));
+    } catch {
+      setPayData((p) => ({ ...p, [id]: null }));
+    }
+  }
+
+  const totalPayroll = staff.reduce((s, m) => s + m.baseHourlyRate * (
+    m.employmentType === "full-time" ? 38 : m.employmentType === "part-time" ? 25 : 20
+  ), 0);
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Staff Management</h1>
+          <p className="text-sm text-gray-500 dark:text-slate-400">
+            {staff.length} active staff · Estimated weekly payroll: {formatCurrency(totalPayroll)}
+          </p>
+        </div>
+        <button
+          onClick={openAdd}
+          className="flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 transition-colors"
+        >
+          <Plus size={16} className="mr-2" /> Add Staff Member
+        </button>
+      </div>
+
+      {/* Summary Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {[
+          { label: "Total Staff", value: staff.length, icon: Users, color: "text-blue-600" },
+          { label: "Full-Time", value: staff.filter((s) => s.employmentType === "full-time").length, icon: Briefcase, color: "text-green-600" },
+          { label: "Part-Time", value: staff.filter((s) => s.employmentType === "part-time").length, icon: Briefcase, color: "text-purple-600" },
+          { label: "Casual", value: staff.filter((s) => s.employmentType === "casual").length, icon: Briefcase, color: "text-amber-600" },
+        ].map((card) => (
+          <div key={card.label} className="bg-white dark:bg-slate-800 p-4 rounded-xl border border-gray-200 dark:border-slate-700 shadow-sm">
+            <div className="flex items-center justify-between">
+              <p className="text-xs text-gray-500 dark:text-slate-400 uppercase font-medium">{card.label}</p>
+              <card.icon size={18} className={card.color} />
+            </div>
+            <p className="text-2xl font-bold text-gray-900 dark:text-white mt-1">{card.value}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* Filters */}
+      <div className="flex flex-col sm:flex-row flex-wrap gap-3">
+        <input
+          type="text"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search by name, email or role…"
+          className="px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-gray-800 dark:text-white w-full sm:w-64"
+        />
+        <div className="flex bg-gray-100 dark:bg-slate-700 rounded-lg p-1">
+          {["All", ...EMP_TYPES].map((t) => (
+            <button
+              key={t}
+              onClick={() => setFilterEmp(t)}
+              className={`px-3 py-1.5 text-xs font-medium rounded-md capitalize transition-colors ${
+                filterEmp === t ? "bg-white dark:bg-slate-600 text-gray-900 dark:text-white shadow-sm" : "text-gray-600 dark:text-slate-400"
+              }`}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Staff Table */}
+      {loading ? (
+        <div className="text-center py-12 text-gray-500 dark:text-slate-400">Loading staff…</div>
+      ) : fetchError ? (
+        <div className="text-center py-12 text-red-500">{fetchError}</div>
+      ) : filtered.length === 0 ? (
+        <div className="text-center py-12">
+          <Users size={40} className="mx-auto text-gray-300 dark:text-slate-600 mb-3" />
+          <p className="text-gray-500 dark:text-slate-400">
+            {staff.length === 0 ? "No staff added yet. Click 'Add Staff Member' to get started." : "No staff match your search."}
+          </p>
+        </div>
+      ) : (
+        <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 shadow-sm overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="bg-gray-50 dark:bg-slate-700 border-b border-gray-200 dark:border-slate-600">
+                  <th className="text-left py-3 px-4 font-medium text-gray-500 dark:text-slate-400">Name</th>
+                  <th className="text-left py-3 px-4 font-medium text-gray-500 dark:text-slate-400">Role</th>
+                  <th className="text-left py-3 px-4 font-medium text-gray-500 dark:text-slate-400">Type</th>
+                  <th className="text-left py-3 px-4 font-medium text-gray-500 dark:text-slate-400">Branch</th>
+                  <th className="text-right py-3 px-4 font-medium text-gray-500 dark:text-slate-400">Base Rate</th>
+                  <th className="text-left py-3 px-4 font-medium text-gray-500 dark:text-slate-400">Started</th>
+                  <th className="text-center py-3 px-4 font-medium text-gray-500 dark:text-slate-400">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((member) => (
+                  <>
+                    <tr
+                      key={member.id}
+                      className="border-b border-gray-100 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700/50"
+                    >
+                      <td className="py-3 px-4">
+                        <div>
+                          <p className="font-medium text-gray-900 dark:text-white">{member.name}</p>
+                          <p className="text-xs text-gray-500 dark:text-slate-400 flex items-center gap-1">
+                            <Mail size={10} /> {member.email}
+                          </p>
+                          {member.phone && (
+                            <p className="text-xs text-gray-500 dark:text-slate-400 flex items-center gap-1">
+                              <Phone size={10} /> {member.phone}
+                            </p>
+                          )}
+                        </div>
+                      </td>
+                      <td className="py-3 px-4 capitalize text-gray-700 dark:text-slate-300">
+                        {member.role.replace("-", " ")}
+                      </td>
+                      <td className="py-3 px-4">
+                        <span className={`px-2 py-1 rounded text-xs font-medium capitalize ${EMP_COLORS[member.employmentType]}`}>
+                          {member.employmentType}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 text-gray-700 dark:text-slate-300">{member.branch}</td>
+                      <td className="py-3 px-4 text-right font-medium text-gray-900 dark:text-white">
+                        {formatCurrency(member.baseHourlyRate)}/hr
+                      </td>
+                      <td className="py-3 px-4 text-gray-500 dark:text-slate-400">
+                        {member.startDate || "—"}
+                      </td>
+                      <td className="py-3 px-4 text-center">
+                        <div className="flex items-center justify-center gap-1">
+                          <button
+                            onClick={() => loadPaySummary(member.id)}
+                            title="View pay summary"
+                            className="p-1.5 text-gray-400 hover:text-blue-600 rounded"
+                          >
+                            {expandedId === member.id ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                          </button>
+                          <button
+                            onClick={() => openEdit(member)}
+                            title="Edit"
+                            className="p-1.5 text-gray-400 hover:text-blue-600 rounded"
+                          >
+                            <Edit2 size={16} />
+                          </button>
+                          <button
+                            onClick={() => setDeleteId(member.id)}
+                            title="Deactivate"
+                            className="p-1.5 text-gray-400 hover:text-red-500 rounded"
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                    {expandedId === member.id && (
+                      <tr key={`${member.id}-pay`} className="bg-blue-50 dark:bg-slate-700/30">
+                        <td colSpan={7} className="px-4 py-3">
+                          {payData[member.id] === undefined ? (
+                            <p className="text-sm text-gray-500 dark:text-slate-400">Loading pay data…</p>
+                          ) : payData[member.id] === null ? (
+                            <p className="text-sm text-red-500">Could not load pay data.</p>
+                          ) : (
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                              <div>
+                                <p className="text-xs text-gray-500 dark:text-slate-400">Total Shifts</p>
+                                <p className="font-bold text-gray-900 dark:text-white">{payData[member.id].summary.totalShifts}</p>
+                              </div>
+                              <div>
+                                <p className="text-xs text-gray-500 dark:text-slate-400">Total Hours</p>
+                                <p className="font-bold text-gray-900 dark:text-white">{payData[member.id].summary.totalHours}h</p>
+                              </div>
+                              <div>
+                                <p className="text-xs text-gray-500 dark:text-slate-400">Ordinary Pay</p>
+                                <p className="font-bold text-gray-900 dark:text-white">{formatCurrency(payData[member.id].summary.totalOrdinaryPay)}</p>
+                              </div>
+                              <div>
+                                <p className="text-xs text-gray-500 dark:text-slate-400">Gross (incl. penalties)</p>
+                                <p className="font-bold text-green-600">{formatCurrency(payData[member.id].summary.totalGross)}</p>
+                              </div>
+                            </div>
+                          )}
+                          {payData[member.id] === undefined && null}
+                        </td>
+                      </tr>
+                    )}
+                  </>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Add/Edit Modal */}
+      {showForm && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-800 rounded-xl shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-slate-700">
+              <h2 className="text-lg font-bold text-gray-900 dark:text-white">
+                {editingId ? "Edit Staff Member" : "Add Staff Member"}
+              </h2>
+              <button onClick={() => setShowForm(false)} className="p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg">
+                <X size={18} />
+              </button>
+            </div>
+            <form onSubmit={handleSubmit} className="p-6 space-y-4">
+              {formError && (
+                <div className="flex items-center gap-2 p-3 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 rounded-lg text-sm">
+                  <AlertCircle size={16} /> {formError}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">Full Name *</label>
+                  <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white" />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">Email *</label>
+                  <input required type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })}
+                    disabled={!!editingId}
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white disabled:opacity-50" />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">Phone (AU format)</label>
+                  <input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                    placeholder="0412 345 678"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white" />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">Role *</label>
+                  <select required value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white capitalize">
+                    {ROLES.map((r) => <option key={r} value={r}>{r.replace("-", " ")}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">Employment Type *</label>
+                  <select required value={form.employmentType} onChange={(e) => setForm({ ...form, employmentType: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white capitalize">
+                    {EMP_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                    Base Hourly Rate (AUD) * <span className="text-gray-400">(min. $23.23)</span>
+                  </label>
+                  <input required type="number" step="0.01" min="23.23" value={form.baseHourlyRate}
+                    onChange={(e) => setForm({ ...form, baseHourlyRate: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white" />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">Branch</label>
+                  <select value={form.branch} onChange={(e) => setForm({ ...form, branch: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white">
+                    {BRANCHES.map((b) => <option key={b} value={b}>{b}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">Start Date</label>
+                  <input type="date" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white" />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">TFN (last 4 digits only)</label>
+                  <input maxLength={4} value={form.tfnLastFour} onChange={(e) => setForm({ ...form, tfnLastFour: e.target.value.replace(/\D/g, "") })}
+                    placeholder="e.g. 1234"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white" />
+                </div>
+              </div>
+
+              <div className="border-t border-gray-200 dark:border-slate-700 pt-4">
+                <p className="text-xs font-medium text-gray-700 dark:text-slate-300 mb-3">Emergency Contact</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <input placeholder="Name" value={form.emergencyContactName}
+                    onChange={(e) => setForm({ ...form, emergencyContactName: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white" />
+                  <input placeholder="Phone" value={form.emergencyContactPhone}
+                    onChange={(e) => setForm({ ...form, emergencyContactPhone: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white" />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">Notes</label>
+                <textarea rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                  placeholder="Any notes about this staff member…"
+                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white resize-none" />
+              </div>
+
+              {/* Portal Password */}
+              <div className="border-t border-gray-200 dark:border-slate-700 pt-4">
+                <p className="text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">Staff Portal Password</p>
+                <p className="text-xs text-gray-400 dark:text-slate-500 mb-3">
+                  {editingId
+                    ? "Leave blank to keep existing password. Enter a new one to change it."
+                    : "Set a password so this staff member can log in to the staff portal."}
+                </p>
+                <div className="relative">
+                  <input
+                    type={showPw ? "text" : "password"}
+                    value={form.password}
+                    onChange={(e) => setForm({ ...form, password: e.target.value })}
+                    placeholder={editingId ? "New password (min. 8 chars)" : "Set portal password (min. 8 chars)"}
+                    minLength={form.password ? 8 : undefined}
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white pr-10"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPw((v) => !v)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-slate-200"
+                  >
+                    {showPw ? <EyeOff size={15} /> : <Eye size={15} />}
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex gap-3 pt-2">
+                <button type="button" onClick={() => setShowForm(false)}
+                  className="flex-1 py-2.5 border border-gray-300 dark:border-slate-600 text-gray-700 dark:text-slate-300 rounded-lg text-sm hover:bg-gray-50 dark:hover:bg-slate-700">
+                  Cancel
+                </button>
+                <button type="submit" disabled={formLoading}
+                  className="flex-1 py-2.5 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 disabled:opacity-50 flex items-center justify-center gap-2">
+                  {formLoading ? "Saving…" : <><Check size={16} /> {editingId ? "Save Changes" : "Add Staff Member"}</>}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirm */}
+      {deleteId && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-800 rounded-xl shadow-xl p-6 max-w-sm w-full">
+            <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-2">Deactivate Staff Member?</h3>
+            <p className="text-sm text-gray-600 dark:text-slate-400 mb-6">
+              This staff member will be marked inactive and removed from future roster selections. Their records are preserved.
+            </p>
+            <div className="flex gap-3">
+              <button onClick={() => setDeleteId(null)}
+                className="flex-1 py-2 border border-gray-300 dark:border-slate-600 rounded-lg text-sm text-gray-700 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700">
+                Cancel
+              </button>
+              <button onClick={() => handleDelete(deleteId)}
+                className="flex-1 py-2 bg-red-600 text-white rounded-lg text-sm hover:bg-red-700">
+                Deactivate
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
