@@ -22,6 +22,8 @@ import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
+import bcrypt from "bcryptjs";
+import { query } from "./data/db.js";
 import authRouter from "./routes/auth.js";
 import staffAuthRouter from "./routes/staffAuth.js";
 import dataRouter from "./routes/data.js";
@@ -31,7 +33,12 @@ import staffPortalRouter from "./routes/staffPortal.js";
 import rosterRouter from "./routes/roster.js";
 import availabilityRouter from "./routes/availability.js";
 import complianceRouter from "./routes/compliance.js";
+import financeRouter from "./routes/finance.js";
+import inventoryRouter from "./routes/inventory.js";
+import suggestionsRouter from "./routes/suggestions.js";
+import chatRouter from "./routes/chat.js";
 import { generalLimiter } from "./middleware/rateLimiter.js";
+import { startScheduler } from "./ai/scheduler.js";
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -58,13 +65,16 @@ app.use(generalLimiter);
 app.use("/auth/staff", staffAuthRouter);
 app.use("/auth", authRouter);
 // Specific /api routes must come BEFORE the generic /api dataRouter
-// (dataRouter has a blanket requireAuth that would reject staff tokens)
 app.use("/api/staff-portal", staffPortalRouter);
 app.use("/api/staff", staffRouter);
 app.use("/api/roster", rosterRouter);
 app.use("/api/availability", availabilityRouter);
 app.use("/api/compliance", complianceRouter);
+app.use("/api/finance", financeRouter);
+app.use("/api/inventory", inventoryRouter);
 app.use("/api/email", emailRouter);
+app.use("/api/suggestions", suggestionsRouter);
+app.use("/api/chat", chatRouter);
 app.use("/api", dataRouter);
 
 // Health check
@@ -79,7 +89,27 @@ app.use((err, _req, res, _next) => {
   res.status(500).json({ error: "Internal server error." });
 });
 
-app.listen(PORT, () => {
-  console.log(`InsightBrew backend running on http://localhost:${PORT}`);
-  console.log(`Default login: admin@insightbrew.com / password123`);
+// Seed default admin user if not exists
+async function seedAdmin() {
+  try {
+    const { rows } = await query("SELECT id FROM users WHERE email = $1", ["admin@insightbrew.com"]);
+    if (!rows.length) {
+      const hash = await bcrypt.hash("password123", 12);
+      await query(
+        "INSERT INTO users (name, email, password_hash, role) VALUES ($1, $2, $3, $4)",
+        ["Admin", "admin@insightbrew.com", hash, "admin"]
+      );
+      console.log("Seeded default admin: admin@insightbrew.com / password123");
+    }
+  } catch (err) {
+    console.error("Failed to seed admin:", err.message);
+  }
+}
+
+seedAdmin().then(() => {
+  app.listen(PORT, () => {
+    console.log(`InsightBrew backend running on http://localhost:${PORT}`);
+    console.log(`Default login: admin@insightbrew.com / password123`);
+    startScheduler();
+  });
 });

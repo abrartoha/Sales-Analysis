@@ -1,8 +1,8 @@
 import { useState } from "react";
 import {
-  Users, Plus, Edit2, Trash2, Phone, Mail,
+  Users, Plus, Edit2, Trash2, Phone, Mail, Search,
   Briefcase, ChevronDown, ChevronUp, X, Check, AlertCircle,
-  Eye, EyeOff,
+  Eye, EyeOff, UserX, Clock, DollarSign,
 } from "lucide-react";
 import { useApiData } from "../hooks/useApiData";
 import { apiPost, apiPut, apiDelete, apiGet } from "../api/client";
@@ -38,6 +38,10 @@ export default function Staff() {
   const [filterEmp, setFilterEmp] = useState("All");
   const [expandedId, setExpandedId] = useState(null);
   const [payData, setPayData] = useState({});
+  const [showInactive, setShowInactive] = useState(false);
+  const [inactiveStaff, setInactiveStaff] = useState([]);
+  const [inactiveLoading, setInactiveLoading] = useState(false);
+  const [inactiveSearch, setInactiveSearch] = useState("");
 
   const filtered = staff
     .filter((s) => filterEmp === "All" || s.employmentType === filterEmp)
@@ -126,6 +130,17 @@ export default function Staff() {
     }
   }
 
+  async function toggleInactive() {
+    if (showInactive) { setShowInactive(false); return; }
+    setShowInactive(true);
+    setInactiveLoading(true);
+    try {
+      const data = await apiGet("/api/staff/inactive");
+      setInactiveStaff(data);
+    } catch { setInactiveStaff([]); }
+    finally { setInactiveLoading(false); }
+  }
+
   const totalPayroll = staff.reduce((s, m) => s + m.baseHourlyRate * (
     m.employmentType === "full-time" ? 38 : m.employmentType === "part-time" ? 25 : 20
   ), 0);
@@ -140,13 +155,88 @@ export default function Staff() {
             {staff.length} active staff · Estimated weekly payroll: {formatCurrency(totalPayroll)}
           </p>
         </div>
-        <button
-          onClick={openAdd}
-          className="flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 transition-colors"
-        >
-          <Plus size={16} className="mr-2" /> Add Staff Member
-        </button>
+        <div className="flex gap-2">
+          <button onClick={toggleInactive}
+            className={`flex items-center px-3 py-2 border rounded-lg text-sm transition-colors ${
+              showInactive ? "border-red-300 dark:border-red-700 text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20" : "border-gray-300 dark:border-slate-600 text-gray-700 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700"
+            }`}>
+            <UserX size={16} className="mr-1.5" /> {showInactive ? "Hide Past Staff" : "Past Staff"}
+          </button>
+          <button onClick={openAdd}
+            className="flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 transition-colors">
+            <Plus size={16} className="mr-2" /> Add Staff Member
+          </button>
+        </div>
       </div>
+
+      {/* Past Staff Section */}
+      {showInactive && (
+        <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 shadow-sm overflow-hidden">
+          <div className="px-5 py-4 border-b border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-700/50">
+            <h2 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+              <UserX size={16} className="text-red-500" /> Past Staff Members
+            </h2>
+            <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">Deactivated staff and their work history</p>
+          </div>
+          <div className="px-5 py-3 border-b border-gray-200 dark:border-slate-700">
+            <div className="relative">
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+              <input value={inactiveSearch} onChange={(e) => setInactiveSearch(e.target.value)}
+                placeholder="Search past staff by name, email, or phone…"
+                className="w-full pl-9 pr-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-gray-800 dark:text-white" />
+            </div>
+          </div>
+          {inactiveLoading ? (
+            <div className="py-12 text-center text-gray-400 dark:text-slate-500 text-sm">Loading…</div>
+          ) : inactiveStaff.length === 0 ? (
+            <div className="py-12 text-center">
+              <UserX size={32} className="mx-auto text-gray-300 dark:text-slate-600 mb-2" />
+              <p className="text-gray-500 dark:text-slate-400 text-sm">No past staff members.</p>
+            </div>
+          ) : (
+            <div className="divide-y divide-gray-100 dark:divide-slate-700">
+              {inactiveStaff.filter((s) => {
+                if (!inactiveSearch) return true;
+                const term = inactiveSearch.toLowerCase();
+                return s.name?.toLowerCase().includes(term) || s.email?.toLowerCase().includes(term) || s.phone?.toLowerCase().includes(term);
+              }).map((s) => (
+                <div key={s.id} className="px-5 py-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                    <div className="flex-1 min-w-0">
+                      <p className="font-semibold text-gray-900 dark:text-white">{s.name}</p>
+                      <p className="text-xs text-gray-500 dark:text-slate-400 flex items-center gap-1"><Mail size={10} /> {s.email}</p>
+                      <div className="flex flex-wrap gap-2 mt-1">
+                        <span className={`px-2 py-0.5 rounded text-xs font-medium capitalize ${EMP_COLORS[s.employmentType] || ""}`}>{s.employmentType}</span>
+                        <span className="text-xs text-gray-500 dark:text-slate-400 capitalize">{s.role?.replace("-", " ")}</span>
+                        <span className="text-xs text-gray-400 dark:text-slate-500">{s.branch}</span>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-3 gap-4 text-center">
+                      <div>
+                        <p className="text-xs text-gray-500 dark:text-slate-400">Shifts</p>
+                        <p className="text-lg font-bold text-gray-900 dark:text-white">{s.totalShifts}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-500 dark:text-slate-400 flex items-center justify-center gap-0.5"><Clock size={10} /> Hours</p>
+                        <p className="text-lg font-bold text-gray-900 dark:text-white">{s.totalHours}h</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-500 dark:text-slate-400 flex items-center justify-center gap-0.5"><DollarSign size={10} /> Est. Pay</p>
+                        <p className="text-lg font-bold text-green-600">{formatCurrency(s.estimatedPay)}</p>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-3 text-xs text-gray-400 dark:text-slate-500">
+                    <span>Rate: {formatCurrency(s.baseHourlyRate)}/hr</span>
+                    {s.startDate && <span>Started: {s.startDate}</span>}
+                    {s.deactivatedAt && <span>Deactivated: {new Date(s.deactivatedAt).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" })}</span>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Summary Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">

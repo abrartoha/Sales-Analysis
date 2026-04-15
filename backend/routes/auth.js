@@ -1,12 +1,7 @@
 import { Router } from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import {
-  findUserByEmail,
-  findUserById,
-  createUser,
-  refreshTokens,
-} from "../data/store.js";
+import { query } from "../data/db.js";
 import { authLimiter } from "../middleware/rateLimiter.js";
 
 const router = Router();
@@ -22,7 +17,7 @@ const COOKIE_OPTIONS = {
   httpOnly: true,
   sameSite: "strict",
   secure: process.env.NODE_ENV === "production",
-  maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days in ms
+  maxAge: 7 * 24 * 60 * 60 * 1000,
 };
 
 function issueTokens(user) {
@@ -35,106 +30,92 @@ function issueTokens(user) {
 // POST /auth/login
 router.post("/login", authLimiter, async (req, res) => {
   const { email, password } = req.body;
+  if (!email || !password) return res.status(400).json({ error: "Email and password are required." });
 
-  if (!email || !password) {
-    return res.status(400).json({ error: "Email and password are required." });
+  try {
+    const { rows } = await query("SELECT * FROM users WHERE email = $1", [email.toLowerCase()]);
+    const user = rows[0];
+    if (!user || !(await bcrypt.compare(password, user.password_hash))) {
+      return res.status(401).json({ error: "Invalid email or password." });
+    }
+    const { accessToken, refreshToken } = issueTokens(user);
+    res.cookie("refreshToken", refreshToken, COOKIE_OPTIONS);
+    return res.json({
+      accessToken,
+      user: { id: user.id, name: user.name, email: user.email, role: user.role },
+    });
+  } catch (err) {
+    console.error("Login error:", err.message);
+    return res.status(500).json({ error: "Internal server error." });
   }
-
-  const user = findUserByEmail(email);
-  if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
-    return res.status(401).json({ error: "Invalid email or password." });
-  }
-
-  const { accessToken, refreshToken } = issueTokens(user);
-  refreshTokens.add(refreshToken);
-
-  res.cookie("refreshToken", refreshToken, COOKIE_OPTIONS);
-  return res.json({
-    accessToken,
-    user: { id: user.id, name: user.name, email: user.email, role: user.role },
-  });
 });
 
 // POST /auth/register
 router.post("/register", authLimiter, async (req, res) => {
   const { name, email, password } = req.body;
-
-  if (!name || !email || !password) {
-    return res.status(400).json({ error: "Name, email, and password are required." });
-  }
-  if (password.length < 8) {
-    return res.status(400).json({ error: "Password must be at least 8 characters." });
-  }
-  if (findUserByEmail(email)) {
-    return res.status(409).json({ error: "An account with that email already exists." });
-  }
-
-  const user = createUser({ name, email, password });
-  const { accessToken, refreshToken } = issueTokens(user);
-  refreshTokens.add(refreshToken);
-
-  res.cookie("refreshToken", refreshToken, COOKIE_OPTIONS);
-  return res.status(201).json({
-    accessToken,
-    user: { id: user.id, name: user.name, email: user.email, role: user.role },
-  });
-});
-
-// POST /auth/refresh  — uses httpOnly cookie
-router.post("/refresh", (req, res) => {
-  const token = req.cookies?.refreshToken;
-
-  if (!token) {
-    return res.status(401).json({ error: "Refresh token not found." });
-  }
+  if (!name || !email || !password) return res.status(400).json({ error: "Name, email, and password are required." });
+  if (password.length < 8) return res.status(400).json({ error: "Password must be at least 8 characters." });
 
   try {
-    // JWT signature + expiry is the source of truth — the in-memory Set is
-    // not checked here because it gets wiped on server restart, which would
-    // invalidate perfectly valid tokens every time the server restarts.
+    const existing = await query("SELECT id FROM users WHERE email = $1", [email.toLowerCase()]);
+    if (existing.rows.length) return res.status(409).json({ error: "An account with that email already exists." });
+
+    const passwordHash = await bcrypt.hash(password, 12);
+    const { rows } = await query(
+      "INSERT INTO users (name, email, password_hash, role) VALUES ($1, $2, $3, $4) RETURNING *",
+      [name, email.toLowerCase(), passwordHash, "admin"]
+    );
+    const user = rows[0];
+    const { accessToken, refreshToken } = issueTokens(user);
+    res.cookie("refreshToken", refreshToken, COOKIE_OPTIONS);
+    return res.status(201).json({
+      accessToken,
+      user: { id: user.id, name: user.name, email: user.email, role: user.role },
+    });
+  } catch (err) {
+    console.error("Register error:", err.message);
+    return res.status(500).json({ error: "Internal server error." });
+  }
+});
+
+// POST /auth/refresh
+router.post("/refresh", async (req, res) => {
+  const token = req.cookies?.refreshToken;
+  if (!token) return res.status(401).json({ error: "Refresh token not found." });
+
+  try {
     const payload = jwt.verify(token, REFRESH_TOKEN_SECRET);
-    const user = findUserById(payload.sub);
-    if (!user) {
-      return res.status(403).json({ error: "User not found." });
-    }
+    const { rows } = await query("SELECT * FROM users WHERE id = $1", [payload.sub]);
+    if (!rows.length) return res.status(403).json({ error: "User not found." });
 
-    // Rotate refresh token
-    refreshTokens.delete(token);
+    const user = rows[0];
     const { accessToken, refreshToken: newRefreshToken } = issueTokens(user);
-    refreshTokens.add(newRefreshToken);
-
     res.cookie("refreshToken", newRefreshToken, COOKIE_OPTIONS);
     return res.json({
       accessToken,
       user: { id: user.id, name: user.name, email: user.email, role: user.role },
     });
   } catch {
-    refreshTokens.delete(token);
     res.clearCookie("refreshToken");
     return res.status(403).json({ error: "Refresh token expired or invalid." });
   }
 });
 
 // POST /auth/logout
-router.post("/logout", (req, res) => {
-  const token = req.cookies?.refreshToken;
-  if (token) {
-    refreshTokens.delete(token);
-  }
+router.post("/logout", (_req, res) => {
   res.clearCookie("refreshToken");
   return res.json({ message: "Logged out successfully." });
 });
 
-// GET /auth/me  — validate current access token
-router.get("/me", (req, res) => {
+// GET /auth/me
+router.get("/me", async (req, res) => {
   const authHeader = req.headers.authorization;
-  if (!authHeader?.startsWith("Bearer ")) {
-    return res.status(401).json({ error: "No token." });
-  }
+  if (!authHeader?.startsWith("Bearer ")) return res.status(401).json({ error: "No token." });
   try {
     const payload = jwt.verify(authHeader.slice(7), ACCESS_TOKEN_SECRET);
-    const user = findUserById(payload.sub);
-    if (!user) return res.status(401).json({ error: "User not found." });
+    const { rows } = await query("SELECT * FROM users WHERE id = $1", [payload.sub]);
+    if (!rows.length) return res.status(401).json({ error: "User not found." });
+    const user = rows[0];
     return res.json({ id: user.id, name: user.name, email: user.email, role: user.role });
   } catch {
     return res.status(401).json({ error: "Invalid token." });

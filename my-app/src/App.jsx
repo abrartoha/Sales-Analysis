@@ -11,7 +11,6 @@ import Inventory from "./pages/Inventory";
 import Customers from "./pages/Customers";
 import AIInsights from "./pages/AIInsights";
 import Chat from "./pages/Chat";
-import Alerts from "./pages/Alerts";
 import Reports from "./pages/Reports";
 import Invoices from "./pages/Invoices";
 import Marketing from "./pages/Marketing";
@@ -19,6 +18,7 @@ import Branches from "./pages/Branches";
 import Staff from "./pages/Staff";
 import Roster from "./pages/Roster";
 import Compliance from "./pages/Compliance";
+import BusinessOverview from "./pages/BusinessOverview";
 import AvailabilityAdmin from "./pages/AvailabilityAdmin";
 import AvailabilityForm from "./pages/AvailabilityForm";
 import Login from "./pages/Login";
@@ -50,7 +50,6 @@ function AppLayout() {
               <Route path="/customers" element={<Customers />} />
               <Route path="/ai-insights" element={<AIInsights />} />
               <Route path="/chat" element={<Chat />} />
-              <Route path="/alerts" element={<Alerts />} />
               <Route path="/reports" element={<Reports />} />
               <Route path="/invoices" element={<Invoices />} />
               <Route path="/marketing" element={<Marketing />} />
@@ -59,6 +58,7 @@ function AppLayout() {
               <Route path="/roster" element={<Roster />} />
               <Route path="/compliance" element={<Compliance />} />
               <Route path="/availability" element={<AvailabilityAdmin />} />
+              <Route path="/business-overview" element={<BusinessOverview />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </div>

@@ -9,7 +9,6 @@ import {
   Package,
   FileText,
   BarChart3,
-  Bell,
   MessageSquare,
   Store,
   Megaphone,
@@ -20,6 +19,7 @@ import {
   CalendarDays,
   ShieldCheck,
   ClipboardList,
+  Wallet,
 } from "lucide-react";
 
 const navGroups = [
@@ -52,6 +52,7 @@ const navGroups = [
   {
     label: "Finance & Compliance",
     items: [
+      { path: "/business-overview", icon: Wallet, label: "Business Overview" },
       { path: "/compliance", icon: ShieldCheck, label: "Compliance & Tax" },
       { path: "/invoices", icon: FileText, label: "Invoices" },
       { path: "/reports", icon: FileText, label: "Reports" },
@@ -61,12 +62,6 @@ const navGroups = [
     label: "Marketing",
     items: [
       { path: "/marketing", icon: Megaphone, label: "Marketing" },
-    ],
-  },
-  {
-    label: "System",
-    items: [
-      { path: "/alerts", icon: Bell, label: "Alerts", badge: true },
     ],
   },
 ];

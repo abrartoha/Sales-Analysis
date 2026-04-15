@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import {
   Calendar, ChevronLeft, ChevronRight, Plus, Send,
   DollarSign, Clock, Pencil, X, Check, AlertCircle, RefreshCw,
-  Mail, Star,
+  Star,
 } from "lucide-react";
 import { useApiData } from "../hooks/useApiData";
 import { apiPost, apiPut, apiDelete, apiGet } from "../api/client";
@@ -71,11 +71,6 @@ export default function Roster() {
   const [sendingEmail, setSendingEmail] = useState(false);
   const [sendResult, setSendResult] = useState(null);
 
-  const [availModal, setAvailModal] = useState(false);
-  const [availWeek, setAvailWeek] = useState("");
-  const [availMsg, setAvailMsg] = useState("");
-  const [availSending, setAvailSending] = useState(false);
-  const [availResult, setAvailResult] = useState(null);
 
   // Shift modal state
   // null | { mode:'add', date } | { mode:'edit', date, shiftId, staffId, staffName }
@@ -199,24 +194,6 @@ export default function Roster() {
     }
   }
 
-  async function handleRequestAvailability() {
-    if (!availWeek) return;
-    setAvailSending(true);
-    setAvailResult(null);
-    try {
-      const staffIds = staffList.map((s) => s.id);
-      const result = await apiPost("/api/availability/request", {
-        staffIds,
-        weekStartDate: availWeek,
-        message: availMsg,
-      });
-      setAvailResult({ ok: true, message: result.message, links: result.formLinks });
-    } catch (err) {
-      setAvailResult({ ok: false, message: err.message });
-    } finally {
-      setAvailSending(false);
-    }
-  }
 
   // Build grid: staff × days
   const shiftsGrid = {};
@@ -241,14 +218,6 @@ export default function Roster() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Roster Planner</h1>
           <p className="text-sm text-gray-500 dark:text-slate-400">Week of {mondayDate} — {weekDates[6]}</p>
-        </div>
-        <div className="flex gap-2 flex-wrap">
-          <button
-            onClick={() => { setAvailModal(true); setAvailWeek(getWeekMonday(weekOffset + 1)); setAvailResult(null); }}
-            className="flex items-center px-3 py-2 border border-gray-300 dark:border-slate-600 text-gray-700 dark:text-slate-300 rounded-lg text-sm hover:bg-gray-50 dark:hover:bg-slate-700"
-          >
-            <Mail size={15} className="mr-1.5" /> Request Availability
-          </button>
         </div>
       </div>
 
@@ -650,48 +619,6 @@ export default function Roster() {
         </div>
       )}
 
-      {/* Request Availability Modal */}
-      {availModal && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-800 rounded-xl shadow-xl w-full max-w-md">
-            <div className="flex items-center justify-between p-5 border-b border-gray-200 dark:border-slate-700">
-              <h2 className="font-bold text-gray-900 dark:text-white">Request Staff Availability</h2>
-              <button onClick={() => { setAvailModal(false); setAvailResult(null); }} className="p-1.5 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg"><X size={16} /></button>
-            </div>
-            <div className="p-5 space-y-4">
-              <p className="text-sm text-gray-600 dark:text-slate-400">
-                Staff will receive an email directing them to the Staff Portal to submit their availability. Make sure each staff member has a portal password set up.
-              </p>
-              <div>
-                <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">Week Starting (Monday) *</label>
-                <input type="date" value={availWeek} onChange={(e) => setAvailWeek(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white" />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">Message to Staff (optional)</label>
-                <textarea rows={3} value={availMsg} onChange={(e) => setAvailMsg(e.target.value)}
-                  placeholder="e.g. Please submit by Friday 5pm"
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white resize-none" />
-              </div>
-
-              {availResult && (
-                <div className={`p-3 rounded-lg text-sm ${availResult.ok ? "bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400" : "bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400"}`}>
-                  <p className="font-semibold">{availResult.ok ? "✓ " : "✗ "}{availResult.message}</p>
-                </div>
-              )}
-
-              <div className="flex gap-3">
-                <button onClick={() => { setAvailModal(false); setAvailResult(null); }}
-                  className="flex-1 py-2.5 border border-gray-300 dark:border-slate-600 text-gray-700 dark:text-slate-300 rounded-lg text-sm">Close</button>
-                <button onClick={handleRequestAvailability} disabled={availSending || !availWeek}
-                  className="flex-1 py-2.5 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 disabled:opacity-50 flex items-center justify-center gap-2">
-                  {availSending ? "Sending…" : <><Mail size={15} /> Send Reminders</>}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
