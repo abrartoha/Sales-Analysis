@@ -1,42 +1,124 @@
+/**
+ * The team.
+ *
+ *   GET    /api/staff                      active staff
+ *   GET    /api/staff/inactive             former staff, with their work history
+ *   GET    /api/staff/roles                roles, employment types, branches, minimum rate
+ *   GET    /api/staff/meta/penalty-rates   award multipliers, for display
+ *   GET    /api/staff/:id
+ *   POST   /api/staff                      add (or bring back) a staff member
+ *   PUT    /api/staff/:id
+ *   PUT    /api/staff/:id/password         set or remove staff-portal access
+ *   DELETE /api/staff/:id                  deactivate; past shifts are kept for payroll
+ *   GET    /api/staff/:id/pay?startDate=&endDate=
+ *
+ * Password hashes and the stored tax-file-number digits never leave this
+ * module: responses carry `hasPortalAccess` and a masked `tfnHint` instead.
+ */
 import { Router } from "express";
-import bcrypt from "bcryptjs";
+import { z } from "zod";
+import { query, withTransaction } from "../db/pool.js";
 import { requireAuth } from "../middleware/auth.js";
-import { query } from "../db/pool.js";
-import { uuidParam } from "../middleware/validate.js";
-import { today } from "../utils/dates.js";
-import { config } from "../config/env.js";
+import { dateString, email, idParams, requiredText, validate } from "../middleware/validate.js";
+import { hashPassword, passwordSchema } from "../services/passwordService.js";
 import { revokeAllSessions } from "../services/tokenService.js";
-import { calculateShiftPay, getPenaltyRatesReference, NATIONAL_MINIMUM_WAGE } from "../utils/penaltyRates.js";
+import { diffDays, today } from "../utils/dates.js";
+import { badRequest, conflict, notFound } from "../utils/httpError.js";
+import { round2 } from "../utils/money.js";
+import { NATIONAL_MINIMUM_WAGE, calculateShiftPay, getPenaltyRatesReference } from "../utils/penaltyRates.js";
 
 const router = Router();
-router.param("id", uuidParam);
 router.use(requireAuth);
 
-const VALID_EMPLOYMENT_TYPES = ["full-time", "part-time", "casual"];
-const VALID_ROLES = ["barista", "senior-barista", "cashier", "kitchen", "supervisor", "manager", "cleaner"];
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PHONE_RE = /^(\+61|0)[0-9]{8,9}$/;
+export const EMPLOYMENT_TYPES = ["full-time", "part-time", "casual"];
+export const STAFF_ROLES = [
+  "barista",
+  "senior-barista",
+  "cashier",
+  "kitchen",
+  "supervisor",
+  "manager",
+  "cleaner",
+];
+const MAX_PAY_PERIOD_DAYS = 366;
 
-function validateStaff(body) {
-  const errors = [];
-  if (!body.name?.trim()) errors.push("Name is required.");
-  if (!body.email?.trim()) errors.push("Email is required.");
-  if (body.email && !EMAIL_RE.test(body.email)) errors.push("Invalid email address.");
-  if (body.phone && !PHONE_RE.test(body.phone.replace(/\s/g, "")))
-    errors.push("Phone must be a valid Australian number (e.g. 0412345678).");
-  if (!VALID_EMPLOYMENT_TYPES.includes(body.employmentType))
-    errors.push(`employmentType must be one of: ${VALID_EMPLOYMENT_TYPES.join(", ")}`);
-  if (!VALID_ROLES.includes(body.role)) errors.push(`role must be one of: ${VALID_ROLES.join(", ")}`);
-  if (typeof body.baseHourlyRate !== "number" || body.baseHourlyRate < 0)
-    errors.push("baseHourlyRate must be a non-negative number.");
-  if (body.baseHourlyRate < NATIONAL_MINIMUM_WAGE)
-    errors.push(
-      `baseHourlyRate must be at least $${NATIONAL_MINIMUM_WAGE.toFixed(2)} (National Minimum Wage from 1 July 2026).`,
-    );
-  return errors;
-}
+/**
+ * Forms send "" for a field left empty. What that means depends on the field:
+ * for details the form always shows (phone, notes) it means "remove this"; for
+ * ones it never pre-fills (the tax file number digits, a password) it means
+ * "no change".
+ */
+const blankAsMissing = (schema) => z.preprocess((value) => (value === "" ? undefined : value), schema);
+const blankAsNull = (schema) => z.preprocess((value) => (value === "" ? null : value), schema);
 
-function sanitise(row) {
+const phone = z
+  .string()
+  .trim()
+  .max(30)
+  .refine(
+    (value) => /^(\+?61|0)\d{8,9}$/.test(value.replace(/[\s()-]/g, "")),
+    "must be an Australian phone number, e.g. 0412 345 678",
+  );
+
+const hourlyRate = z
+  .number("baseHourlyRate must be a number")
+  .finite()
+  .min(
+    NATIONAL_MINIMUM_WAGE,
+    `baseHourlyRate must be at least $${NATIONAL_MINIMUM_WAGE.toFixed(2)}, the National Minimum Wage`,
+  )
+  .max(500)
+  .transform(round2);
+
+const details = {
+  name: requiredText(200, "name"),
+  phone: blankAsNull(phone.nullish()),
+  role: z.enum(STAFF_ROLES, `role must be one of: ${STAFF_ROLES.join(", ")}`),
+  employmentType: z.enum(EMPLOYMENT_TYPES, `employmentType must be one of: ${EMPLOYMENT_TYPES.join(", ")}`),
+  baseHourlyRate: hourlyRate,
+  startDate: blankAsMissing(dateString.nullish()),
+  tfnLastFour: blankAsMissing(
+    z
+      .string()
+      .trim()
+      .regex(/^\d{4}$/, "tfnLastFour must be exactly four digits")
+      .nullish(),
+  ),
+  emergencyContactName: blankAsNull(z.string().trim().max(200).nullish()),
+  emergencyContactPhone: blankAsNull(z.string().trim().max(30).nullish()),
+  notes: blankAsNull(z.string().trim().max(2000).nullish()),
+  branch: blankAsMissing(z.string().trim().max(100).optional()),
+};
+
+const newStaff = z.object({
+  ...details,
+  email,
+  password: blankAsMissing(passwordSchema.optional()),
+});
+
+/** Every field is optional on update: a field that is not sent keeps its stored value, and null removes it. */
+const staffPatch = z.object({
+  ...details,
+  name: details.name.optional(),
+  role: details.role.optional(),
+  employmentType: details.employmentType.optional(),
+  baseHourlyRate: hourlyRate.optional(),
+});
+
+const passwordBody = z.object({ password: blankAsMissing(passwordSchema.nullish()) });
+
+const payQuery = z
+  .object({ startDate: dateString, endDate: dateString })
+  .refine((range) => range.startDate <= range.endDate, {
+    message: "startDate must be on or before endDate",
+    path: ["startDate"],
+  })
+  .refine((range) => diffDays(range.startDate, range.endDate) <= MAX_PAY_PERIOD_DAYS, {
+    message: "the pay period cannot be longer than a year",
+    path: ["endDate"],
+  });
+
+function mapStaff(row) {
   return {
     id: row.id,
     name: row.name,
@@ -44,7 +126,7 @@ function sanitise(row) {
     phone: row.phone,
     role: row.role,
     employmentType: row.employment_type,
-    baseHourlyRate: parseFloat(row.base_hourly_rate),
+    baseHourlyRate: row.base_hourly_rate,
     startDate: row.start_date ?? null,
     emergencyContact: { name: row.emergency_contact_name, phone: row.emergency_contact_phone },
     notes: row.notes,
@@ -57,281 +139,218 @@ function sanitise(row) {
   };
 }
 
-// GET /api/staff
-router.get("/", async (_req, res) => {
-  const { rows } = await query("SELECT * FROM staff WHERE active = TRUE ORDER BY name");
-  res.json(rows.map(sanitise));
-});
-
-// GET /api/staff/inactive — deactivated staff with work history
-router.get("/inactive", async (_req, res) => {
-  const { rows } = await query("SELECT * FROM staff WHERE active = FALSE ORDER BY deactivated_at DESC");
-  const result = [];
-  for (const s of rows) {
-    // Get total shifts and hours from roster_shifts
-    const { rows: shiftStats } = await query(
-      `
-      SELECT COUNT(*) AS total_shifts,
-        COALESCE(SUM(
-          GREATEST(0, (EXTRACT(EPOCH FROM end_time - start_time) / 3600) - (break_minutes::numeric / 60))
-        ), 0) AS total_hours
-      FROM roster_shifts WHERE staff_id = $1`,
-      [s.id],
-    );
-
-    const totalShifts = parseInt(shiftStats[0].total_shifts);
-    const totalHours = parseFloat(parseFloat(shiftStats[0].total_hours).toFixed(2));
-    const estimatedPay = parseFloat((totalHours * parseFloat(s.base_hourly_rate)).toFixed(2));
-
-    result.push({
-      ...sanitise(s),
-      deactivatedAt: s.deactivated_at,
-      totalShifts,
-      totalHours,
-      estimatedPay,
-    });
-  }
-  res.json(result);
-});
-
-// GET /api/staff/roles
-router.get("/roles", async (_req, res) => {
+async function activeBranchCodes() {
   const { rows } = await query("SELECT code FROM branches WHERE active ORDER BY name");
+  return rows.map((row) => row.code);
+}
+
+/** Resolve the branch a staff member works from, defaulting to the first one. */
+async function resolveBranch(requested) {
+  const codes = await activeBranchCodes();
+  if (requested === undefined) {
+    if (!codes.length) throw badRequest("Add a branch before adding staff.");
+    return codes[0];
+  }
+  if (!codes.includes(requested)) throw badRequest("branch is not one of your active branches.");
+  return requested;
+}
+
+async function loadActive(id) {
+  const { rows } = await query("SELECT * FROM staff WHERE id = $1 AND active", [id]);
+  if (!rows.length) throw notFound("Staff member not found.");
+  return rows[0];
+}
+
+router.get("/", async (_req, res) => {
+  const { rows } = await query("SELECT * FROM staff WHERE active ORDER BY name");
+  res.json(rows.map(mapStaff));
+});
+
+router.get("/inactive", async (_req, res) => {
+  const { rows } = await query(
+    `SELECT s.*, COALESCE(h.total_shifts, 0)::int AS total_shifts, COALESCE(h.total_hours, 0)::float8 AS total_hours
+     FROM staff s
+     LEFT JOIN (
+       SELECT staff_id, COUNT(*) AS total_shifts,
+              SUM(GREATEST(0, EXTRACT(EPOCH FROM end_time - start_time) / 3600 - break_minutes / 60.0)) AS total_hours
+       FROM roster_shifts GROUP BY staff_id
+     ) h ON h.staff_id = s.id
+     WHERE NOT s.active
+     ORDER BY s.deactivated_at DESC NULLS LAST, s.name`,
+  );
+  res.json(
+    rows.map((row) => ({
+      ...mapStaff(row),
+      deactivatedAt: row.deactivated_at,
+      totalShifts: row.total_shifts,
+      totalHours: round2(row.total_hours),
+      // Base rate only: an indication, not a payslip.
+      estimatedPay: round2(row.total_hours * row.base_hourly_rate),
+    })),
+  );
+});
+
+router.get("/roles", async (_req, res) => {
   res.json({
-    roles: VALID_ROLES,
-    employmentTypes: VALID_EMPLOYMENT_TYPES,
-    branches: rows.map((row) => row.code),
+    roles: STAFF_ROLES,
+    employmentTypes: EMPLOYMENT_TYPES,
+    branches: await activeBranchCodes(),
     minimumHourlyRate: NATIONAL_MINIMUM_WAGE,
   });
 });
 
-// GET /api/staff/meta/penalty-rates
 router.get("/meta/penalty-rates", (_req, res) => {
   res.json(getPenaltyRatesReference());
 });
 
-// GET /api/staff/:id
-router.get("/:id", async (req, res) => {
-  const { rows } = await query("SELECT * FROM staff WHERE id = $1 AND active = TRUE", [req.params.id]);
-  if (!rows.length) return res.status(404).json({ error: "Staff member not found." });
-  res.json(sanitise(rows[0]));
+router.get("/:id", validate({ params: idParams }), async (req, res) => {
+  res.json(mapStaff(await loadActive(req.valid.params.id)));
 });
 
-// POST /api/staff
-router.post("/", async (req, res) => {
-  const {
-    name,
-    email,
-    phone,
-    role,
-    employmentType,
-    baseHourlyRate,
-    startDate,
-    tfnLastFour,
-    emergencyContactName,
-    emergencyContactPhone,
-    notes,
+router.post("/", validate({ body: newStaff }), async (req, res) => {
+  const body = req.valid.body;
+  const branch = await resolveBranch(body.branch);
+
+  const existing = await query("SELECT id, active FROM staff WHERE lower(email) = $1", [body.email]);
+  if (existing.rows[0]?.active) throw conflict("A staff member with this email already exists.");
+
+  const passwordHash = body.password ? await hashPassword(body.password) : null;
+  const values = [
+    body.name,
+    body.phone ?? null,
+    body.role,
+    body.employmentType,
+    body.baseHourlyRate,
+    body.startDate ?? today(),
+    body.tfnLastFour ?? null,
+    body.emergencyContactName ?? null,
+    body.emergencyContactPhone ?? null,
+    body.notes ?? null,
     branch,
-    password,
-  } = req.body;
+    passwordHash,
+  ];
 
-  const errors = validateStaff({ name, email, phone, role, employmentType, baseHourlyRate });
-  if (password !== undefined && password !== "" && password.length < 8)
-    errors.push("Portal password must be at least 8 characters.");
-  if (errors.length) return res.status(400).json({ error: errors.join(" ") });
-
-  const existing = await query("SELECT id, active FROM staff WHERE email = $1", [email.toLowerCase()]);
-
-  if (existing.rows.length && existing.rows[0].active) {
-    return res.status(409).json({ error: "A staff member with this email already exists." });
-  }
-
-  const passwordHash = password ? await bcrypt.hash(password, config.auth.bcryptRounds) : null;
-
-  // If deactivated staff exists with same email, reactivate with updated details
-  if (existing.rows.length && !existing.rows[0].active) {
-    const { rows } = await query(
-      `
-      UPDATE staff SET name=$2, phone=$3, role=$4, employment_type=$5, base_hourly_rate=$6,
-        start_date=$7, tfn_last_four=$8, emergency_contact_name=$9, emergency_contact_phone=$10,
-        notes=$11, branch=$12, password_hash=COALESCE($13, password_hash),
-        active=TRUE, deactivated_at=NULL
-      WHERE id=$1 RETURNING *`,
-      [
-        existing.rows[0].id,
-        name.trim(),
-        phone?.trim() || null,
-        role,
-        employmentType,
-        parseFloat(baseHourlyRate),
-        startDate || today(),
-        tfnLastFour?.trim() || null,
-        emergencyContactName?.trim() || null,
-        emergencyContactPhone?.trim() || null,
-        notes?.trim() || null,
-        branch || "CBD",
-        passwordHash,
-      ],
-    );
-    return res.status(201).json(sanitise(rows[0]));
-  }
-
-  const { rows } = await query(
-    `
-    INSERT INTO staff (name, email, phone, role, employment_type, base_hourly_rate, start_date,
-      tfn_last_four, emergency_contact_name, emergency_contact_phone, notes, branch, password_hash)
-    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
-    [
-      name.trim(),
-      email.trim().toLowerCase(),
-      phone?.trim() || null,
-      role,
-      employmentType,
-      parseFloat(baseHourlyRate),
-      startDate || today(),
-      tfnLastFour?.trim() || null,
-      emergencyContactName?.trim() || null,
-      emergencyContactPhone?.trim() || null,
-      notes?.trim() || null,
-      branch || "CBD",
-      passwordHash,
-    ],
-  );
-  res.status(201).json(sanitise(rows[0]));
+  // Someone who worked here before comes back under their old record, which
+  // keeps their shift history attached to them.
+  const { rows } = existing.rows.length
+    ? await query(
+        `UPDATE staff
+         SET name = $2, phone = $3, role = $4, employment_type = $5, base_hourly_rate = $6, start_date = $7,
+             tfn_last_four = $8, emergency_contact_name = $9, emergency_contact_phone = $10, notes = $11,
+             branch = $12, password_hash = $13, active = TRUE, deactivated_at = NULL
+         WHERE id = $1 RETURNING *`,
+        [existing.rows[0].id, ...values],
+      )
+    : await query(
+        `INSERT INTO staff (email, name, phone, role, employment_type, base_hourly_rate, start_date, tfn_last_four,
+                            emergency_contact_name, emergency_contact_phone, notes, branch, password_hash)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING *`,
+        [body.email, ...values],
+      );
+  res.status(201).json(mapStaff(rows[0]));
 });
 
-// PUT /api/staff/:id
-router.put("/:id", async (req, res) => {
-  const { rows: existing } = await query("SELECT * FROM staff WHERE id = $1 AND active = TRUE", [
-    req.params.id,
-  ]);
-  if (!existing.length) return res.status(404).json({ error: "Staff member not found." });
-  const s = existing[0];
-
-  const {
-    name,
-    phone,
-    role,
-    employmentType,
-    baseHourlyRate,
-    startDate,
-    tfnLastFour,
-    emergencyContactName,
-    emergencyContactPhone,
-    notes,
-    branch,
-  } = req.body;
-
-  const merged = {
-    name: name ?? s.name,
-    email: s.email,
-    phone: phone ?? s.phone,
-    role: role ?? s.role,
-    employmentType: employmentType ?? s.employment_type,
-    baseHourlyRate: baseHourlyRate ?? parseFloat(s.base_hourly_rate),
-  };
-  const errors = validateStaff(merged);
-  if (errors.length) return res.status(400).json({ error: errors.join(" ") });
+router.put("/:id", validate({ params: idParams, body: staffPatch }), async (req, res) => {
+  const { id } = req.valid.params;
+  const body = req.valid.body;
+  const current = await loadActive(id);
+  const branch = body.branch === undefined ? current.branch : await resolveBranch(body.branch);
+  const next = (field, column) => (body[field] === undefined ? current[column] : body[field]);
 
   const { rows } = await query(
-    `
-    UPDATE staff SET
-      name = COALESCE($2, name), phone = $3, role = COALESCE($4, role),
-      employment_type = COALESCE($5, employment_type), base_hourly_rate = COALESCE($6, base_hourly_rate),
-      start_date = COALESCE($7, start_date), tfn_last_four = $8,
-      emergency_contact_name = $9, emergency_contact_phone = $10,
-      notes = $11, branch = COALESCE($12, branch)
-    WHERE id = $1 RETURNING *`,
+    `UPDATE staff
+     SET name = $2, phone = $3, role = $4, employment_type = $5, base_hourly_rate = $6, start_date = $7,
+         tfn_last_four = $8, emergency_contact_name = $9, emergency_contact_phone = $10, notes = $11, branch = $12
+     WHERE id = $1 RETURNING *`,
     [
-      req.params.id,
-      name?.trim(),
-      phone !== undefined ? phone?.trim() || null : s.phone,
-      role,
-      employmentType,
-      baseHourlyRate !== undefined ? parseFloat(baseHourlyRate) : null,
-      startDate,
-      tfnLastFour !== undefined ? tfnLastFour?.trim() || null : s.tfn_last_four,
-      emergencyContactName !== undefined ? emergencyContactName?.trim() || null : s.emergency_contact_name,
-      emergencyContactPhone !== undefined ? emergencyContactPhone?.trim() || null : s.emergency_contact_phone,
-      notes !== undefined ? notes?.trim() || null : s.notes,
+      id,
+      next("name", "name"),
+      next("phone", "phone"),
+      next("role", "role"),
+      next("employmentType", "employment_type"),
+      next("baseHourlyRate", "base_hourly_rate"),
+      next("startDate", "start_date"),
+      next("tfnLastFour", "tfn_last_four"),
+      next("emergencyContactName", "emergency_contact_name"),
+      next("emergencyContactPhone", "emergency_contact_phone"),
+      next("notes", "notes"),
       branch,
     ],
   );
-  res.json(sanitise(rows[0]));
+  res.json(mapStaff(rows[0]));
 });
 
-// PUT /api/staff/:id/password
-router.put("/:id/password", async (req, res) => {
-  const { rows } = await query("SELECT id FROM staff WHERE id = $1 AND active = TRUE", [req.params.id]);
-  if (!rows.length) return res.status(404).json({ error: "Staff member not found." });
+router.put("/:id/password", validate({ params: idParams, body: passwordBody }), async (req, res) => {
+  const { id } = req.valid.params;
+  const { password } = req.valid.body;
+  await loadActive(id);
 
-  const { password } = req.body;
-  if (!password) {
-    await query("UPDATE staff SET password_hash = NULL WHERE id = $1", [req.params.id]);
-    await revokeAllSessions("staff", req.params.id);
-    return res.json({ message: "Portal access removed." });
-  }
-  if (password.length < 8) return res.status(400).json({ error: "Password must be at least 8 characters." });
-
-  const hash = await bcrypt.hash(password, config.auth.bcryptRounds);
-  await query("UPDATE staff SET password_hash = $2 WHERE id = $1", [req.params.id, hash]);
-  // A new password signs the staff member out everywhere.
-  await revokeAllSessions("staff", req.params.id);
-  return res.json({ message: "Portal password updated." });
-});
-
-// DELETE /api/staff/:id
-router.delete("/:id", async (req, res) => {
-  const { rows } = await query("SELECT id FROM staff WHERE id = $1 AND active = TRUE", [req.params.id]);
-  if (!rows.length) return res.status(404).json({ error: "Staff member not found." });
-
-  await query("UPDATE staff SET active = FALSE, deactivated_at = NOW() WHERE id = $1", [req.params.id]);
-  await revokeAllSessions("staff", req.params.id);
-  res.json({ message: "Staff member deactivated successfully." });
-});
-
-// GET /api/staff/:id/pay
-router.get("/:id/pay", async (req, res) => {
-  const { rows: staffRows } = await query("SELECT * FROM staff WHERE id = $1 AND active = TRUE", [
-    req.params.id,
+  await query("UPDATE staff SET password_hash = $2 WHERE id = $1", [
+    id,
+    password ? await hashPassword(password) : null,
   ]);
-  if (!staffRows.length) return res.status(404).json({ error: "Staff member not found." });
-  const staff = staffRows[0];
+  // Either way, the staff member is signed out everywhere.
+  await revokeAllSessions("staff", id);
+  res.json({ message: password ? "Portal password updated." : "Portal access removed." });
+});
 
-  const { startDate, endDate } = req.query;
-  if (!startDate || !endDate)
-    return res.status(400).json({ error: "startDate and endDate query params are required." });
+router.delete("/:id", validate({ params: idParams }), async (req, res) => {
+  const { id } = req.valid.params;
+  const removedShifts = await withTransaction(async (client) => {
+    const { rowCount } = await client.query(
+      "UPDATE staff SET active = FALSE, deactivated_at = NOW(), password_hash = NULL WHERE id = $1 AND active",
+      [id],
+    );
+    if (!rowCount) throw notFound("Staff member not found.");
+    // Shifts already worked stay on record for payroll; shifts still to come are freed.
+    const shifts = await client.query("DELETE FROM roster_shifts WHERE staff_id = $1 AND date > $2", [
+      id,
+      today(),
+    ]);
+    await client.query(
+      "UPDATE availability_submissions SET status = 'cancelled' WHERE staff_id = $1 AND status = 'pending'",
+      [id],
+    );
+    await client.query(
+      "UPDATE availability_requests SET status = 'cancelled' WHERE staff_id = $1 AND status = 'pending'",
+      [id],
+    );
+    return shifts.rowCount;
+  });
+  await revokeAllSessions("staff", id);
+  res.json({ message: "Staff member deactivated successfully.", removedShifts });
+});
 
-  const { rows: shifts } = await query(
-    `SELECT * FROM roster_shifts WHERE staff_id = $1 AND date >= $2 AND date <= $3 ORDER BY date`,
+router.get("/:id/pay", validate({ params: idParams, query: payQuery }), async (req, res) => {
+  const staff = await loadActive(req.valid.params.id);
+  const { startDate, endDate } = req.valid.query;
+
+  const { rows } = await query(
+    "SELECT date, start_time, end_time, break_minutes FROM roster_shifts WHERE staff_id = $1 AND date BETWEEN $2 AND $3 ORDER BY date",
     [staff.id, startDate, endDate],
   );
-
-  const payBreakdown = shifts.map((s) =>
+  const shifts = rows.map((shift) =>
     calculateShiftPay({
-      date: s.date,
-      startTime: s.start_time.slice(0, 5),
-      endTime: s.end_time.slice(0, 5),
-      breakMinutes: s.break_minutes || 0,
-      baseHourlyRate: parseFloat(staff.base_hourly_rate),
+      date: shift.date,
+      startTime: shift.start_time.slice(0, 5),
+      endTime: shift.end_time.slice(0, 5),
+      breakMinutes: shift.break_minutes ?? 0,
+      baseHourlyRate: staff.base_hourly_rate,
       employmentType: staff.employment_type,
     }),
   );
 
-  const totalGross = payBreakdown.reduce((sum, s) => sum + s.grossPay, 0);
-  const totalHours = payBreakdown.reduce((sum, s) => sum + s.hoursWorked, 0);
-  const totalPenalty = payBreakdown.reduce((sum, s) => sum + s.penaltyPay, 0);
-
+  const total = (field) => round2(shifts.reduce((sum, shift) => sum + shift[field], 0));
   res.json({
-    staff: sanitise(staff),
+    staff: mapStaff(staff),
     period: { startDate, endDate },
-    shifts: payBreakdown,
+    shifts,
     summary: {
-      totalShifts: payBreakdown.length,
-      totalHours: parseFloat(totalHours.toFixed(2)),
-      totalGross: parseFloat(totalGross.toFixed(2)),
-      totalOrdinaryPay: parseFloat((totalGross - totalPenalty).toFixed(2)),
-      totalPenaltyPay: parseFloat(totalPenalty.toFixed(2)),
+      totalShifts: shifts.length,
+      totalHours: total("hoursWorked"),
+      totalGross: total("grossPay"),
+      totalOrdinaryPay: total("ordinaryPay"),
+      totalPenaltyPay: total("penaltyPay"),
     },
   });
 });
