@@ -7,6 +7,7 @@
  *
  * Accepts the same environment variables as the seed script.
  */
+import "./lib/quiet-logs.js";
 import { parseArgs } from "node:util";
 import { config } from "../src/config/env.js";
 import { runMigrations } from "../src/db/migrate.js";

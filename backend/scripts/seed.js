@@ -11,6 +11,7 @@
  *   SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD  create or update an administrator
  *   SEED_ADMIN_NAME                        that administrator's display name
  */
+import "./lib/quiet-logs.js";
 import { parseArgs } from "node:util";
 import { config } from "../src/config/env.js";
 import { runMigrations } from "../src/db/migrate.js";
