@@ -10,6 +10,7 @@ import {
   ErrorNote,
   Modal,
   PageHeader,
+  Pagination,
   SegmentedControl,
   SelectField,
   Spinner,
@@ -35,6 +36,8 @@ const STATUS_BADGE = {
 
 const iconButton = "p-1.5 rounded text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700";
 
+const PAGE_SIZE = 25;
+
 export default function Invoices() {
   const { canEdit } = useAuth();
   const toast = useToast();
@@ -43,6 +46,7 @@ export default function Invoices() {
   const [editing, setEditing] = useState(null);
   const [confirm, setConfirm] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [page, setPage] = useState(1);
 
   const { data, error, refetch } = useApiData("/api/invoices", null);
   const { data: categories } = useApiData("/api/invoices/categories", []);
@@ -59,6 +63,9 @@ export default function Invoices() {
       );
   }, [invoices, status, search]);
   const count = (key) => invoices.filter((invoice) => invoice.status === key).length;
+  const totalPages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
+  const shownPage = Math.min(page, totalPages);
+  const pageRows = visible.slice((shownPage - 1) * PAGE_SIZE, shownPage * PAGE_SIZE);
 
   async function run(action, message) {
     setBusy(true);
@@ -209,7 +216,7 @@ export default function Invoices() {
               </tr>
             </thead>
             <tbody>
-              {visible.slice(0, 200).map((invoice) => (
+              {pageRows.map((invoice) => (
                 <tr key={invoice.id} className={rowClass}>
                   <Td className="font-mono text-xs font-semibold text-gray-900 dark:text-white">
                     {invoice.invoiceNumber}
@@ -294,10 +301,10 @@ export default function Invoices() {
             </tbody>
           </Table>
         )}
-        {visible.length > 200 && (
-          <p className="px-5 py-3 text-xs text-gray-400 border-t border-gray-100 dark:border-slate-700">
-            Showing the 200 most recent of {visible.length}. Search or filter to narrow the list.
-          </p>
+        {totalPages > 1 && (
+          <div className="px-5 py-3 border-t border-gray-100 dark:border-slate-700">
+            <Pagination page={shownPage} totalPages={totalPages} onChange={setPage} />
+          </div>
         )}
       </Card>
 
