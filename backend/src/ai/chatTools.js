@@ -3,7 +3,7 @@
  * Each tool is a function Claude can call when a cafe owner asks a question.
  */
 
-import { query } from "../data/db.js";
+import { query } from "../db/pool.js";
 
 /* ═══════════════════ TOOL DEFINITIONS (sent to Claude) ═══════════════════ */
 

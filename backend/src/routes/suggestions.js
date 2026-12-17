@@ -1,7 +1,7 @@
 // Suggestions API — routes for AI Agent suggestions (PostgreSQL)
 import { Router } from "express";
 import { requireAuth } from "../middleware/auth.js";
-import { query } from "../data/db.js";
+import { query } from "../db/pool.js";
 import { runAllChecks, getLastScanAt } from "../ai/patternEngine.js";
 
 const router = Router();

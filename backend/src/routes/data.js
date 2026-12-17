@@ -15,7 +15,7 @@ import {
   invoices,
   branches,
   campaigns,
-} from "../data/store.js";
+} from "../db/mockStore.js";
 
 const router = Router();
 

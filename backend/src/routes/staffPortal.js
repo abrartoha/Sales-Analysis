@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { requireStaffAuth } from "../middleware/auth.js";
-import { query } from "../data/db.js";
+import { query } from "../db/pool.js";
 
 const router = Router();
 router.use(requireStaffAuth);

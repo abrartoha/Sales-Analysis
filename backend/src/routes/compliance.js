@@ -1,10 +1,10 @@
 import { Router } from "express";
 import { requireAuth } from "../middleware/auth.js";
-import { query } from "../data/db.js";
+import { query } from "../db/pool.js";
 import { getUpcomingHolidays } from "../utils/holidays.js";
 import { calcGSTSummary, generateBASReport, generateXeroGSTJournalRows, removeGST, extractGST, getBASQuarter, getFiscalYearQuarters } from "../utils/gst.js";
 import { getPenaltyRatesReference, MINIMUM_HOURLY_RATES } from "../utils/penaltyRates.js";
-import { monthlyRevenue, dailySales, weeklyRevenue } from "../data/store.js";
+import { monthlyRevenue, dailySales, weeklyRevenue } from "../db/mockStore.js";
 
 const router = Router();
 router.use(requireAuth);

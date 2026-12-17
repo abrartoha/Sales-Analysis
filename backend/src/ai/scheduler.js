@@ -1,8 +1,8 @@
 // Scheduler — background jobs using node-cron with PostgreSQL storage
 import cron from "node-cron";
 import { runAllChecks } from "./patternEngine.js";
-import { query } from "../data/db.js";
-import { hourlySales } from "../data/store.js";
+import { query } from "../db/pool.js";
+import { hourlySales } from "../db/mockStore.js";
 
 const hourLabels = {
   "6 AM": 6, "7 AM": 7, "8 AM": 8, "9 AM": 9, "10 AM": 10, "11 AM": 11,

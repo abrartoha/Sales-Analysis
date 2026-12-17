@@ -1,6 +1,6 @@
 // Pattern Engine — detects business triggers using PostgreSQL + store.js data
-import { query } from "../data/db.js";
-import { hourlySales, inventory, customers, products } from "../data/store.js";
+import { query } from "../db/pool.js";
+import { hourlySales, inventory, customers, products } from "../db/mockStore.js";
 import { fetchWeather } from "./weather.js";
 import { generateSuggestion } from "./aiBrain.js";
 

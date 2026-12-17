@@ -4,7 +4,7 @@ import { fileURLToPath } from "url";
 
 // Load .env manually (no dotenv dependency)
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const envPath = resolve(__dirname, ".env");
+const envPath = resolve(__dirname, "..", ".env");
 if (existsSync(envPath)) {
   const lines = readFileSync(envPath, "utf-8").split("\n");
   for (const line of lines) {
@@ -23,7 +23,7 @@ import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import bcrypt from "bcryptjs";
-import { query } from "./data/db.js";
+import { query } from "./db/pool.js";
 import authRouter from "./routes/auth.js";
 import staffAuthRouter from "./routes/staffAuth.js";
 import dataRouter from "./routes/data.js";

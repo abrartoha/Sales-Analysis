@@ -2,7 +2,7 @@ import { Router } from "express";
 import { randomBytes } from "crypto";
 import rateLimit from "express-rate-limit";
 import { requireAuth } from "../middleware/auth.js";
-import { query } from "../data/db.js";
+import { query } from "../db/pool.js";
 import { sendBulkEmail, buildBaseEmail, escHtml, isEmailConfigured } from "../utils/mailer.js";
 
 const router = Router();

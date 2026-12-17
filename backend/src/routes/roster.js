@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { requireAuth } from "../middleware/auth.js";
-import { query, getClient } from "../data/db.js";
+import { query, getClient } from "../db/pool.js";
 import { calculateShiftPay } from "../utils/penaltyRates.js";
 import { isPublicHoliday } from "../utils/holidays.js";
 import { sendBulkEmail, buildBaseEmail, escHtml } from "../utils/mailer.js";

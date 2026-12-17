@@ -1,7 +1,7 @@
 import { Router } from "express";
 import bcrypt from "bcryptjs";
 import { requireAuth } from "../middleware/auth.js";
-import { query } from "../data/db.js";
+import { query } from "../db/pool.js";
 import { calculateShiftPay, getPenaltyRatesReference } from "../utils/penaltyRates.js";
 
 const router = Router();
