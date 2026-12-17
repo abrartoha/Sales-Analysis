@@ -1,390 +1,558 @@
-import { useState, useEffect, useCallback } from "react";
-import { Calendar, CheckCircle, XCircle, RefreshCw, Filter, Mail, X } from "lucide-react";
-import { apiGet, apiPost } from "../api/client";
+import { useMemo, useState } from "react";
+import { CalendarCheck, CalendarDays, Check, ChevronLeft, ChevronRight, Mail, Minus, X } from "lucide-react";
+import { apiDelete, apiPatch, apiPost } from "../api/client";
+import {
+  Badge,
+  Button,
+  Card,
+  ConfirmDialog,
+  EmptyState,
+  ErrorNote,
+  Modal,
+  PageHeader,
+  SegmentedControl,
+  SelectField,
+  Spinner,
+  Table,
+  Td,
+  TextAreaField,
+  TextField,
+  Th,
+  rowClass,
+} from "../components/ui";
+import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
 import { useApiData } from "../hooks/useApiData";
+import { addDays, startOfWeek } from "../utils/dates";
+import {
+  classNames,
+  formatDate,
+  formatDateTime,
+  formatRange,
+  formatShortDate,
+  localToday,
+} from "../utils/format";
 
-const REASON_LABELS = {
-  "annual-leave": "Annual Leave",
-  "sick-leave": "Sick Leave",
+const REASONS = {
+  "annual-leave": "Annual leave",
+  "sick-leave": "Sick leave",
   personal: "Personal",
   other: "Other",
 };
-
-const STATUS_PILL = {
-  pending: "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400",
-  approved: "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400",
-  rejected: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400",
-  cancelled: "bg-gray-100 text-gray-500 dark:bg-slate-700 dark:text-slate-400",
+const STATUS_TONES = { pending: "yellow", approved: "green", rejected: "red", cancelled: "gray" };
+const STATUS_LABELS = {
+  pending: "Pending",
+  approved: "Approved",
+  rejected: "Declined",
+  cancelled: "Withdrawn",
 };
 
-function TypeBadge({ type }) {
-  return type === "available" ? (
-    <span className="flex items-center gap-1 text-xs font-medium text-green-600 dark:text-green-400">
-      <CheckCircle size={13} /> Available
-    </span>
-  ) : (
-    <span className="flex items-center gap-1 text-xs font-medium text-red-600 dark:text-red-400">
-      <XCircle size={13} /> Unavailable
+export default function AvailabilityAdmin() {
+  const [tab, setTab] = useState("submissions");
+  const submissions = useApiData("/api/availability/submissions", []);
+  const pending = submissions.data.filter((entry) => entry.status === "pending").length;
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Availability"
+        subtitle="Leave requests and offers to work, and each week's availability from the team."
+      >
+        <SegmentedControl
+          label="View"
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: "submissions", label: "Leave and offers", count: pending || undefined },
+            { value: "weekly", label: "Weekly availability" },
+          ]}
+        />
+      </PageHeader>
+      {tab === "submissions" ? <Submissions {...submissions} /> : <WeeklyAvailability />}
+    </div>
+  );
+}
+
+/* ───────────────────────────── Leave requests and offers ───────────────────────────── */
+
+function Submissions({ data, loading, error, refetch }) {
+  const { canEdit } = useAuth();
+  const toast = useToast();
+  const [status, setStatus] = useState("pending");
+  const [type, setType] = useState("all");
+  const [staffId, setStaffId] = useState("all");
+  const [reviewing, setReviewing] = useState(null);
+
+  const people = useMemo(
+    () =>
+      [...new Map(data.map((entry) => [entry.staffId, entry.staffName]))].sort((a, b) =>
+        a[1].localeCompare(b[1]),
+      ),
+    [data],
+  );
+  const counts = useMemo(() => {
+    const result = { all: data.length };
+    for (const entry of data) result[entry.status] = (result[entry.status] ?? 0) + 1;
+    return result;
+  }, [data]);
+  const filtered = data.filter(
+    (entry) =>
+      (status === "all" || entry.status === status) &&
+      (type === "all" || entry.type === type) &&
+      (staffId === "all" || entry.staffId === staffId),
+  );
+
+  async function review(entry, decision) {
+    setReviewing(entry.id);
+    try {
+      await apiPatch(`/api/availability/submissions/${entry.id}`, { status: decision });
+      toast.success(`${entry.staffName}'s request ${decision === "approved" ? "approved" : "declined"}.`);
+      refetch();
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setReviewing(null);
+    }
+  }
+
+  if (error) return <ErrorNote message={error} onRetry={refetch} />;
+  if (loading && !data.length) return <Spinner label="Loading submissions" />;
+
+  return (
+    <Card padded={false}>
+      <div className="flex flex-wrap items-center gap-3 p-4 border-b border-gray-200 dark:border-slate-700">
+        <SegmentedControl
+          label="Status"
+          value={status}
+          onChange={setStatus}
+          options={[
+            { value: "pending", label: "Pending", count: counts.pending ?? 0 },
+            { value: "approved", label: "Approved", count: counts.approved ?? 0 },
+            { value: "rejected", label: "Declined", count: counts.rejected ?? 0 },
+            { value: "all", label: "All", count: counts.all },
+          ]}
+        />
+        <div className="flex flex-wrap gap-2 ml-auto">
+          <select
+            value={type}
+            onChange={(event) => setType(event.target.value)}
+            aria-label="Type"
+            className="rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-sm text-gray-700 dark:text-white"
+          >
+            <option value="all">Leave and offers</option>
+            <option value="unavailable">Leave only</option>
+            <option value="available">Offers to work only</option>
+          </select>
+          <select
+            value={staffId}
+            onChange={(event) => setStaffId(event.target.value)}
+            aria-label="Staff member"
+            className="rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-sm text-gray-700 dark:text-white"
+          >
+            <option value="all">Everyone</option>
+            {people.map(([id, name]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {filtered.length === 0 ? (
+        <EmptyState
+          icon={CalendarCheck}
+          title={data.length ? "Nothing matches these filters" : "No submissions yet"}
+          message={
+            status === "pending" && data.length
+              ? "Every request has been reviewed."
+              : "Staff ask for leave and offer extra shifts from the staff portal."
+          }
+        />
+      ) : (
+        <Table>
+          <thead>
+            <tr>
+              <Th>Staff member</Th>
+              <Th>Request</Th>
+              <Th>Dates</Th>
+              <Th>Details</Th>
+              <Th>Submitted</Th>
+              <Th>Status</Th>
+              {canEdit && <Th align="right">Decision</Th>}
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.map((entry) => (
+              <tr key={entry.id} className={rowClass}>
+                <Td className="font-medium text-gray-900 dark:text-white">{entry.staffName}</Td>
+                <Td>
+                  {entry.type === "unavailable" ? (
+                    <Badge tone="red">Leave</Badge>
+                  ) : (
+                    <Badge tone="green">Can work extra</Badge>
+                  )}
+                </Td>
+                <Td className="whitespace-nowrap">
+                  {formatRange({ from: entry.dateFrom, to: entry.dateTo })}
+                </Td>
+                <Td>
+                  {entry.type === "unavailable" && <span>{REASONS[entry.reason] ?? "No reason given"}</span>}
+                  {entry.notes && (
+                    <p
+                      className="text-xs text-gray-500 dark:text-slate-400 max-w-xs truncate"
+                      title={entry.notes}
+                    >
+                      {entry.notes}
+                    </p>
+                  )}
+                </Td>
+                <Td className="text-xs whitespace-nowrap">{formatDateTime(entry.submittedAt)}</Td>
+                <Td>
+                  <Badge tone={STATUS_TONES[entry.status]}>
+                    {STATUS_LABELS[entry.status] ?? entry.status}
+                  </Badge>
+                </Td>
+                {canEdit && (
+                  <Td align="right">
+                    {entry.status === "cancelled" ? (
+                      <span className="text-gray-300 dark:text-slate-600">—</span>
+                    ) : (
+                      <div className="flex justify-end gap-2">
+                        {entry.status !== "approved" && (
+                          <Button
+                            size="sm"
+                            variant={entry.status === "pending" ? "primary" : "secondary"}
+                            loading={reviewing === entry.id}
+                            onClick={() => review(entry, "approved")}
+                          >
+                            Approve
+                          </Button>
+                        )}
+                        {entry.status !== "rejected" && (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            disabled={reviewing === entry.id}
+                            onClick={() => review(entry, "rejected")}
+                          >
+                            Decline
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                  </Td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+      )}
+    </Card>
+  );
+}
+
+/* ───────────────────────────── Weekly availability ───────────────────────────── */
+
+function WeeklyAvailability() {
+  const { canEdit } = useAuth();
+  const toast = useToast();
+  const nextMonday = addDays(startOfWeek(localToday()), 7);
+  const [week, setWeek] = useState(null); // null: let the server pick the latest week asked about
+  const [asking, setAsking] = useState(false);
+  const [withdrawing, setWithdrawing] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  const { data, error, refetch } = useApiData(
+    `/api/availability/requests${week ? `?week=${week}` : ""}`,
+    null,
+  );
+  const { data: meta } = useApiData("/api/staff/roles", { branches: [] });
+
+  async function withdraw() {
+    setBusy(true);
+    try {
+      await apiDelete(`/api/availability/requests/${withdrawing.id}`);
+      toast.success(`Request to ${withdrawing.staffName} withdrawn.`);
+      setWithdrawing(null);
+      refetch();
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (error) return <ErrorNote message={error} onRetry={refetch} />;
+  if (!data) return <Spinner label="Loading availability" />;
+
+  const shown = data.week;
+  const { summary, requests, days } = data;
+
+  return (
+    <>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 px-2 py-2">
+        <div className="flex items-center gap-1">
+          <Button
+            variant="ghost"
+            icon={ChevronLeft}
+            onClick={() => setWeek(addDays(shown, -7))}
+            aria-label="Previous week"
+          />
+          <div className="text-center min-w-48">
+            <p className="font-semibold text-gray-900 dark:text-white">Week of {formatShortDate(shown)}</p>
+            <p className="text-xs text-gray-500 dark:text-slate-400">
+              {formatShortDate(shown)} – {formatDate(data.weekEndDate)}
+            </p>
+          </div>
+          <Button
+            variant="ghost"
+            icon={ChevronRight}
+            onClick={() => setWeek(addDays(shown, 7))}
+            aria-label="Next week"
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-3 px-2">
+          {summary.asked > 0 && (
+            <p className="text-sm text-gray-600 dark:text-slate-300">
+              <span className="font-semibold text-gray-900 dark:text-white">
+                {summary.responded} of {summary.asked}
+              </span>{" "}
+              have answered
+            </p>
+          )}
+          {canEdit && (
+            <Button icon={Mail} onClick={() => setAsking(true)}>
+              Request availability
+            </Button>
+          )}
+        </div>
+      </div>
+
+      <Card padded={false} className="overflow-x-auto">
+        {requests.length === 0 ? (
+          <EmptyState
+            icon={CalendarDays}
+            title="Nobody has been asked about this week"
+            message="Ask the team which days they can work, then build the roster around their answers."
+          />
+        ) : (
+          <table className="w-full text-sm min-w-[860px]">
+            <thead>
+              <tr className="text-xs text-gray-500 dark:text-slate-400">
+                <th className="text-left py-3 px-4 font-medium">Team</th>
+                {days.map((day, index) => (
+                  <th key={day} className="py-3 px-2 text-center font-medium">
+                    <div>{day.slice(0, 3)}</div>
+                    <div className="font-normal">{formatShortDate(addDays(shown, index))}</div>
+                  </th>
+                ))}
+                <th className="py-3 px-4 text-right font-medium">Answered</th>
+              </tr>
+            </thead>
+            <tbody>
+              {requests.map((request) => (
+                <tr key={request.id} className="border-t border-gray-100 dark:border-slate-700/60">
+                  <td className="py-2 px-4">
+                    <p className="font-medium text-gray-900 dark:text-white text-xs">{request.staffName}</p>
+                    <p className="text-xs text-gray-400 dark:text-slate-500 capitalize">
+                      {request.role?.replace("-", " ")} · {request.branch}
+                    </p>
+                  </td>
+                  {days.map((day) => (
+                    <td key={day} className="p-1 text-center">
+                      <DayAnswer
+                        answer={request.availability?.[day]}
+                        answered={request.status === "submitted"}
+                      />
+                    </td>
+                  ))}
+                  <td className="py-2 px-4 text-right whitespace-nowrap">
+                    {request.status === "submitted" ? (
+                      <span className="text-xs text-gray-500 dark:text-slate-400">
+                        {formatDateTime(request.submittedAt)}
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-2">
+                        <Badge tone={data.open ? "yellow" : "gray"}>
+                          {data.open ? "Waiting" : "No answer"}
+                        </Badge>
+                        {canEdit && data.open && (
+                          <button
+                            type="button"
+                            onClick={() => setWithdrawing(request)}
+                            className="text-xs text-gray-400 hover:text-red-600"
+                            aria-label={`Withdraw the request to ${request.staffName}`}
+                          >
+                            Withdraw
+                          </button>
+                        )}
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </Card>
+
+      {data.weeks.length > 1 && (
+        <p className="text-xs text-gray-500 dark:text-slate-400">
+          Other weeks asked about:{" "}
+          {data.weeks
+            .filter((entry) => entry.week !== shown)
+            .slice(0, 6)
+            .map((entry, index) => (
+              <span key={entry.week}>
+                {index > 0 && ", "}
+                <button
+                  type="button"
+                  className="text-blue-600 dark:text-blue-400 hover:underline"
+                  onClick={() => setWeek(entry.week)}
+                >
+                  {formatShortDate(entry.week)}
+                </button>{" "}
+                ({entry.responded}/{entry.asked})
+              </span>
+            ))}
+        </p>
+      )}
+
+      <RequestDialog
+        open={asking}
+        defaultWeek={shown > localToday() ? shown : nextMonday}
+        branches={meta.branches}
+        onClose={() => setAsking(false)}
+        onSent={(result) => {
+          setAsking(false);
+          setWeek(result.week);
+          refetch();
+        }}
+      />
+
+      <ConfirmDialog
+        open={Boolean(withdrawing)}
+        title="Withdraw this request?"
+        message={`${withdrawing?.staffName} will no longer be asked for their availability for this week.`}
+        confirmLabel="Withdraw"
+        danger
+        busy={busy}
+        onCancel={() => setWithdrawing(null)}
+        onConfirm={withdraw}
+      />
+    </>
+  );
+}
+
+function DayAnswer({ answer, answered }) {
+  if (!answered || !answer) {
+    return (
+      <span className="inline-flex items-center justify-center w-full h-10 rounded-lg bg-gray-50 dark:bg-slate-700/40 text-gray-300 dark:text-slate-600">
+        <Minus size={14} aria-label="No answer" />
+      </span>
+    );
+  }
+  return (
+    <span
+      title={answer.notes ?? undefined}
+      className={classNames(
+        "inline-flex flex-col items-center justify-center w-full min-h-10 rounded-lg px-1 py-1 text-[11px] leading-tight",
+        answer.available
+          ? "bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-300"
+          : "bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-300",
+      )}
+    >
+      {answer.available ? (
+        <Check size={13} aria-label="Available" />
+      ) : (
+        <X size={13} aria-label="Not available" />
+      )}
+      {answer.available && answer.preferredStart && answer.preferredEnd && (
+        <span className="tabular-nums">
+          {answer.preferredStart}–{answer.preferredEnd}
+        </span>
+      )}
+      {answer.notes && <span className="max-w-full truncate italic opacity-80">{answer.notes}</span>}
     </span>
   );
 }
 
-export default function AvailabilityAdmin() {
-  const [submissions, setSubmissions] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [filterStaff, setFilterStaff] = useState("all");
-  const [filterStatus, setFilterStatus] = useState("all");
-  const [filterType, setFilterType] = useState("all");
-  const [updating, setUpdating] = useState(null); // id being reviewed
-  const [showRequestModal, setShowRequestModal] = useState(false);
-  const [availWeek, setAvailWeek] = useState("");
-  const [availMsg, setAvailMsg] = useState("");
-  const [availSending, setAvailSending] = useState(false);
-  const [availResult, setAvailResult] = useState(null);
+function RequestDialog({ open, defaultWeek, branches, onClose, onSent }) {
+  const toast = useToast();
+  const [form, setForm] = useState(null);
+  const [sending, setSending] = useState(false);
+  const values = form ?? { week: defaultWeek, branch: "", message: "" };
+  const { data: email } = useApiData(open ? "/api/email/status" : null, { configured: false });
 
-  const { data: staffList } = useApiData("/api/staff", []);
-
-  const load = useCallback(async () => {
-    try {
-      const data = await apiGet("/api/availability/submissions");
-      setSubmissions(data);
-    } catch {
-      // silent
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  async function handleReview(id, status) {
-    setUpdating(id);
-    try {
-      const res = await fetch(`/api/availability/submissions/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status }),
-        credentials: "include",
-      });
-      if (!res.ok) throw new Error((await res.json()).error || "Failed");
-      await load();
-    } catch (err) {
-      alert(err.message);
-    } finally {
-      setUpdating(null);
-    }
-  }
-
-  // Filter
-  const filtered = submissions.filter((s) => {
-    if (filterStaff !== "all" && s.staffId !== filterStaff) return false;
-    if (filterStatus !== "all" && s.status !== filterStatus) return false;
-    if (filterType !== "all" && s.type !== filterType) return false;
-    return true;
-  });
-
-  async function handleRequestAvailability() {
-    if (!availWeek) return;
-    const staffIds = staffList.map((s) => s.id);
-    if (!staffIds.length) {
-      setAvailResult({
-        ok: false,
-        message: "No staff members in the system yet. Add staff from the Staff Management page first.",
-      });
-      return;
-    }
-    setAvailSending(true);
-    setAvailResult(null);
+  async function submit(event) {
+    event.preventDefault();
+    setSending(true);
     try {
       const result = await apiPost("/api/availability/request", {
-        staffIds,
-        weekStartDate: availWeek,
-        message: availMsg,
+        weekStartDate: values.week,
+        ...(values.branch ? { branch: values.branch } : {}),
+        message: values.message,
       });
-      setAvailResult({ ok: true, message: result.message });
+      toast.success(result.message);
+      setForm(null);
+      onSent(result);
     } catch (err) {
-      setAvailResult({ ok: false, message: err.message });
+      toast.error(err.message);
     } finally {
-      setAvailSending(false);
+      setSending(false);
     }
   }
 
-  const pendingCount = submissions.filter((s) => s.status === "pending").length;
-
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Staff Availability</h1>
-          <p className="text-sm text-gray-500 dark:text-slate-400 mt-0.5">
-            Availability and leave submissions from staff
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          {pendingCount > 0 && (
-            <span className="px-3 py-1.5 bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 text-sm font-semibold rounded-full">
-              {pendingCount} pending review
-            </span>
-          )}
-          <button
-            onClick={() => {
-              setShowRequestModal(true);
-              setAvailResult(null);
-            }}
-            className="flex items-center gap-1.5 px-3 py-2 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 transition-colors"
-          >
-            <Mail size={15} /> Request Availability
-          </button>
-        </div>
-      </div>
-
-      {/* Filters */}
-      <div className="flex flex-wrap gap-3 bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 p-4">
-        <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-slate-400">
-          <Filter size={14} /> Filters:
-        </div>
-        <select
-          value={filterStaff}
-          onChange={(e) => setFilterStaff(e.target.value)}
-          className="px-3 py-1.5 bg-gray-50 dark:bg-slate-700 border border-gray-200 dark:border-slate-600 rounded-lg text-sm text-gray-700 dark:text-slate-300"
+    <Modal open={open} size="sm" title="Request availability" onClose={onClose}>
+      <form onSubmit={submit} className="space-y-4">
+        <p className="text-sm text-gray-600 dark:text-slate-300">
+          Each person is asked which days they can work that week. They answer from the staff portal
+          {email.configured
+            ? ", or from a personal link in the email they are sent."
+            : ". Email is not set up, so no email is sent."}
+        </p>
+        <TextField
+          label="Week"
+          type="date"
+          required
+          min={addDays(startOfWeek(localToday()), 7)}
+          value={values.week}
+          onChange={(event) => setForm({ ...values, week: event.target.value })}
+          hint={`Monday ${formatShortDate(startOfWeek(values.week || defaultWeek))} to Sunday ${formatShortDate(
+            addDays(startOfWeek(values.week || defaultWeek), 6),
+          )}`}
+        />
+        <SelectField
+          label="Who to ask"
+          value={values.branch}
+          onChange={(event) => setForm({ ...values, branch: event.target.value })}
         >
-          <option value="all">All Staff</option>
-          {staffList.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
+          <option value="">Everyone</option>
+          {branches.map((code) => (
+            <option key={code} value={code}>
+              {code} only
             </option>
           ))}
-        </select>
-        <select
-          value={filterType}
-          onChange={(e) => setFilterType(e.target.value)}
-          className="px-3 py-1.5 bg-gray-50 dark:bg-slate-700 border border-gray-200 dark:border-slate-600 rounded-lg text-sm text-gray-700 dark:text-slate-300"
-        >
-          <option value="all">All Types</option>
-          <option value="available">Available</option>
-          <option value="unavailable">Unavailable</option>
-        </select>
-        <select
-          value={filterStatus}
-          onChange={(e) => setFilterStatus(e.target.value)}
-          className="px-3 py-1.5 bg-gray-50 dark:bg-slate-700 border border-gray-200 dark:border-slate-600 rounded-lg text-sm text-gray-700 dark:text-slate-300"
-        >
-          <option value="all">All Statuses</option>
-          <option value="pending">Pending</option>
-          <option value="approved">Approved</option>
-          <option value="rejected">Rejected</option>
-          <option value="cancelled">Cancelled</option>
-        </select>
-      </div>
-
-      {/* Table */}
-      <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 shadow-sm overflow-hidden">
-        {loading ? (
-          <div className="py-16 text-center text-gray-400 dark:text-slate-500">
-            <RefreshCw size={24} className="animate-spin mx-auto mb-2" /> Loading…
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className="py-16 text-center">
-            <Calendar size={32} className="mx-auto text-gray-300 dark:text-slate-600 mb-3" />
-            <p className="text-gray-500 dark:text-slate-400 text-sm">
-              {submissions.length === 0 ? "No submissions yet." : "No submissions match the filters."}
-            </p>
-            {submissions.length === 0 && (
-              <p className="text-gray-400 dark:text-slate-500 text-xs mt-1">
-                Staff submit their availability through the Staff Portal.
-              </p>
-            )}
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-700/50">
-                  <th className="text-left py-3 px-4 font-medium text-gray-500 dark:text-slate-400">Staff</th>
-                  <th className="text-left py-3 px-4 font-medium text-gray-500 dark:text-slate-400">Type</th>
-                  <th className="text-left py-3 px-4 font-medium text-gray-500 dark:text-slate-400">Dates</th>
-                  <th className="text-left py-3 px-4 font-medium text-gray-500 dark:text-slate-400">
-                    Reason
-                  </th>
-                  <th className="text-left py-3 px-4 font-medium text-gray-500 dark:text-slate-400">
-                    Submitted
-                  </th>
-                  <th className="text-left py-3 px-4 font-medium text-gray-500 dark:text-slate-400">
-                    Status
-                  </th>
-                  <th className="text-right py-3 px-4 font-medium text-gray-500 dark:text-slate-400">
-                    Action
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((s) => (
-                  <tr
-                    key={s.id}
-                    className="border-b border-gray-100 dark:border-slate-700/50 hover:bg-gray-50 dark:hover:bg-slate-700/30 transition-colors"
-                  >
-                    <td className="py-3 px-4">
-                      <p className="font-medium text-gray-900 dark:text-white">{s.staffName}</p>
-                    </td>
-                    <td className="py-3 px-4">
-                      <TypeBadge type={s.type} />
-                    </td>
-                    <td className="py-3 px-4 text-gray-700 dark:text-slate-300">
-                      {s.dateFrom === s.dateTo ? s.dateFrom : `${s.dateFrom} – ${s.dateTo}`}
-                    </td>
-                    <td className="py-3 px-4 text-gray-600 dark:text-slate-400">
-                      {s.reason ? (
-                        <span className="px-2 py-0.5 bg-gray-100 dark:bg-slate-700 rounded-full text-xs">
-                          {REASON_LABELS[s.reason] || s.reason}
-                        </span>
-                      ) : s.type === "unavailable" ? (
-                        <span className="text-gray-400 dark:text-slate-500 text-xs italic">
-                          No reason given
-                        </span>
-                      ) : (
-                        "—"
-                      )}
-                      {s.notes && (
-                        <p
-                          className="text-xs text-gray-400 dark:text-slate-500 italic mt-0.5 max-w-xs truncate"
-                          title={s.notes}
-                        >
-                          {s.notes}
-                        </p>
-                      )}
-                    </td>
-                    <td className="py-3 px-4 text-gray-500 dark:text-slate-400 text-xs">
-                      {new Date(s.submittedAt).toLocaleString("en-AU", {
-                        day: "numeric",
-                        month: "short",
-                        hour: "numeric",
-                        minute: "2-digit",
-                        hour12: true,
-                      })}
-                    </td>
-                    <td className="py-3 px-4">
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-xs font-medium capitalize ${STATUS_PILL[s.status]}`}
-                      >
-                        {s.status}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 text-right">
-                      {s.status === "pending" ? (
-                        <div className="flex items-center justify-end gap-2">
-                          <button
-                            onClick={() => handleReview(s.id, "approved")}
-                            disabled={updating === s.id}
-                            className="px-2.5 py-1 bg-green-600 text-white rounded text-xs font-medium hover:bg-green-700 disabled:opacity-50"
-                          >
-                            {updating === s.id ? <RefreshCw size={10} className="animate-spin" /> : "Approve"}
-                          </button>
-                          <button
-                            onClick={() => handleReview(s.id, "rejected")}
-                            disabled={updating === s.id}
-                            className="px-2.5 py-1 bg-red-600 text-white rounded text-xs font-medium hover:bg-red-700 disabled:opacity-50"
-                          >
-                            Reject
-                          </button>
-                        </div>
-                      ) : (
-                        <span className="text-xs text-gray-300 dark:text-slate-600">—</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-      {/* Request Availability Modal */}
-      {showRequestModal && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-800 rounded-xl shadow-xl w-full max-w-md">
-            <div className="flex items-center justify-between p-5 border-b border-gray-200 dark:border-slate-700">
-              <h2 className="font-bold text-gray-900 dark:text-white">Request Staff Availability</h2>
-              <button
-                onClick={() => {
-                  setShowRequestModal(false);
-                  setAvailResult(null);
-                }}
-                className="p-1.5 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg"
-              >
-                <X size={16} />
-              </button>
-            </div>
-            <div className="p-5 space-y-4">
-              <p className="text-sm text-gray-600 dark:text-slate-400">
-                Staff will receive an email directing them to the Staff Portal to submit their availability.
-                Make sure each staff member has a portal password set up.
-              </p>
-              <div>
-                <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
-                  Week Starting (Monday) *
-                </label>
-                <input
-                  type="date"
-                  value={availWeek}
-                  onChange={(e) => setAvailWeek(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
-                  Message to Staff (optional)
-                </label>
-                <textarea
-                  rows={3}
-                  value={availMsg}
-                  onChange={(e) => setAvailMsg(e.target.value)}
-                  placeholder="e.g. Please submit by Friday 5pm"
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white resize-none"
-                />
-              </div>
-
-              {availResult && (
-                <div
-                  className={`p-3 rounded-lg text-sm ${availResult.ok ? "bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400" : "bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400"}`}
-                >
-                  <p className="font-semibold">
-                    {availResult.ok ? "Done — " : "Error — "}
-                    {availResult.message}
-                  </p>
-                </div>
-              )}
-
-              <div className="flex gap-3">
-                <button
-                  onClick={() => {
-                    setShowRequestModal(false);
-                    setAvailResult(null);
-                  }}
-                  className="flex-1 py-2.5 border border-gray-300 dark:border-slate-600 text-gray-700 dark:text-slate-300 rounded-lg text-sm"
-                >
-                  Close
-                </button>
-                <button
-                  onClick={handleRequestAvailability}
-                  disabled={availSending || !availWeek}
-                  className="flex-1 py-2.5 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 disabled:opacity-50 flex items-center justify-center gap-2"
-                >
-                  {availSending ? (
-                    "Sending…"
-                  ) : (
-                    <>
-                      <Mail size={15} /> Send Reminders
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
-          </div>
+        </SelectField>
+        <TextAreaField
+          label="Message"
+          rows={2}
+          maxLength={500}
+          value={values.message}
+          onChange={(event) => setForm({ ...values, message: event.target.value })}
+          placeholder="e.g. Please answer by Friday 5 pm."
+        />
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" icon={Mail} loading={sending}>
+            Send request
+          </Button>
         </div>
-      )}
-    </div>
+      </form>
+    </Modal>
   );
 }
