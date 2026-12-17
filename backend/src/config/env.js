@@ -77,6 +77,7 @@ const schema = z.object({
     .refine((value) => /^postgres(ql)?:\/\//.test(value), "must be a postgresql:// connection string"),
   DATABASE_SSL: flag(false),
   DB_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
+  SLOW_QUERY_MS: z.coerce.number().int().min(0).max(600_000).default(500),
   AUTO_MIGRATE: flag(false),
 
   ACCESS_TOKEN_SECRET: z.string({ error: "is required" }).min(32, "must be at least 32 characters"),
@@ -175,6 +176,8 @@ function load() {
       url: env.DATABASE_URL,
       ssl: env.DATABASE_SSL,
       poolMax: env.DB_POOL_MAX,
+      /** Statements slower than this are logged as warnings; 0 turns that off. */
+      slowQueryMs: env.SLOW_QUERY_MS,
       autoMigrate: env.AUTO_MIGRATE,
     }),
 

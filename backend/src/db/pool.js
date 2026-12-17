@@ -11,8 +11,6 @@ pg.types.setTypeParser(pg.types.builtins.DATE, (value) => value);
 pg.types.setTypeParser(pg.types.builtins.NUMERIC, (value) => Number(value));
 pg.types.setTypeParser(pg.types.builtins.INT8, (value) => Number(value));
 
-const SLOW_QUERY_MS = 500;
-
 export const pool = new pg.Pool({
   connectionString: config.db.url,
   ssl: config.db.ssl ? { rejectUnauthorized: true } : undefined,
@@ -37,7 +35,7 @@ export async function query(text, params) {
   const startedAt = performance.now();
   const result = await pool.query(text, params);
   const elapsed = performance.now() - startedAt;
-  if (elapsed > SLOW_QUERY_MS) {
+  if (config.db.slowQueryMs > 0 && elapsed > config.db.slowQueryMs) {
     logger.warn({ ms: Math.round(elapsed), sql: text.replace(/\s+/g, " ").slice(0, 200) }, "Slow query");
   }
   return result;
