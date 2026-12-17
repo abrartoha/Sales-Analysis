@@ -150,6 +150,11 @@ Integration tests start the real application in-process and talk to it over HTTP
 database. Each test starts from empty tables. Files run as separate processes but share one test database,
 so each holds an advisory lock while it runs; however the runner schedules them, they never overlap.
 
+The assistant is tested with a stub standing in for the model provider, which covers the whole loop (question,
+tool calls, tool results, answer) and what happens when the provider is down or rejects the key, with no key and
+no network. A second set of tests runs every tool with every option against the demo data and checks that no table
+changed and no contact detail came back.
+
 The suite also seeds a month of demo data and checks what must always be true of it: the ledger equals the
 tills to the cent, every order adds up from its lines, each member's totals match their visits, nobody in the
 data could be contacted by mistake, and deleting three days and letting the simulator catch up restores exactly
