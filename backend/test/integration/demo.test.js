@@ -15,7 +15,10 @@ const { seedDatabase } = await import("../../src/demo/seed.js");
 const { syncDemoData } = await import("../../src/demo/liveSales.js");
 const { DEMO_STATE_KEY } = await import("../../src/demo/generators.js");
 const { getSetting, setSetting } = await import("../../src/services/settingsService.js");
-const { addDays, today } = await import("../../src/utils/dates.js");
+const { addDays, businessParts, today } = await import("../../src/utils/dates.js");
+const { TOOL_DEFINITIONS, executeTool } = await import("../../src/ai/tools.js");
+const { detectDormantCustomers, detectSalesDrop, detectSlowPeriod } =
+  await import("../../src/ai/patternEngine.js");
 
 const one = async (sql, params) => (await query(sql, params)).rows[0];
 
@@ -185,6 +188,107 @@ describe("the demonstration dataset", () => {
     const login = await agent().post("/auth/staff/login").send({ email, password: PASSWORD });
     assert.equal(login.status, 200);
     assert.ok(login.body.accessToken);
+  });
+});
+
+describe("the assistant's tools", () => {
+  /** One call per option a tool offers, so no branch of any tool goes unrun. */
+  function callsFor({ name, input_schema: schema }) {
+    const base = Object.fromEntries(
+      schema.required.map((key) => [key, key === "period" ? "last_30_days" : schema.properties[key].enum[0]]),
+    );
+    const calls = [{ name, input: base }];
+    for (const [key, property] of Object.entries(schema.properties)) {
+      if (key === "period" || !property.enum) continue;
+      for (const value of property.enum) calls.push({ name, input: { ...base, [key]: value } });
+    }
+    return calls;
+  }
+
+  /** Row count and an order-independent content hash for every table. */
+  async function fingerprint() {
+    const { rows: tables } = await query(
+      "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename",
+    );
+    const prints = {};
+    for (const { tablename } of tables) {
+      const row = await one(
+        `SELECT COUNT(*)::int AS rows, COALESCE(SUM(hashtext(t::text)::bigint), 0)::text AS hash
+         FROM "${tablename}" t`,
+      );
+      prints[tablename] = `${row.rows}:${row.hash}`;
+    }
+    return prints;
+  }
+
+  let answers;
+  let before;
+  let after;
+
+  it("answer every kind of question from the data", async () => {
+    before = await fingerprint();
+    answers = [];
+    for (const definition of TOOL_DEFINITIONS) {
+      for (const call of callsFor(definition)) {
+        const result = await executeTool(call.name, call.input);
+        assert.equal(result.error, undefined, `${call.name} ${JSON.stringify(call.input)}`);
+        assert.ok(Object.keys(result).length > 0, `${call.name} returned nothing`);
+        answers.push(JSON.stringify(result));
+      }
+    }
+    after = await fingerprint();
+    assert.ok(answers.length > TOOL_DEFINITIONS.length);
+  });
+
+  it("leave every table exactly as they found it", () => {
+    assert.ok(Object.keys(before).length > 20);
+    assert.deepEqual(after, before);
+  });
+
+  it("never hand a model contact, tax or sign-in details", async () => {
+    const { rows } = await query(
+      `SELECT email AS value FROM customers WHERE email IS NOT NULL
+       UNION SELECT phone FROM customers WHERE phone IS NOT NULL
+       UNION SELECT email FROM staff
+       UNION SELECT phone FROM staff WHERE phone IS NOT NULL
+       UNION SELECT emergency_contact_phone FROM staff WHERE emergency_contact_phone IS NOT NULL
+       UNION SELECT password_hash FROM staff WHERE password_hash IS NOT NULL
+       UNION SELECT email FROM users
+       UNION SELECT password_hash FROM users`,
+    );
+    assert.ok(rows.length > 500);
+
+    // What the suggestion engine would hand to a model: fresh findings and the stored ones.
+    const now = businessParts();
+    const findings = await Promise.all([
+      detectSalesDrop(now),
+      detectDormantCustomers(now),
+      detectSlowPeriod(now),
+    ]);
+    const stored = await query(
+      `SELECT concat_ws(' ', t.details::text, s.title, s.description, s.action_items::text) AS text
+       FROM ai_triggers t JOIN ai_suggestions s ON s.trigger_id = t.id`,
+    );
+    assert.ok(stored.rows.length > 0);
+
+    const everything = [...answers, JSON.stringify(findings), ...stored.rows.map((row) => row.text)].join(
+      "\n",
+    );
+    const leaked = rows.map((row) => row.value).filter((value) => everything.includes(value));
+    assert.deepEqual(leaked, []);
+    assert.doesNotMatch(everything, /@[a-z0-9-]+\.[a-z]/i);
+    assert.doesNotMatch(everything, /tfn|password|token/i);
+  });
+
+  it("treat unknown tools and bad input as an answer, not an exception", async () => {
+    assert.match((await executeTool("delete_orders", {})).error, /Unknown tool/);
+    assert.match((await executeTool("get_sales_summary", { period: "forever" })).error, /Invalid input/);
+    assert.match((await executeTool("get_top_sellers", { period: "today", limit: 1e6 })).error, /Invalid/);
+
+    // Free text only ever travels as a bound parameter.
+    const hostile = await executeTool("get_inventory_status", { category: "'; DROP TABLE orders; --" });
+    assert.equal(hostile.error, undefined);
+    assert.ok((await one("SELECT COUNT(*)::int AS n FROM orders")).n > 10_000);
   });
 });
 
