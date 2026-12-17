@@ -111,7 +111,7 @@ export default function Dashboard() {
         <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-slate-400 mb-2">
           Month to date{" "}
           <span className="normal-case font-normal tracking-normal">
-            · compared with the same days last month; bills due later this month are not in yet
+            · compared with the same days last month
           </span>
         </h2>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">

@@ -84,24 +84,21 @@ export default function Invoices() {
   const CONFIRMATIONS = {
     pay: (invoice) => ({
       title: "Mark as paid?",
-      message: `${formatCurrency(invoice.amount)} to ${invoice.supplier} will be recorded as an expense dated today.`,
+      message: `${formatCurrency(invoice.amount)} to ${invoice.supplier} will be recorded as paid today. The cost is already in your profit and loss, from the day the invoice was raised.`,
       label: "Mark as paid",
       action: () =>
-        run(
-          () => apiPost(`/api/invoices/${invoice.id}/pay`, {}),
-          `${invoice.invoiceNumber} marked as paid and posted to the ledger.`,
-        ),
+        run(() => apiPost(`/api/invoices/${invoice.id}/pay`, {}), `${invoice.invoiceNumber} marked as paid.`),
     }),
     reopen: (invoice) => ({
       title: "Reopen this invoice?",
-      message: "It goes back to awaiting payment and its expense is removed from the ledger.",
+      message: "It goes back to awaiting payment. Its cost stays in your profit and loss.",
       label: "Reopen",
       action: () =>
         run(() => apiPost(`/api/invoices/${invoice.id}/reopen`), `${invoice.invoiceNumber} reopened.`),
     }),
     remove: (invoice) => ({
       title: "Delete this invoice?",
-      message: `${invoice.invoiceNumber} from ${invoice.supplier} will be removed, along with any expense it posted.`,
+      message: `${invoice.invoiceNumber} from ${invoice.supplier} will be removed, and its cost taken out of your profit and loss.`,
       label: "Delete",
       danger: true,
       action: () => run(() => apiDelete(`/api/invoices/${invoice.id}`), `${invoice.invoiceNumber} deleted.`),
@@ -113,7 +110,7 @@ export default function Invoices() {
     <div className="space-y-6">
       <PageHeader
         title="Supplier Invoices"
-        subtitle="Bills to pay. Paying one records the expense in your profit and loss."
+        subtitle="Bills from suppliers. Each one counts as a cost from the day it is raised, paid or not."
       >
         <Button
           variant="secondary"
