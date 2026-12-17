@@ -68,6 +68,7 @@ const timezone = z
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+  HOST: z.string().trim().min(1).default("127.0.0.1"),
   CLIENT_ORIGIN: z.string().trim().default("http://localhost:5173"),
   TRUST_PROXY: flag(false),
 
@@ -169,6 +170,8 @@ function load() {
     isTest,
     isDevelopment: env.NODE_ENV === "development",
     port: env.PORT,
+    /** Interface the server listens on. Loopback by default: this computer only. */
+    host: env.HOST,
     trustProxy: env.TRUST_PROXY,
     clientOrigins: Object.freeze(origins),
     /** Origin used when building links in outgoing emails. */

@@ -48,11 +48,14 @@ async function main() {
   await connectDatabase();
 
   const app = createApp();
-  const server = app.listen(config.port, () => {
+  const loopback = ["127.0.0.1", "::1", "localhost"].includes(config.host);
+  const server = app.listen(config.port, config.host, () => {
     logger.info(
-      { port: config.port, env: config.env, timezone: config.business.timezone },
-      `${config.business.name} API listening on http://localhost:${config.port}`,
+      { host: config.host, port: config.port, env: config.env, timezone: config.business.timezone },
+      `${config.business.name} API listening on http://${loopback ? "localhost" : config.host}:${config.port}`,
     );
+    if (!loopback)
+      logger.warn("HOST is not a loopback address: the API accepts connections from the network.");
     startScheduler();
   });
 

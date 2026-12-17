@@ -3,8 +3,10 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
 // In development the web client is served by Vite and calls the API through
-// this proxy, so the browser only ever talks to one origin.
-const api = { target: "http://localhost:4000", changeOrigin: true };
+// this proxy, so the browser only ever talks to one origin. The API listens on
+// the IPv4 loopback address, so that is named here rather than `localhost`,
+// which some systems resolve to IPv6 first.
+const api = { target: "http://127.0.0.1:4000", changeOrigin: true };
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
