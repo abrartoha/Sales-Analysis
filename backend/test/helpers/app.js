@@ -123,6 +123,7 @@ export async function signIn(email, password = PASSWORD) {
     get: authed("get"),
     post: authed("post"),
     put: authed("put"),
+    patch: authed("patch"),
     del: authed("delete"),
   };
 }

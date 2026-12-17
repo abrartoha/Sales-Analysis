@@ -206,7 +206,7 @@ describe("leave and availability", () => {
     await leave("approved", "2026-11-28", "2026-12-01");
     await leave("pending", "2026-12-05", "2026-12-05");
     await query(
-      `INSERT INTO availability_requests (staff_id, staff_name, staff_email, requested_week, week_end_date, token,
+      `INSERT INTO availability_requests (staff_id, staff_name, staff_email, requested_week, week_end_date, token_hash,
                                           token_expiry, status, availability)
        VALUES ($1, 'Sam Okafor', 'sam.okafor@insightbrew.example', $2, $3, $4, NOW() + INTERVAL '7 days', 'submitted', $5)`,
       [

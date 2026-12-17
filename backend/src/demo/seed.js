@@ -8,7 +8,6 @@
  *
  * Dashboard accounts in the `users` table are never touched.
  */
-import { randomBytes } from "node:crypto";
 import {
   detectDormantCustomers,
   detectSalesDrop,
@@ -19,6 +18,7 @@ import {
 import { writeFromPlaybook } from "../ai/playbook.js";
 import { query, withTransaction } from "../db/pool.js";
 import { refreshAlerts } from "../services/alertService.js";
+import { createLinkToken } from "../services/availabilityService.js";
 import { hashPassword } from "../services/passwordService.js";
 import { getTopProducts } from "../services/salesAnalytics.js";
 import { DEFAULT_SETTINGS, setSetting } from "../services/settingsService.js";
@@ -424,7 +424,7 @@ async function seedAvailability(today) {
       };
     });
     await query(
-      `INSERT INTO availability_requests (staff_id, staff_name, staff_email, requested_week, week_end_date, token,
+      `INSERT INTO availability_requests (staff_id, staff_name, staff_email, requested_week, week_end_date, token_hash,
                                           token_expiry, status, submitted_at, availability)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
       [
@@ -433,7 +433,8 @@ async function seedAvailability(today) {
         row.email,
         nextWeek,
         addDays(nextWeek, 6),
-        randomBytes(32).toString("hex"),
+        // Nobody is sent these links, so the tokens themselves are thrown away.
+        createLinkToken().tokenHash,
         expiry,
         submitted ? "submitted" : "pending",
         submitted ? `${addDays(today, -rng.int(1, 3))}T08:${String(rng.int(10, 59))}:00Z` : null,
