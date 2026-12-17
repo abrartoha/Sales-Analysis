@@ -1,280 +1,383 @@
+/**
+ * Tax and workplace compliance, worked out from recorded data.
+ *
+ *   GET  /api/compliance/gst                 GST position for the current quarter and financial year
+ *   GET  /api/compliance/bas?quarter=        BAS labels for a quarter
+ *   GET  /api/compliance/export/bas-csv      BAS summary as CSV
+ *   GET  /api/compliance/export/xero-csv     GST journal for Xero
+ *   GET  /api/compliance/surcharges          weekend / public holiday surcharge settings
+ *   PUT  /api/compliance/surcharges
+ *   GET  /api/compliance/holidays            upcoming Victorian public holidays
+ *   GET  /api/compliance/penalty-rates       award penalty rate reference
+ *   GET  /api/compliance/labour-cost         rostered wages against revenue
+ *   GET  /api/compliance/delivery            delivery platform revenue and commission
+ *   POST /api/compliance/delivery            set a platform's commission rate
+ *
+ * GST figures come from the ledger: each entry records whether its amount
+ * includes GST, so sales and purchases are classified from what was entered
+ * rather than estimated.
+ */
 import { Router } from "express";
-import { requireAuth } from "../middleware/auth.js";
+import { z } from "zod";
 import { query } from "../db/pool.js";
+import { requireAuth } from "../middleware/auth.js";
+import { validate } from "../middleware/validate.js";
+import { SUPER_GUARANTEE_RATE, costRosteredWeeks } from "../services/payrollService.js";
+import { CHANNEL_LABELS } from "../services/salesAnalytics.js";
+import { getSetting, setSetting } from "../services/settingsService.js";
+import { sendCsv } from "../utils/csv.js";
+import { addDays, addMonths, formatDate, startOfMonth, today } from "../utils/dates.js";
+import {
+  basReportToCsv,
+  extractGST,
+  findQuarter,
+  fiscalYearOf,
+  generateBASReport,
+  generateXeroGSTJournalRows,
+  getBASQuarter,
+  getFiscalYearQuarters,
+} from "../utils/gst.js";
 import { getUpcomingHolidays } from "../utils/holidays.js";
-import { calcGSTSummary, generateBASReport, generateXeroGSTJournalRows, removeGST, extractGST, getBASQuarter, getFiscalYearQuarters } from "../utils/gst.js";
-import { getPenaltyRatesReference, MINIMUM_HOURLY_RATES } from "../utils/penaltyRates.js";
-import { monthlyRevenue, dailySales, weeklyRevenue } from "../db/mockStore.js";
+import { badRequest } from "../utils/httpError.js";
+import { percentOf, round2 } from "../utils/money.js";
+import {
+  AWARD,
+  MINIMUM_HOURLY_RATES,
+  NATIONAL_MINIMUM_WAGE,
+  getPenaltyRatesReference,
+} from "../utils/penaltyRates.js";
 
 const router = Router();
 router.use(requireAuth);
 
-const DEFAULT_SURCHARGES = {
-  enabled: true, weekendRate: 10, publicHolidayRate: 15, disclosedOnMenu: true,
-};
+/** How labour cost as a share of revenue is rated. */
+const LABOUR_BENCHMARK = { healthy: "28–35%", warning: "35–40%", critical: "over 40%" };
 
-const DEFAULT_DELIVERY_PLATFORMS = [
-  { id: "uber-eats", name: "Uber Eats", commissionRate: 30, enabled: true, monthlyOrders: 245, monthlyRevenue: 3680 },
-  { id: "doordash", name: "DoorDash", commissionRate: 30, enabled: true, monthlyOrders: 128, monthlyRevenue: 1920 },
-  { id: "menulog", name: "Menulog", commissionRate: 35, enabled: false, monthlyOrders: 0, monthlyRevenue: 0 },
-];
-
-async function getSetting(key, defaultValue) {
-  const { rows } = await query("SELECT value FROM settings WHERE key = $1", [key]);
-  return rows.length ? rows[0].value : defaultValue;
-}
-
-async function setSetting(key, value) {
-  await query(
-    "INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = $2, updated_at = NOW()",
-    [key, JSON.stringify(value)]
+/** Sales and creditable purchases recorded in a date range. */
+async function gstTotals(from, to) {
+  const { rows } = await query(
+    `SELECT COALESCE(SUM(amount) FILTER (WHERE type = 'income'), 0)::float8 AS sales,
+            COALESCE(SUM(amount) FILTER (WHERE type = 'income' AND NOT gst_included), 0)::float8 AS gst_free_sales,
+            COALESCE(SUM(amount) FILTER (WHERE type = 'expense' AND gst_included), 0)::float8 AS purchases
+     FROM finance_entries WHERE active AND date BETWEEN $1 AND $2`,
+    [from, to],
   );
-  return value;
+  return {
+    totalSales: rows[0].sales,
+    gstFreeSales: rows[0].gst_free_sales,
+    purchasesWithGst: rows[0].purchases,
+  };
 }
 
-// GET /api/compliance/gst
-router.get("/gst", (req, res) => {
-  const { period = "current-quarter" } = req.query;
-  const allDailySales = dailySales;
-  const quarter = getBASQuarter(new Date());
+async function basReportFor(quarter) {
+  // A quarter still in progress is reported up to today.
+  const to = quarter.end > today() ? today() : quarter.end;
+  const totals = await gstTotals(quarter.start, to);
+  return { ...generateBASReport({ ...totals, quarter }), asOf: to, inProgress: to < quarter.end };
+}
 
-  let salesInPeriod = allDailySales;
-  if (period === "current-quarter") {
-    salesInPeriod = allDailySales.filter((d) => d.date >= quarter.start && d.date <= quarter.end);
-  }
+/** The current quarter and the five before it. */
+function recentQuarters() {
+  const reference = today();
+  const fiscalYear = fiscalYearOf(reference);
+  return [...getFiscalYearQuarters(fiscalYear - 1), ...getFiscalYearQuarters(fiscalYear)]
+    .filter((quarter) => quarter.start <= reference)
+    .slice(-6)
+    .reverse();
+}
 
-  const gstSummary = calcGSTSummary(salesInPeriod);
-  const estimatedPurchasesInclGST = parseFloat((gstSummary.totalInclGST * 0.35).toFixed(2));
-  const gstCreditsOnPurchases = extractGST(estimatedPurchasesInclGST);
-  const netGSTPayable = parseFloat((gstSummary.gstCollected - gstCreditsOnPurchases).toFixed(2));
+function resolveQuarter(key) {
+  if (!key) return getBASQuarter(today());
+  const quarter = findQuarter(key);
+  if (!quarter) throw badRequest(`Unknown quarter: ${key}`);
+  if (quarter.start > today()) throw badRequest("That quarter has not started yet.");
+  return quarter;
+}
 
-  const monthlyGST = monthlyRevenue.map((m) => ({
-    month: m.month, revenueInclGST: m.revenue, revenueExclGST: removeGST(m.revenue),
-    gstCollected: extractGST(m.revenue), estimatedCredits: extractGST(m.revenue * 0.35),
-    netGST: parseFloat((extractGST(m.revenue) - extractGST(m.revenue * 0.35)).toFixed(2)),
-  }));
+const quarterQuery = z.object({ quarter: z.string().trim().max(20).optional() });
+
+router.get("/gst", async (_req, res) => {
+  const reference = today();
+  const quarter = getBASQuarter(reference);
+  const quarters = getFiscalYearQuarters(fiscalYearOf(reference)).filter((entry) => entry.start <= reference);
+
+  const [current, breakdown, monthly] = await Promise.all([
+    basReportFor(quarter),
+    Promise.all(quarters.map(basReportFor)),
+    query(
+      `SELECT date_trunc('month', date)::date AS month,
+              COALESCE(SUM(amount) FILTER (WHERE type = 'income'), 0)::float8 AS sales,
+              COALESCE(SUM(amount) FILTER (WHERE type = 'income' AND gst_included), 0)::float8 AS taxable_sales,
+              COALESCE(SUM(amount) FILTER (WHERE type = 'expense' AND gst_included), 0)::float8 AS purchases
+       FROM finance_entries WHERE active AND date BETWEEN $1 AND $2
+       GROUP BY 1 ORDER BY 1`,
+      [addMonths(startOfMonth(reference), -11), reference],
+    ),
+  ]);
 
   res.json({
-    period: period === "current-quarter" ? quarter : { label: "All available data" },
+    period: { ...quarter, asOf: current.asOf },
     summary: {
-      ...gstSummary, estimatedPurchasesInclGST,
-      gstCreditsOnPurchases: parseFloat(gstCreditsOnPurchases.toFixed(2)),
-      netGSTPayable, status: netGSTPayable > 0 ? "payable" : "refundable",
+      totalInclGST: current.field_G1_totalSalesInclGST,
+      gstFreeSales: current.field_G3_gstFreeSales,
+      totalExclGST: round2(current.field_G1_totalSalesInclGST - current.field_1A_gstOnSales),
+      gstCollected: current.field_1A_gstOnSales,
+      purchasesInclGST: current.field_G11_nonCapitalPurchases,
+      gstCreditsOnPurchases: current.field_1B_gstCredits,
+      netGSTPayable: current.field_9_netGST,
+      status: current.status,
+      gstRate: "10%",
     },
-    quarterlyBreakdown: getFiscalYearQuarters(2026).map((q) => {
-      const sales = allDailySales.filter((d) => d.date >= q.start && d.date <= q.end);
-      const s = calcGSTSummary(sales);
-      return { ...q, totalSalesInclGST: s.totalInclGST, gstCollected: s.gstCollected,
-        netGST: parseFloat((s.gstCollected - extractGST(s.totalInclGST * 0.35)).toFixed(2)) };
+    quarterlyBreakdown: breakdown.map((report) => ({
+      quarter: report.quarter,
+      label: report.quarterLabel,
+      start: report.periodStart,
+      end: report.periodEnd,
+      dueDate: report.dueDate,
+      inProgress: report.inProgress,
+      totalSalesInclGST: report.field_G1_totalSalesInclGST,
+      gstCollected: report.field_1A_gstOnSales,
+      gstCredits: report.field_1B_gstCredits,
+      netGST: report.field_9_netGST,
+    })),
+    monthlyGST: monthly.rows.map((row) => {
+      const collected = extractGST(row.taxable_sales);
+      const credits = extractGST(row.purchases);
+      return {
+        month: formatDate(row.month, { month: "short", year: "2-digit" }),
+        revenueInclGST: round2(row.sales),
+        gstCollected: collected,
+        gstCredits: credits,
+        netGST: round2(collected - credits),
+      };
     }),
-    monthlyGST,
   });
 });
 
-// GET /api/compliance/bas
-router.get("/bas", (req, res) => {
-  const { quarter: quarterKey } = req.query;
-  let quarter;
-  if (quarterKey) {
-    quarter = getFiscalYearQuarters(2026).find((q) => q.quarter === quarterKey);
-    if (!quarter) return res.status(400).json({ error: `Unknown quarter: ${quarterKey}` });
-  } else { quarter = getBASQuarter(new Date()); }
-
-  const salesInQuarter = dailySales.filter((d) => d.date >= quarter.start && d.date <= quarter.end);
-  const totalSalesInclGST = salesInQuarter.reduce((s, d) => s + d.revenue, 0) || 35200;
-  const totalPurchasesInclGST = parseFloat((totalSalesInclGST * 0.38).toFixed(2));
-  const report = generateBASReport({ totalSalesInclGST, totalPurchasesInclGST, quarter });
-
-  report.breakdown = [
-    { label: "Total Sales (GST-inclusive) — G1", value: report.field_G1_totalSalesInclGST, field: "G1" },
-    { label: "GST Collected on Sales — 1A", value: report.field_1A_gstOnSales, field: "1A", highlight: true },
-    { label: "Non-capital Purchases — G11", value: report.field_G11_nonCapitalPurchases, field: "G11" },
-    { label: "GST Credits on Purchases — 1B", value: report.field_1B_gstCredits, field: "1B", highlight: true },
-    { label: "Net GST (1A − 1B) — 9", value: report.field_9_netGST, field: "9", highlight: true, net: true },
-  ];
-  report.availableQuarters = getFiscalYearQuarters(2026);
-  res.json(report);
+router.get("/bas", validate({ query: quarterQuery }), async (req, res) => {
+  const report = await basReportFor(resolveQuarter(req.valid.query.quarter));
+  res.json({
+    ...report,
+    breakdown: [
+      { field: "G1", label: "Total sales (including GST)", value: report.field_G1_totalSalesInclGST },
+      { field: "G3", label: "GST-free sales", value: report.field_G3_gstFreeSales },
+      { field: "1A", label: "GST on sales", value: report.field_1A_gstOnSales, highlight: true },
+      {
+        field: "G11",
+        label: "Non-capital purchases (including GST)",
+        value: report.field_G11_nonCapitalPurchases,
+      },
+      { field: "1B", label: "GST on purchases", value: report.field_1B_gstCredits, highlight: true },
+      { field: "9", label: "Net GST (1A − 1B)", value: report.field_9_netGST, highlight: true, net: true },
+    ],
+    availableQuarters: recentQuarters().map((quarter) => ({
+      quarter: quarter.quarter,
+      label: quarter.label,
+    })),
+  });
 });
 
-// GET /api/compliance/surcharges
+router.get("/export/bas-csv", validate({ query: quarterQuery }), async (req, res) => {
+  const report = await basReportFor(resolveQuarter(req.valid.query.quarter));
+  sendCsv(res, `BAS-${report.quarter}.csv`, basReportToCsv(report));
+});
+
+router.get("/export/xero-csv", validate({ query: quarterQuery }), async (req, res) => {
+  const report = await basReportFor(resolveQuarter(req.valid.query.quarter));
+  sendCsv(res, `Xero-GST-Journal-${report.quarter}.csv`, generateXeroGSTJournalRows(report));
+});
+
+/* ───────────────────────────── SURCHARGES ───────────────────────────── */
+
+const surchargeBody = z.object({
+  enabled: z.boolean().optional(),
+  weekendRate: z.coerce.number().min(0).max(20, "weekendRate must be between 0 and 20 percent.").optional(),
+  publicHolidayRate: z.coerce
+    .number()
+    .min(0)
+    .max(25, "publicHolidayRate must be between 0 and 25 percent.")
+    .optional(),
+  disclosedOnMenu: z.boolean().optional(),
+});
+
 router.get("/surcharges", async (_req, res) => {
-  try { res.json(await getSetting("surcharges", DEFAULT_SURCHARGES)); }
-  catch (err) { console.error(err.message); res.status(500).json({ error: "Internal server error." }); }
+  res.json(await getSetting("surcharges"));
 });
 
-// PUT /api/compliance/surcharges
-router.put("/surcharges", async (req, res) => {
-  const { enabled, weekendRate, publicHolidayRate, disclosedOnMenu } = req.body;
-  if (weekendRate !== undefined && (weekendRate < 0 || weekendRate > 20))
-    return res.status(400).json({ error: "weekendRate must be between 0 and 20 percent." });
-  if (publicHolidayRate !== undefined && (publicHolidayRate < 0 || publicHolidayRate > 25))
-    return res.status(400).json({ error: "publicHolidayRate must be between 0 and 25 percent." });
-
-  try {
-    const current = await getSetting("surcharges", DEFAULT_SURCHARGES);
-    const updated = await setSetting("surcharges", {
-      enabled: enabled !== undefined ? Boolean(enabled) : current.enabled,
-      weekendRate: weekendRate !== undefined ? parseFloat(weekendRate) : current.weekendRate,
-      publicHolidayRate: publicHolidayRate !== undefined ? parseFloat(publicHolidayRate) : current.publicHolidayRate,
-      disclosedOnMenu: disclosedOnMenu !== undefined ? Boolean(disclosedOnMenu) : current.disclosedOnMenu,
-      updatedAt: new Date().toISOString(),
-    });
-    res.json(updated);
-  } catch (err) { console.error(err.message); res.status(500).json({ error: "Internal server error." }); }
+router.put("/surcharges", validate({ body: surchargeBody }), async (req, res) => {
+  const current = await getSetting("surcharges");
+  const changes = Object.fromEntries(
+    Object.entries(req.valid.body).filter(([, value]) => value !== undefined),
+  );
+  res.json(await setSetting("surcharges", { ...current, ...changes, updatedAt: new Date().toISOString() }));
 });
 
-// GET /api/compliance/holidays
-router.get("/holidays", (req, res) => {
-  const { limit = 12 } = req.query;
-  const holidays = getUpcomingHolidays(parseInt(limit));
-  res.json({ holidays, total: holidays.length });
-});
+/* ───────────────────────────── REFERENCE DATA ───────────────────────────── */
 
-// GET /api/compliance/penalty-rates
+router.get(
+  "/holidays",
+  validate({ query: z.object({ limit: z.coerce.number().int().min(1).max(30).default(12) }) }),
+  (req, res) => {
+    const holidays = getUpcomingHolidays(req.valid.query.limit);
+    res.json({ holidays, total: holidays.length });
+  },
+);
+
 router.get("/penalty-rates", (_req, res) => {
   res.json({
-    awardName: "Restaurant Industry Award 2020 (MA000119)",
-    awardUrl: "https://www.fairwork.gov.au/employment-conditions/awards/awards-summary/ma000119-summary",
-    effectiveFrom: "1 July 2024", minimumHourlyRates: MINIMUM_HOURLY_RATES,
+    awardName: AWARD.name,
+    awardUrl: AWARD.url,
+    effectiveFrom: formatDate(AWARD.effectiveFrom, { day: "numeric", month: "long", year: "numeric" }),
+    nationalMinimumWage: NATIONAL_MINIMUM_WAGE,
+    minimumHourlyRates: MINIMUM_HOURLY_RATES,
     penaltyRates: getPenaltyRatesReference(),
     overtimeRates: [
-      { label: "Overtime – first 2 hours", multiplier: 1.50 },
-      { label: "Overtime – after 2 hours", multiplier: 2.00 },
+      { label: "Overtime – first 2 hours", multiplier: 1.5 },
+      { label: "Overtime – after 2 hours", multiplier: 2.0 },
     ],
     notes: [
-      "Casual employees receive an additional 25% loading on all ordinary rates.",
-      "Sunday rates apply to all hours worked on Sunday.",
-      "Public Holiday rates apply to all hours worked on a VIC public holiday.",
-      "Rates are effective from 1 July 2024. Check Fair Work for updates.",
+      "Casual rates include the 25% casual loading.",
+      "Casual Sunday is shown at 175% (Level 3 and above); Introductory to Level 2 casuals are paid 150%.",
+      "Public holiday rates apply to all hours worked on a Victorian public holiday.",
+      "Late-night and early-morning loadings, overtime and junior rates are not included in roster estimates.",
+      "Rates change each July. Confirm against the current Fair Work pay guide before paying wages.",
     ],
   });
 });
 
-// GET /api/compliance/labour-cost
+/* ───────────────────────────── LABOUR COST ───────────────────────────── */
+
 router.get("/labour-cost", async (_req, res) => {
-  try {
-    const { rows: staff } = await query("SELECT * FROM staff WHERE active = TRUE");
-    const { rows: rosterRows } = await query(
-      "SELECT r.week_start_date, rs.staff_id, rs.start_time, rs.end_time, rs.break_minutes FROM rosters r JOIN roster_shifts rs ON rs.roster_id = r.id WHERE r.status IN ('published','sent')"
-    );
+  const reference = today();
+  const since = addDays(reference, -70);
 
-    const staffMap = Object.fromEntries(staff.map((s) => [s.id, s]));
-    const weeklyMap = {};
-    for (const s of rosterRows) {
-      const wk = s.week_start_date instanceof Date ? s.week_start_date.toISOString().slice(0, 10) : s.week_start_date;
-      if (!weeklyMap[wk]) weeklyMap[wk] = { totalPayroll: 0, shiftCount: 0 };
-      const member = staffMap[s.staff_id];
-      if (!member) continue;
-      const [sh, sm] = s.start_time.slice(0, 5).split(":").map(Number);
-      const [eh, em] = s.end_time.slice(0, 5).split(":").map(Number);
-      const hours = Math.max(0, ((eh * 60 + em) - (sh * 60 + sm) - (s.break_minutes || 0)) / 60);
-      weeklyMap[wk].totalPayroll += hours * parseFloat(member.base_hourly_rate);
-      weeklyMap[wk].shiftCount += 1;
-    }
+  const [staff, costed, revenue] = await Promise.all([
+    query("SELECT employment_type FROM staff WHERE active = TRUE"),
+    costRosteredWeeks(since, addDays(reference, -1)),
+    // Revenue for the same branch-weeks that have a roster, so the two are comparable.
+    query(
+      `SELECT r.week_start_date, COALESCE(SUM(o.total), 0)::float8 AS revenue
+       FROM rosters r
+       JOIN branches b ON b.code = r.branch
+       LEFT JOIN orders o ON o.branch_id = b.id AND o.status = 'completed'
+                         AND o.business_date BETWEEN r.week_start_date AND r.week_end_date
+       WHERE r.status IN ('published', 'sent') AND r.week_start_date >= $1 AND r.week_end_date < $2
+       GROUP BY r.week_start_date`,
+      [since, reference],
+    ),
+  ]);
 
-    const weeklyPayrolls = Object.entries(weeklyMap)
-      .map(([weekStartDate, d]) => ({ weekStartDate, totalPayroll: parseFloat(d.totalPayroll.toFixed(2)), shiftCount: d.shiftCount }))
-      .sort((a, b) => a.weekStartDate.localeCompare(b.weekStartDate));
+  const revenueByWeek = new Map(revenue.rows.map((row) => [row.week_start_date, row.revenue]));
+  const weekly = costed.slice(-8).map((week) => {
+    const weekRevenue = round2(revenueByWeek.get(week.weekStartDate) ?? 0);
+    return {
+      weekStartDate: week.weekStartDate,
+      wages: week.wages,
+      superannuation: week.superannuation,
+      totalPayroll: week.totalPayroll,
+      hours: week.hours,
+      shiftCount: week.shiftCount,
+      revenue: weekRevenue,
+      labourCostPercent: percentOf(week.totalPayroll, weekRevenue),
+    };
+  });
 
-    const revenueSummary = weeklyRevenue.reduce((acc, d) => { acc.totalRevenue += d.revenue; acc.totalCosts += d.costs || 0; return acc; }, { totalRevenue: 0, totalCosts: 0 });
-    const avgWeeklyRevenue = revenueSummary.totalRevenue / (weeklyRevenue.length || 1);
-    const avgWeeklyPayroll = weeklyPayrolls.length
-      ? weeklyPayrolls.reduce((s, w) => s + w.totalPayroll, 0) / weeklyPayrolls.length
-      : staff.reduce((s, m) => s + parseFloat(m.base_hourly_rate) * 30, 0);
+  const average = (key) =>
+    weekly.length ? weekly.reduce((sum, entry) => sum + entry[key], 0) / weekly.length : 0;
+  const avgWeeklyRevenue = average("revenue");
+  const avgWeeklyPayroll = average("totalPayroll");
+  const labourCostPercent = percentOf(avgWeeklyPayroll, avgWeeklyRevenue);
 
-    const labourCostPct = avgWeeklyRevenue > 0 ? parseFloat(((avgWeeklyPayroll / avgWeeklyRevenue) * 100).toFixed(1)) : 0;
+  const byType = { "full-time": 0, "part-time": 0, casual: 0 };
+  for (const member of staff.rows) byType[member.employment_type] = (byType[member.employment_type] ?? 0) + 1;
 
-    res.json({
-      staffCount: staff.length,
-      staffByEmploymentType: {
-        "full-time": staff.filter((s) => s.employment_type === "full-time").length,
-        "part-time": staff.filter((s) => s.employment_type === "part-time").length,
-        casual: staff.filter((s) => s.employment_type === "casual").length,
-      },
-      avgWeeklyRevenue: parseFloat(avgWeeklyRevenue.toFixed(2)),
-      avgWeeklyPayroll: parseFloat(avgWeeklyPayroll.toFixed(2)),
-      labourCostPercent: labourCostPct,
-      benchmark: { healthy: "28-35%", warning: "35-40%", critical: ">40%" },
-      status: labourCostPct < 35 ? "healthy" : labourCostPct < 40 ? "warning" : "critical",
-      weeklyPayrolls: weeklyPayrolls.slice(-8),
-    });
-  } catch (err) { console.error(err.message); res.status(500).json({ error: "Internal server error." }); }
+  res.json({
+    staffCount: staff.rows.length,
+    staffByEmploymentType: byType,
+    weeksAnalysed: weekly.length,
+    avgWeeklyRevenue: round2(avgWeeklyRevenue),
+    avgWeeklyPayroll: round2(avgWeeklyPayroll),
+    superRatePercent: SUPER_GUARANTEE_RATE * 100,
+    labourCostPercent,
+    benchmark: LABOUR_BENCHMARK,
+    status: !weekly.length
+      ? "no-data"
+      : labourCostPercent < 35
+        ? "healthy"
+        : labourCostPercent < 40
+          ? "warning"
+          : "critical",
+    weeklyPayrolls: weekly,
+  });
 });
 
-// GET /api/compliance/delivery
+/* ───────────────────────────── DELIVERY PLATFORMS ───────────────────────────── */
+
+const deliveryBody = z.object({
+  id: z.enum(["uber-eats", "doordash", "menulog"], "id must be a supported delivery platform"),
+  commissionRate: z.coerce.number().min(0).max(60, "commissionRate must be between 0 and 60."),
+  enabled: z.boolean().default(true),
+});
+
 router.get("/delivery", async (_req, res) => {
-  try {
-    const platforms = await getSetting("deliveryPlatforms", DEFAULT_DELIVERY_PLATFORMS);
-    const enriched = platforms.map((p) => {
-      const commissionAmount = parseFloat((p.monthlyRevenue * (p.commissionRate / 100)).toFixed(2));
-      const netRevenue = parseFloat((p.monthlyRevenue - commissionAmount).toFixed(2));
-      const effectiveMargin = p.monthlyRevenue > 0 ? parseFloat(((netRevenue / p.monthlyRevenue) * 100).toFixed(1)) : 0;
-      return { ...p, commissionAmount, netRevenue, effectiveMargin };
-    });
-    const totalGross = enriched.reduce((s, p) => s + p.monthlyRevenue, 0);
-    const totalCommission = enriched.reduce((s, p) => s + p.commissionAmount, 0);
-    const totalNet = enriched.reduce((s, p) => s + p.netRevenue, 0);
-    res.json({
-      platforms: enriched,
-      summary: { totalGrossRevenue: parseFloat(totalGross.toFixed(2)), totalCommission: parseFloat(totalCommission.toFixed(2)),
-        totalNetRevenue: parseFloat(totalNet.toFixed(2)),
-        overallMargin: totalGross > 0 ? parseFloat(((totalNet / totalGross) * 100).toFixed(1)) : 0 },
-    });
-  } catch (err) { console.error(err.message); res.status(500).json({ error: "Internal server error." }); }
+  const reference = today();
+  const from = addDays(reference, -29);
+  const [platforms, sales] = await Promise.all([
+    getSetting("deliveryPlatforms"),
+    query(
+      `SELECT channel, COUNT(*)::int AS orders, COALESCE(SUM(total), 0)::float8 AS revenue
+       FROM orders WHERE status = 'completed' AND business_date BETWEEN $1 AND $2
+         AND channel IN ('uber-eats', 'doordash', 'menulog')
+       GROUP BY channel`,
+      [from, reference],
+    ),
+  ]);
+  const salesByChannel = new Map(sales.rows.map((row) => [row.channel, row]));
+
+  const enriched = platforms.map((platform) => {
+    const measured = salesByChannel.get(platform.id);
+    const monthlyRevenue = round2(measured?.revenue ?? 0);
+    const commissionAmount = round2(monthlyRevenue * (platform.commissionRate / 100));
+    const netRevenue = round2(monthlyRevenue - commissionAmount);
+    return {
+      id: platform.id,
+      name: platform.name ?? CHANNEL_LABELS[platform.id] ?? platform.id,
+      commissionRate: platform.commissionRate,
+      enabled: platform.enabled !== false,
+      monthlyOrders: measured?.orders ?? 0,
+      monthlyRevenue,
+      commissionAmount,
+      netRevenue,
+      effectiveMargin: percentOf(netRevenue, monthlyRevenue),
+    };
+  });
+
+  const total = (key) => round2(enriched.reduce((sum, platform) => sum + platform[key], 0));
+  res.json({
+    range: { from, to: reference },
+    platforms: enriched,
+    summary: {
+      totalOrders: enriched.reduce((sum, platform) => sum + platform.monthlyOrders, 0),
+      totalGrossRevenue: total("monthlyRevenue"),
+      totalCommission: total("commissionAmount"),
+      totalNetRevenue: total("netRevenue"),
+      overallMargin: percentOf(total("netRevenue"), total("monthlyRevenue")),
+    },
+  });
 });
 
-// POST /api/compliance/delivery
-router.post("/delivery", async (req, res) => {
-  const { id, name, commissionRate, enabled, monthlyOrders, monthlyRevenue: rev } = req.body;
-  if (!id || !name) return res.status(400).json({ error: "id and name are required." });
-  if (commissionRate < 0 || commissionRate > 60) return res.status(400).json({ error: "commissionRate must be between 0 and 60." });
-
-  try {
-    const platforms = await getSetting("deliveryPlatforms", DEFAULT_DELIVERY_PLATFORMS);
-    const platform = { id, name, commissionRate: parseFloat(commissionRate), enabled: Boolean(enabled), monthlyOrders: parseInt(monthlyOrders || 0), monthlyRevenue: parseFloat(rev || 0) };
-    const idx = platforms.findIndex((p) => p.id === id);
-    if (idx >= 0) platforms[idx] = platform; else platforms.push(platform);
-    await setSetting("deliveryPlatforms", platforms);
-    res.json(platform);
-  } catch (err) { console.error(err.message); res.status(500).json({ error: "Internal server error." }); }
-});
-
-// GET /api/compliance/export/bas-csv
-router.get("/export/bas-csv", (_req, res) => {
-  const quarter = getBASQuarter(new Date());
-  const salesInQuarter = dailySales.filter((d) => d.date >= quarter.start && d.date <= quarter.end);
-  const totalSalesInclGST = salesInQuarter.reduce((s, d) => s + d.revenue, 0) || 35200;
-  const totalPurchasesInclGST = parseFloat((totalSalesInclGST * 0.38).toFixed(2));
-  const report = generateBASReport({ totalSalesInclGST, totalPurchasesInclGST, quarter });
-
-  const rows = [
-    ["BAS Report", report.quarterLabel], ["Period", `${report.periodStart} to ${report.periodEnd}`], ["Due Date", report.dueDate], [],
-    ["ATO Field", "Description", "Amount (AUD)"],
-    ["G1", "Total Sales (GST-inclusive)", report.field_G1_totalSalesInclGST.toFixed(2)],
-    ["G3", "GST-free Sales (estimate)", "0.00"],
-    ["1A", "GST Collected on Sales", report.field_1A_gstOnSales.toFixed(2)],
-    ["G11", "Non-capital Purchases (GST-inclusive)", report.field_G11_nonCapitalPurchases.toFixed(2)],
-    ["1B", "GST Credits on Purchases", report.field_1B_gstCredits.toFixed(2)],
-    ["9", "Net GST Payable / (Refundable)", report.field_9_netGST.toFixed(2)], [],
-    ["Status", report.netGSTDirection], ["Note", "This is an estimate. Verify with your accountant before lodging."],
-  ];
-  const csv = rows.map((r) => r.map((c) => `"${c}"`).join(",")).join("\n");
-  res.setHeader("Content-Type", "text/csv");
-  res.setHeader("Content-Disposition", `attachment; filename="BAS-${report.quarter}.csv"`);
-  res.send(csv);
-});
-
-// GET /api/compliance/export/xero-csv
-router.get("/export/xero-csv", (_req, res) => {
-  const quarter = getBASQuarter(new Date());
-  const salesInQuarter = dailySales.filter((d) => d.date >= quarter.start && d.date <= quarter.end);
-  const totalSalesInclGST = salesInQuarter.reduce((s, d) => s + d.revenue, 0) || 35200;
-  const totalPurchasesInclGST = parseFloat((totalSalesInclGST * 0.38).toFixed(2));
-  const report = generateBASReport({ totalSalesInclGST, totalPurchasesInclGST, quarter });
-  const csv = generateXeroGSTJournalRows(report);
-  res.setHeader("Content-Type", "text/csv");
-  res.setHeader("Content-Disposition", `attachment; filename="Xero-GST-Journal-${report.quarter}.csv"`);
-  res.send(csv);
+router.post("/delivery", validate({ body: deliveryBody }), async (req, res) => {
+  const { id, commissionRate, enabled } = req.valid.body;
+  const platforms = await getSetting("deliveryPlatforms");
+  const existing = platforms.find((platform) => platform.id === id);
+  const updated = { id, name: existing?.name ?? CHANNEL_LABELS[id], commissionRate, enabled };
+  await setSetting(
+    "deliveryPlatforms",
+    existing
+      ? platforms.map((platform) => (platform.id === id ? updated : platform))
+      : [...platforms, updated],
+  );
+  res.json(updated);
 });
 
 export default router;
