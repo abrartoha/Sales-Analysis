@@ -1,24 +1,28 @@
-import { createContext, useContext, useState, useEffect, useCallback } from "react";
-import { setStaffAccessToken, clearStaffAccessToken } from "../api/staffClient";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import {
+  clearStaffAccessToken,
+  onStaffSessionExpired,
+  restoreStaffSession,
+  setStaffAccessToken,
+} from "../api/staffClient";
 
-const StaffAuthContext = createContext();
+const StaffAuthContext = createContext(null);
 
 export function StaffAuthProvider({ children }) {
   const [staffUser, setStaffUser] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // On mount try to silently refresh using the httpOnly staffRefreshToken cookie
+  // Restore the session from the staff portal's own httpOnly refresh cookie.
   useEffect(() => {
-    fetch("/auth/staff/refresh", { method: "POST", credentials: "include" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data?.accessToken) {
-          setStaffAccessToken(data.accessToken);
-          setStaffUser(data.staff);
-        }
-      })
+    let cancelled = false;
+    restoreStaffSession()
+      .then((data) => !cancelled && setStaffUser(data.staff))
       .catch(() => {})
-      .finally(() => setIsLoading(false));
+      .finally(() => !cancelled && setIsLoading(false));
+    onStaffSessionExpired(() => setStaffUser(null));
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const login = useCallback(async (email, password) => {
@@ -28,8 +32,8 @@ export function StaffAuthProvider({ children }) {
       body: JSON.stringify({ email, password }),
       credentials: "include",
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || "Login failed.");
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "Sign-in failed.");
     setStaffAccessToken(data.accessToken);
     setStaffUser(data.staff);
     return data.staff;
@@ -41,11 +45,11 @@ export function StaffAuthProvider({ children }) {
     setStaffUser(null);
   }, []);
 
-  return (
-    <StaffAuthContext.Provider value={{ staffUser, isLoading, login, logout }}>
-      {children}
-    </StaffAuthContext.Provider>
+  const value = useMemo(
+    () => ({ staffUser, isLoading, login, logout }),
+    [staffUser, isLoading, login, logout],
   );
+  return <StaffAuthContext.Provider value={value}>{children}</StaffAuthContext.Provider>;
 }
 
 export const useStaffAuth = () => useContext(StaffAuthContext);
