@@ -1,146 +1,109 @@
+/**
+ * Customer email.
+ *
+ *   GET  /api/email/status   is outbound email configured?
+ *   POST /api/email/send     send a message to chosen customers
+ *
+ * Recipients are named by customer id and looked up here, so this endpoint
+ * cannot be pointed at arbitrary addresses, and customers who have opted out
+ * of marketing are always skipped.
+ */
 import { Router } from "express";
-import nodemailer from "nodemailer";
+import { z } from "zod";
+import { config } from "../config/env.js";
+import { query } from "../db/pool.js";
 import { requireAuth } from "../middleware/auth.js";
-import { generalLimiter } from "../middleware/rateLimiter.js";
+import { emailLimiter } from "../middleware/rateLimiters.js";
+import { requiredText, uuid, validate } from "../middleware/validate.js";
+import { badRequest } from "../utils/httpError.js";
+import { escHtml, isEmailConfigured, sendBulkEmail } from "../utils/mailer.js";
 
 const router = Router();
-
-// All email routes require auth
 router.use(requireAuth);
 
-// Rate limit: max 20 email sends per 15 min (prevent abuse)
-import rateLimit from "express-rate-limit";
-const emailLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 20,
-  message: { error: "Too many emails sent. Please wait before sending more." },
+const MAX_RECIPIENTS = 200;
+
+const sendBody = z.object({
+  customerIds: z.array(uuid).min(1, "Choose at least one customer.").max(MAX_RECIPIENTS),
+  subject: requiredText(150, "Subject"),
+  message: requiredText(5000, "Message"),
+  senderName: z.string().trim().max(100).optional(),
 });
 
-function createTransporter() {
-  return nodemailer.createTransport({
-    host: process.env.EMAIL_HOST || "smtp.gmail.com",
-    port: parseInt(process.env.EMAIL_PORT || "587"),
-    secure: process.env.EMAIL_SECURE === "true",
-    auth: {
-      user: process.env.EMAIL_USER,
-      pass: process.env.EMAIL_PASS,
-    },
-  });
-}
-
-function buildHtml({ recipientName, subject, message, senderName }) {
-  return `
-<!DOCTYPE html>
+function renderHtml({ recipientName, message, senderName }) {
+  const business = escHtml(config.business.name);
+  return `<!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f8fafc; margin: 0; padding: 0; }
     .wrapper { max-width: 560px; margin: 40px auto; background: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 24px rgba(0,0,0,0.08); }
     .header { background: linear-gradient(135deg, #1e3a5f 0%, #2563eb 100%); padding: 32px 40px; text-align: center; }
     .header h1 { color: #ffffff; margin: 0; font-size: 24px; letter-spacing: -0.5px; }
-    .header p { color: #bfdbfe; margin: 4px 0 0; font-size: 13px; }
     .body { padding: 32px 40px; }
     .greeting { font-size: 16px; font-weight: 600; color: #1e293b; margin-bottom: 16px; }
     .message { font-size: 15px; color: #475569; line-height: 1.7; white-space: pre-wrap; }
     .divider { border: none; border-top: 1px solid #e2e8f0; margin: 28px 0; }
     .footer { padding: 0 40px 32px; text-align: center; }
     .footer p { font-size: 12px; color: #94a3b8; margin: 4px 0; }
-    .badge { display: inline-block; background: #eff6ff; color: #2563eb; font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 999px; letter-spacing: 0.5px; margin-bottom: 12px; }
   </style>
 </head>
 <body>
   <div class="wrapper">
-    <div class="header">
-      <h1>☕ InsightBrew</h1>
-      <p>Melbourne Cafe Analytics</p>
-    </div>
+    <div class="header"><h1>${business}</h1></div>
     <div class="body">
-      <p class="greeting">Hi ${recipientName || "Valued Customer"},</p>
-      <p class="message">${message.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</p>
+      <p class="greeting">Hi ${escHtml(recipientName || "there")},</p>
+      <p class="message">${escHtml(message)}</p>
       <hr class="divider" />
       <p style="font-size:13px; color:#64748b; margin:0;">
         Warm regards,<br />
-        <strong style="color:#1e293b;">${senderName || "The InsightBrew Team"}</strong>
+        <strong style="color:#1e293b;">${escHtml(senderName || `The ${config.business.name} Team`)}</strong>
       </p>
     </div>
     <div class="footer">
-      <span class="badge">INSIGHTBREW</span>
-      <p>Melbourne CBD · Fitzroy · South Yarra</p>
-      <p style="margin-top:8px; font-size:11px; color:#cbd5e1;">
-        You received this because you're a valued customer.
-        Reply to unsubscribe.
-      </p>
+      <p>You are receiving this because you are a ${business} loyalty member.</p>
+      <p>Reply to this email to stop receiving these messages.</p>
     </div>
   </div>
 </body>
 </html>`;
 }
 
-// POST /api/email/send
-// Body: { recipients: [{ name, email }], subject, message, senderName? }
-router.post("/send", emailLimiter, async (req, res) => {
-  const { recipients, subject, message, senderName } = req.body;
+router.get("/status", (_req, res) => {
+  res.json({ configured: isEmailConfigured(), maxRecipients: MAX_RECIPIENTS });
+});
 
-  if (!Array.isArray(recipients) || recipients.length === 0) {
-    return res.status(400).json({ error: "At least one recipient is required." });
-  }
-  if (recipients.length > 50) {
-    return res.status(400).json({ error: "Maximum 50 recipients per send." });
-  }
-  if (!subject?.trim()) {
-    return res.status(400).json({ error: "Subject is required." });
-  }
-  if (!message?.trim()) {
-    return res.status(400).json({ error: "Message is required." });
-  }
+router.post("/send", emailLimiter, validate({ body: sendBody }), async (req, res) => {
+  const { customerIds, subject, message, senderName } = req.valid.body;
 
-  // Validate emails
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  const invalid = recipients.filter((r) => !emailRegex.test(r.email));
-  if (invalid.length > 0) {
-    return res.status(400).json({ error: `Invalid email address: ${invalid[0].email}` });
+  const { rows } = await query(
+    `SELECT id, name, email, marketing_opt_in FROM customers
+     WHERE id = ANY($1::uuid[]) AND active AND email IS NOT NULL`,
+    [customerIds],
+  );
+  const recipients = rows
+    .filter((row) => row.marketing_opt_in)
+    .map((row) => ({ name: row.name, email: row.email }));
+  const skipped = customerIds.length - recipients.length;
+  if (!recipients.length) {
+    throw badRequest("None of the selected customers can be emailed (no address on file, or opted out).");
   }
 
-  if (!process.env.EMAIL_USER || process.env.EMAIL_USER === "your_gmail@gmail.com") {
-    return res.status(503).json({
-      error: "Email is not configured. Please set EMAIL_USER and EMAIL_PASS in the backend .env file.",
-    });
-  }
-
-  const transporter = createTransporter();
-
-  try {
-    // Verify SMTP connection first
-    await transporter.verify();
-  } catch {
-    return res.status(503).json({ error: "Cannot connect to email server. Check your EMAIL credentials in .env." });
-  }
-
-  const results = { sent: [], failed: [] };
-
-  // Send individually so each email is personalised
-  for (const recipient of recipients) {
-    try {
-      await transporter.sendMail({
-        from: process.env.EMAIL_FROM || `InsightBrew <${process.env.EMAIL_USER}>`,
-        to: recipient.email,
-        subject,
-        text: `Hi ${recipient.name || "Customer"},\n\n${message}\n\nRegards,\n${senderName || "InsightBrew Team"}`,
-        html: buildHtml({ recipientName: recipient.name, subject, message, senderName }),
-      });
-      results.sent.push(recipient.email);
-    } catch (err) {
-      results.failed.push({ email: recipient.email, reason: err.message });
-    }
-  }
+  const results = await sendBulkEmail(recipients, subject, (recipient) => ({
+    html: renderHtml({ recipientName: recipient.name, message, senderName }),
+    text: `Hi ${recipient.name || "there"},\n\n${message}\n\nRegards,\n${senderName || `The ${config.business.name} Team`}`,
+  }));
 
   const allFailed = results.sent.length === 0;
-  return res.status(allFailed ? 500 : 200).json({
+  res.status(allFailed ? 502 : 200).json({
     message: allFailed
-      ? "All emails failed to send."
-      : `Sent ${results.sent.length} email(s)${results.failed.length ? `, ${results.failed.length} failed` : ""}.`,
-    ...results,
+      ? "No emails could be delivered."
+      : `Sent ${results.sent.length} email${results.sent.length === 1 ? "" : "s"}${results.failed.length ? `, ${results.failed.length} failed` : ""}${skipped ? `, ${skipped} skipped` : ""}.`,
+    sent: results.sent.length,
+    failed: results.failed.length,
+    skipped,
   });
 });
 

@@ -109,14 +109,23 @@ export async function sendBulkEmail(recipients, subject, render) {
 }
 
 /**
- * Standard InsightBrew email wrapper HTML.
+ * Branded HTML wrapper shared by every transactional email.
  * @param {object} params
- * @param {string} params.recipientName
- * @param {string} params.bodyHtml     - inner HTML for the body section
+ * @param {string} [params.recipientName]
+ * @param {string} params.bodyHtml inner HTML; the caller is responsible for escaping it
  * @param {string} [params.footerNote]
- * @returns {string} full HTML email
+ * @param {string} [params.subtitle] line under the business name in the header
+ * @param {string} [params.signOff] closing line above the signature
+ * @returns {string} a complete HTML document
  */
-export function buildBaseEmail({ recipientName, bodyHtml, footerNote }) {
+export function buildBaseEmail({
+  recipientName,
+  bodyHtml,
+  footerNote,
+  subtitle = "Staff Portal",
+  signOff = "Questions? Contact your manager or reply to this email.",
+}) {
+  const business = escHtml(config.business.name);
   return `<!DOCTYPE html>
 <html>
 <head>
@@ -148,21 +157,20 @@ export function buildBaseEmail({ recipientName, bodyHtml, footerNote }) {
 <body>
   <div class="wrapper">
     <div class="header">
-      <h1>☕ InsightBrew</h1>
-      <p>Melbourne Cafe · Staff Portal</p>
+      <h1>${business}</h1>
+      <p>${escHtml(subtitle)}</p>
     </div>
     <div class="body">
       <p class="greeting">Hi ${escHtml(recipientName || "Team Member")},</p>
       ${bodyHtml}
       <hr class="divider" />
       <p style="font-size:12px; color:#64748b; margin:0;">
-        Questions? Contact your manager or reply to this email.<br/>
-        <strong style="color:#1e293b;">InsightBrew Management</strong>
+        ${escHtml(signOff)}<br/>
+        <strong style="color:#1e293b;">${business} Management</strong>
       </p>
     </div>
     <div class="footer">
-      <span class="badge">INSIGHTBREW STAFF</span>
-      <p>Melbourne CBD · Fitzroy · South Yarra</p>
+      <span class="badge">${business.toUpperCase()}</span>
       ${footerNote ? `<p style="margin-top:8px;">${escHtml(footerNote)}</p>` : ""}
     </div>
   </div>
