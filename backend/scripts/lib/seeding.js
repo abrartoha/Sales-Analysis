@@ -66,7 +66,7 @@ export async function runSeed({ months, staffPassword, staffPasswordGenerated, a
   out(`  Loyalty members  ${summary.members.toLocaleString("en-AU")}`);
   out(`  Staff            ${summary.staff}`);
   out(`  Rosters          ${summary.rosters}`);
-  out(`  Supplier invoices ${summary.invoices} (${summary.overdueInvoices} overdue)`);
+  out(`  Invoices         ${summary.invoices} (${summary.overdueInvoices} overdue)`);
   out(`  Campaigns        ${summary.campaigns}`);
   out(`  Stock lines      ${summary.inventoryItems}`);
   out(`  Insights         ${summary.insights}`);
