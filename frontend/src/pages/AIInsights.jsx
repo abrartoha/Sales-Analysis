@@ -178,10 +178,20 @@ export default function AIInsights() {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center">
-            <BrainCircuit size={28} className="mr-2 text-blue-600" /> AI Insights & Agent
+            <BrainCircuit size={28} className="mr-2 text-blue-600" /> AI Insights
           </h1>
           <p className="text-sm text-gray-500 dark:text-slate-400 mt-0.5">
-            Smart pattern detection and actionable suggestions for your cafe
+            Patterns spotted in your sales, stock and customers, each with a suggested action for you to
+            approve or dismiss.
+            {statsData.engine && (
+              <span className="block text-xs mt-1">
+                Suggestions are currently written by{" "}
+                {statsData.engine.mode === "ai"
+                  ? `the AI model (${statsData.engine.model})`
+                  : "the built-in playbook"}
+                .
+              </span>
+            )}
           </p>
         </div>
         <button
@@ -490,6 +500,16 @@ function SuggestionCard({
             </div>
             <span className={`px-2 py-0.5 rounded text-xs font-medium ${cfg.color}`}>{cfg.label}</span>
             <span className="text-xs text-gray-400 dark:text-slate-500">{timeAgo(s.createdAt)}</span>
+            <span
+              className="px-2 py-0.5 rounded text-[10px] font-medium bg-gray-100 dark:bg-slate-700 text-gray-500 dark:text-slate-400"
+              title={
+                s.generatedBy === "ai"
+                  ? "Written by the language model from your figures"
+                  : "Written by the built-in playbook from your figures"
+              }
+            >
+              {s.generatedBy === "ai" ? "AI written" : "Playbook"}
+            </span>
           </div>
           {s.expectedImpact && (
             <span className="text-sm font-bold text-green-600 dark:text-green-400">{s.expectedImpact}</span>
@@ -605,9 +625,9 @@ function TriggerCard({ trigger: t }) {
       : t.triggerType === "dormant_customer" && t.details.count
         ? `${t.details.count} customers inactive`
         : t.triggerType === "sales_drop"
-          ? `$${t.details.currentSales} vs avg $${t.details.avgSales} (${t.details.dropPercent}% drop)`
+          ? `$${t.details.todaySales} by ${t.details.throughLabel} against a usual $${t.details.expectedSales} (${t.details.dropPercent}% down)`
           : t.triggerType === "slow_period_prediction" && t.details.slowHours
-            ? `${t.details.day}: ${t.details.slowHours.map((h) => `${h.hour}:00`).join(", ")}`
+            ? `${t.details.day}: ${t.details.slowHours.map((h) => h.label).join(", ")}`
             : null
     : null;
 
