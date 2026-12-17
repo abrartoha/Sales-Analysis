@@ -29,7 +29,7 @@ import {
   staffIndex,
   withPay,
 } from "../services/rosterService.js";
-import { addDays, startOfWeek, today } from "../utils/dates.js";
+import { addDays, eachDay, startOfWeek, today } from "../utils/dates.js";
 import { isPublicHoliday } from "../utils/holidays.js";
 import { badRequest, conflict, notFound, serviceUnavailable } from "../utils/httpError.js";
 import { isEmailConfigured } from "../utils/mailer.js";
@@ -174,7 +174,12 @@ router.get("/current", validate({ query: weekQuery }), async (req, res) => {
     availabilityForWeek(monday),
   ]);
 
-  const week = { weekStartDate: monday, weekEndDate: addDays(monday, 6), branch, availability };
+  const holidays = {};
+  for (const date of eachDay(monday, addDays(monday, 6))) {
+    const holiday = isPublicHoliday(date);
+    if (holiday.isHoliday) holidays[date] = holiday.name;
+  }
+  const week = { weekStartDate: monday, weekEndDate: addDays(monday, 6), branch, availability, holidays };
   if (!current.rows.length) {
     res.json({ exists: false, ...week, canCopyPreviousWeek: previous.rows[0].has_shifts });
     return;

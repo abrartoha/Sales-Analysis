@@ -114,6 +114,8 @@ describe("shifts", () => {
 
   it("are flagged on a public holiday", async () => {
     const roster = await startRoster({ weekStartDate: "2026-12-21" });
+    const week = await admin.get("/api/roster/current?monday=2026-12-21&branch=CBD");
+    assert.deepEqual(week.body.holidays, { "2026-12-25": "Christmas Day", "2026-12-26": "Boxing Day" });
     const christmas = await addShift(roster.id, { date: "2026-12-25" });
     assert.equal(christmas.body.shift.isPublicHoliday, true);
     assert.equal(christmas.body.shift.holidayName, "Christmas Day");
