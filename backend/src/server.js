@@ -4,7 +4,7 @@
  */
 import { config } from "./config/env.js";
 import { createApp } from "./app.js";
-import { runMigrations } from "./db/migrate.js";
+import { migrationStatus, runMigrations } from "./db/migrate.js";
 import { checkDatabase, closePool } from "./db/pool.js";
 import { startScheduler, stopScheduler } from "./jobs/scheduler.js";
 import { lockPublishedDefaultAccount } from "./services/legacyAccounts.js";
@@ -34,6 +34,16 @@ async function connectDatabase() {
       );
       process.exit(1);
     }
+  }
+  // Never serve from a schema older than the code expects: every request would fail in its own way.
+  const pending = (await migrationStatus()).filter((migration) => !migration.appliedAt);
+  if (pending.length) {
+    logger.fatal(
+      { pending: pending.map((migration) => migration.version) },
+      `The database is ${pending.length} migration(s) behind this version of the code. ` +
+        "Run `npm run db:migrate`, or set AUTO_MIGRATE=true in backend/.env to have the server do it.",
+    );
+    process.exit(1);
   }
   await retireDefaultAccount();
 }

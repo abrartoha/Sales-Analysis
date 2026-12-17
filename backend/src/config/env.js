@@ -96,7 +96,8 @@ const schema = z.object({
   ANTHROPIC_BASE_URL: optionalString,
 
   AI_SCHEDULER_ENABLED: flag(true),
-  DEMO_LIVE_SALES: flag(false),
+  // On unless switched off: the simulator only acts in a database that was seeded as a demo.
+  DEMO_LIVE_SALES: flag(true),
   WEATHER_ENABLED: flag(true),
 
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).optional(),
