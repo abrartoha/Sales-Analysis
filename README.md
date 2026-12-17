@@ -207,8 +207,10 @@ A few decisions worth knowing about, explained in full in [docs/architecture.md]
   cross-origin requests, and `Cache-Control: no-store` on business data.
 - **Network.** The API listens on the loopback address, so only this computer can reach it. Other machines on
   the same Wi-Fi cannot, unless `HOST` is changed.
-- **Secrets** live in `backend/.env`, which is git-ignored and created with mode 600. The server validates its
-  configuration at start-up and refuses to run with missing or placeholder secrets in production.
+- **Secrets** live in `backend/.env`, which is git-ignored and readable only by you (mode 600). The server
+  validates its configuration at start-up and refuses to run with a token secret that is missing, short, or one
+  of the values published with an earlier version. `npm run setup` generates new ones, and repairs an existing
+  file that still has the published ones without touching anything else in it.
 - **One-time links** for staff availability carry a random token that is stored only as a hash, works once and
   expires.
 - **No default accounts.** The first version of this project created `admin@insightbrew.com` with a fixed
@@ -221,7 +223,7 @@ A few decisions worth knowing about, explained in full in [docs/architecture.md]
 npm test
 ```
 
-runs both suites: about 240 tests of the API (Node's built-in test runner) and 50 of the web client (Vitest).
+runs both suites: about 250 tests of the API (Node's built-in test runner) and 50 of the web client (Vitest).
 
 The API's integration tests drive the real application against a real database. They use a database of their own,
 named after yours with `_test` added (`insightbrew_test`), created automatically, and they refuse to run against

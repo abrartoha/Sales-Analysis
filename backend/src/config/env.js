@@ -12,6 +12,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
 import { z } from "zod";
+import { PUBLISHED_SECRETS } from "./publishedSecrets.js";
 
 const backendRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -21,13 +22,6 @@ const envPath = path.join(backendRoot, envFile);
 if (existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
-
-/** Secrets that have appeared in this repository's history or docs. */
-const KNOWN_PLACEHOLDER_SECRETS = [
-  "insightbrew_access_super_secret_change_in_production_2024",
-  "insightbrew_refresh_super_secret_change_in_production_2024",
-  "replace-with-a-long-random-string",
-];
 
 const DURATION_RE = /^(\d+)\s*(ms|s|m|h|d)$/;
 const DURATION_UNITS = { ms: 1, s: 1_000, m: 60_000, h: 3_600_000, d: 86_400_000 };
@@ -118,7 +112,7 @@ function fail(lines) {
     "Invalid environment configuration:",
     ...lines.map((line) => `  - ${line}`),
     "",
-    `Copy backend/.env.example to backend/${envFile} (or run \`npm run env:init\`) and fill in the values.`,
+    `Run \`npm run env:init\` to create or repair backend/${envFile}, or edit it by hand (backend/.env.example lists every setting).`,
     "",
   ].join("\n");
   // The logger depends on this module, so this is the one place we write to stderr directly.
@@ -141,10 +135,12 @@ function load() {
   if (env.ACCESS_TOKEN_SECRET === env.REFRESH_TOKEN_SECRET) {
     problems.push("ACCESS_TOKEN_SECRET and REFRESH_TOKEN_SECRET must be different values");
   }
+  // Refused in every environment: anyone can sign a token with a value that has been published.
   for (const name of ["ACCESS_TOKEN_SECRET", "REFRESH_TOKEN_SECRET"]) {
-    if (KNOWN_PLACEHOLDER_SECRETS.includes(env[name])) {
-      const text = `${name} is a published placeholder value — generate a new one with \`npm run env:init -- --rotate-secrets\``;
-      (isProduction ? problems : warnings).push(text);
+    if (PUBLISHED_SECRETS.includes(env[name])) {
+      problems.push(
+        `${name} is a published value, so it protects nothing — run \`npm run env:init\` to replace it`,
+      );
     }
   }
 
