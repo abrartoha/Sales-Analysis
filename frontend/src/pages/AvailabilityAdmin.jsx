@@ -1,17 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import {
-  Calendar,
-  CheckCircle,
-  XCircle,
-  Clock,
-  RefreshCw,
-  AlertCircle,
-  Filter,
-  ChevronDown,
-  Mail,
-  X,
-  Plus,
-} from "lucide-react";
+import { Calendar, CheckCircle, XCircle, RefreshCw, Filter, Mail, X } from "lucide-react";
 import { apiGet, apiPost } from "../api/client";
 import { useApiData } from "../hooks/useApiData";
 

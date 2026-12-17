@@ -14,7 +14,6 @@ import {
   ChevronDown,
   ChevronRight,
   Search,
-  Filter,
   Calendar,
   Info,
   RefreshCw,
@@ -40,7 +39,6 @@ import {
   Users,
   HelpCircle,
 } from "lucide-react";
-import { useApiData } from "../hooks/useApiData";
 import { apiGet, apiPost, apiPut, apiDelete } from "../api/client";
 import { formatCurrency } from "../utils/helpers";
 

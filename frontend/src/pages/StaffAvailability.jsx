@@ -8,8 +8,6 @@ import {
   Plus,
   Trash2,
   RefreshCw,
-  ChevronDown,
-  ChevronUp,
   X,
 } from "lucide-react";
 import { staffGet, staffPost, staffDelete } from "../api/staffClient";
@@ -30,12 +28,6 @@ const STATUS_STYLES = {
 
 function todayStr() {
   const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
-function addDays(dateStr, n) {
-  const d = new Date(dateStr + "T12:00:00");
-  d.setDate(d.getDate() + n);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
