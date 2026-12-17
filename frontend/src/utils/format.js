@@ -15,9 +15,11 @@ export const formatNumber = (value) => number.format(Number(value) || 0);
 /** `$12.4k` style labels for chart axes. */
 export function formatCompactCurrency(value) {
   const amount = Number(value) || 0;
-  if (Math.abs(amount) >= 1_000_000) return `$${(amount / 1_000_000).toFixed(1)}m`;
-  if (Math.abs(amount) >= 1000) return `$${(amount / 1000).toFixed(amount % 1000 === 0 ? 0 : 1)}k`;
-  return `$${Math.round(amount)}`;
+  const sign = amount < 0 ? "-" : "";
+  const size = Math.abs(amount);
+  if (size >= 1_000_000) return `${sign}$${(size / 1_000_000).toFixed(1)}m`;
+  if (size >= 1000) return `${sign}$${(size / 1000).toFixed(size % 1000 === 0 ? 0 : 1)}k`;
+  return `${sign}$${Math.round(size)}`;
 }
 
 /** A signed percentage such as `+4.2%`; an em dash when there is nothing to compare with. */
@@ -97,7 +99,7 @@ export function exportToCSV(rows, filename) {
     return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   };
   const csv = [
-    headers.join(","),
+    headers.map(cell).join(","),
     ...rows.map((row) => headers.map((header) => cell(row[header])).join(",")),
   ].join("\r\n");
 
