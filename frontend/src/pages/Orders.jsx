@@ -161,7 +161,7 @@ export default function Orders() {
             message="Try a longer period or clear the filters."
           />
         ) : (
-          <Table>
+          <Table label="Orders">
             <thead>
               <tr>
                 <Th>Order</Th>
@@ -199,9 +199,13 @@ export default function Orders() {
                   <Td>{order.branch}</Td>
                   <Td>
                     {channelLabel(order.channel)}
-                    <span className="block text-xs text-gray-400">{paymentLabel(order.paymentMethod)}</span>
+                    <span className="block text-xs text-gray-500 dark:text-slate-400">
+                      {paymentLabel(order.paymentMethod)}
+                    </span>
                   </Td>
-                  <Td>{order.customerName ?? <span className="text-gray-400">Walk-in</span>}</Td>
+                  <Td>
+                    {order.customerName ?? <span className="text-gray-500 dark:text-slate-400">Walk-in</span>}
+                  </Td>
                   <Td align="right">{order.itemCount}</Td>
                   <Td align="right" className="font-semibold text-gray-900 dark:text-white">
                     {formatCurrency(order.total)}
@@ -539,7 +543,9 @@ function NewOrderModal({ meta, branches, onClose, onCreated }) {
                   >
                     <span className="min-w-0">
                       <span className="block text-gray-900 dark:text-white truncate">{product.name}</span>
-                      <span className="block text-xs text-gray-400">{product.category}</span>
+                      <span className="block text-xs text-gray-500 dark:text-slate-400">
+                        {product.category}
+                      </span>
                     </span>
                     <span className="tabular-nums text-gray-700 dark:text-slate-300">
                       {formatCurrency(product.price)}
@@ -548,7 +554,9 @@ function NewOrderModal({ meta, branches, onClose, onCreated }) {
                 </li>
               ))}
               {!visible.length && (
-                <li className="px-3 py-4 text-sm text-gray-400 text-center">No products match.</li>
+                <li className="px-3 py-4 text-sm text-gray-500 dark:text-slate-400 text-center">
+                  No products match.
+                </li>
               )}
             </ul>
           </div>

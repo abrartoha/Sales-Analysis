@@ -49,8 +49,14 @@ export default function StaffLogin() {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-slate-300 mb-1.5">Work Email</label>
+              <label
+                htmlFor="staff-login-work-email"
+                className="block text-sm font-medium text-slate-300 mb-1.5"
+              >
+                Work Email
+              </label>
               <input
+                id="staff-login-work-email"
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -62,9 +68,15 @@ export default function StaffLogin() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-slate-300 mb-1.5">Password</label>
+              <label
+                htmlFor="staff-login-password"
+                className="block text-sm font-medium text-slate-300 mb-1.5"
+              >
+                Password
+              </label>
               <div className="relative">
                 <input
+                  id="staff-login-password"
                   type={showPw ? "text" : "password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -74,6 +86,7 @@ export default function StaffLogin() {
                   className="w-full px-3 py-2.5 bg-slate-700 border border-slate-600 rounded-lg text-white placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent pr-10"
                 />
                 <button
+                  aria-label={showPw ? "Hide password" : "Show password"}
                   type="button"
                   onClick={() => setShowPw((v) => !v)}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200"

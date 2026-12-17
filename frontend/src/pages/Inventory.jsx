@@ -27,13 +27,13 @@ const STATUS_STYLES = {
   "out-of-stock": {
     bg: "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-400",
     icon: XCircle,
-    color: "text-gray-500",
+    color: "text-gray-600 dark:text-slate-300",
     rowBg: "bg-gray-50/50 dark:bg-gray-900/10",
   },
   critical: {
     bg: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300",
     icon: XCircle,
-    color: "text-red-500",
+    color: "text-red-600 dark:text-red-400",
     rowBg: "bg-red-50/50 dark:bg-red-900/10",
   },
   low: {
@@ -298,8 +298,12 @@ export default function Inventory() {
           {/* Filters */}
           <div className="flex flex-col sm:flex-row flex-wrap gap-3">
             <div className="relative flex-1 min-w-[200px]">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+              <Search
+                size={14}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 dark:text-slate-400"
+              />
               <input
+                aria-label="Search stock items"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search items or suppliers…"
@@ -329,6 +333,7 @@ export default function Inventory() {
             </div>
             {categories && (
               <select
+                aria-label="Filter by category"
                 value={filterCategory}
                 onChange={(e) => setFilterCategory(e.target.value)}
                 className="px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-gray-800 dark:text-white"
@@ -361,7 +366,7 @@ export default function Inventory() {
             </div>
           ) : (
             <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 shadow-sm overflow-hidden">
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto" role="region" aria-label="Stock items" tabIndex={0}>
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="bg-gray-50 dark:bg-slate-700 border-b border-gray-200 dark:border-slate-600">
@@ -416,7 +421,8 @@ export default function Inventory() {
                             </span>
                           </td>
                           <td className="py-3 px-4 text-right font-medium text-gray-900 dark:text-white">
-                            {item.currentStock} <span className="text-gray-400 text-xs">{item.unit}</span>
+                            {item.currentStock}{" "}
+                            <span className="text-gray-500 dark:text-slate-400 text-xs">{item.unit}</span>
                           </td>
                           <td className="py-3 px-4 text-right text-gray-600 dark:text-slate-400">
                             {item.minStock} <span className="text-xs">{item.unit}</span>
@@ -503,7 +509,7 @@ export default function Inventory() {
             </div>
           ) : (
             <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 shadow-sm overflow-hidden">
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto" role="region" aria-label="Stock movements" tabIndex={0}>
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="bg-gray-50 dark:bg-slate-700 border-b border-gray-200 dark:border-slate-600">
@@ -563,7 +569,13 @@ export default function Inventory() {
                             {txn.itemName}
                           </td>
                           <td className="py-2.5 px-4 text-right font-medium">
-                            <span className={isIn ? "text-green-600" : "text-orange-600"}>
+                            <span
+                              className={
+                                isIn
+                                  ? "text-green-700 dark:text-green-400"
+                                  : "text-orange-700 dark:text-orange-400"
+                              }
+                            >
                               {isIn ? "+" : "-"}
                               {txn.quantity} {txn.unit}
                             </span>
@@ -796,8 +808,12 @@ function ItemModal({ categories, editingItem, onClose, onSaved }) {
           <h2 className="text-lg font-bold text-gray-900 dark:text-white">
             {editingItem ? "Edit Stock Item" : "Add Stock Item"}
           </h2>
-          <button onClick={onClose} className="p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg">
-            <X size={18} className="text-gray-500" />
+          <button
+            aria-label="Close"
+            onClick={onClose}
+            className="p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg"
+          >
+            <X size={18} className="text-gray-600 dark:text-slate-400" />
           </button>
         </div>
 
@@ -829,6 +845,7 @@ function ItemModal({ categories, editingItem, onClose, onSaved }) {
               {usePreset && (
                 <div className="space-y-3 mb-4">
                   <select
+                    aria-label="Preset category"
                     value={presetCat}
                     onChange={(e) => setPresetCat(e.target.value)}
                     className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white"
@@ -865,10 +882,14 @@ function ItemModal({ categories, editingItem, onClose, onSaved }) {
           {(!usePreset || editingItem) && (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                <label
+                  htmlFor="inventory-item-name"
+                  className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1"
+                >
                   Item Name *
                 </label>
                 <input
+                  id="inventory-item-name"
                   required
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
@@ -879,10 +900,14 @@ function ItemModal({ categories, editingItem, onClose, onSaved }) {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                  <label
+                    htmlFor="inventory-unit"
+                    className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1"
+                  >
                     Unit *
                   </label>
                   <select
+                    id="inventory-unit"
                     value={form.unit}
                     onChange={(e) => setForm({ ...form, unit: e.target.value })}
                     className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white"
@@ -895,10 +920,14 @@ function ItemModal({ categories, editingItem, onClose, onSaved }) {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                  <label
+                    htmlFor="inventory-category"
+                    className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1"
+                  >
                     Category *
                   </label>
                   <select
+                    id="inventory-category"
                     value={form.category}
                     required
                     onChange={(e) => setForm({ ...form, category: e.target.value })}
@@ -916,10 +945,14 @@ function ItemModal({ categories, editingItem, onClose, onSaved }) {
 
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                  <label
+                    htmlFor="inventory-current-stock"
+                    className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1"
+                  >
                     Current Stock
                   </label>
                   <input
+                    id="inventory-current-stock"
                     type="number"
                     step="any"
                     min="0"
@@ -929,10 +962,14 @@ function ItemModal({ categories, editingItem, onClose, onSaved }) {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                  <label
+                    htmlFor="inventory-min-stock"
+                    className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1"
+                  >
                     Min Stock
                   </label>
                   <input
+                    id="inventory-min-stock"
                     type="number"
                     step="any"
                     min="0"
@@ -940,13 +977,19 @@ function ItemModal({ categories, editingItem, onClose, onSaved }) {
                     onChange={(e) => setForm({ ...form, minStock: e.target.value })}
                     className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white"
                   />
-                  <p className="text-[10px] text-gray-400 mt-0.5">Alert when stock drops below this</p>
+                  <p className="text-[10px] text-gray-500 dark:text-slate-400 mt-0.5">
+                    Alert when stock drops below this
+                  </p>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                  <label
+                    htmlFor="inventory-cost-unit"
+                    className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1"
+                  >
                     Cost / Unit ($)
                   </label>
                   <input
+                    id="inventory-cost-unit"
                     type="number"
                     step="0.01"
                     min="0"
@@ -958,10 +1001,14 @@ function ItemModal({ categories, editingItem, onClose, onSaved }) {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                <label
+                  htmlFor="inventory-supplier"
+                  className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1"
+                >
                   Supplier
                 </label>
                 <input
+                  id="inventory-supplier"
                   value={form.supplier}
                   onChange={(e) => setForm({ ...form, supplier: e.target.value })}
                   placeholder="e.g. Campos Coffee, Dairy Farmers"
@@ -970,10 +1017,14 @@ function ItemModal({ categories, editingItem, onClose, onSaved }) {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                <label
+                  htmlFor="inventory-notes"
+                  className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1"
+                >
                   Notes
                 </label>
                 <textarea
+                  id="inventory-notes"
                   rows={2}
                   value={form.notes}
                   onChange={(e) => setForm({ ...form, notes: e.target.value })}
@@ -1073,12 +1124,16 @@ function TransactionModal({ type, items, preselectedItem, reasons, onClose, onSa
             {isIn ? (
               <ArrowDownToLine size={20} className="text-green-500" />
             ) : (
-              <ArrowUpFromLine size={20} className="text-orange-500" />
+              <ArrowUpFromLine size={20} className="text-orange-700 dark:text-orange-400" />
             )}
             {isIn ? "Stock In" : "Stock Out"}
           </h2>
-          <button onClick={onClose} className="p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg">
-            <X size={18} className="text-gray-500" />
+          <button
+            aria-label="Close"
+            onClick={onClose}
+            className="p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg"
+          >
+            <X size={18} className="text-gray-600 dark:text-slate-400" />
           </button>
         </div>
 
@@ -1091,8 +1146,14 @@ function TransactionModal({ type, items, preselectedItem, reasons, onClose, onSa
 
           {/* Item selector */}
           <div>
-            <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">Item *</label>
+            <label
+              htmlFor="inventory-item"
+              className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1"
+            >
+              Item *
+            </label>
             <select
+              id="inventory-item"
               value={form.itemId}
               required
               onChange={(e) => handleItemChange(e.target.value)}
@@ -1110,10 +1171,14 @@ function TransactionModal({ type, items, preselectedItem, reasons, onClose, onSa
           {/* Quantity + Date */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+              <label
+                htmlFor="inventory-quantity"
+                className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1"
+              >
                 Quantity ({selectedItem?.unit || "units"}) *
               </label>
               <input
+                id="inventory-quantity"
                 type="number"
                 step="any"
                 min="0.001"
@@ -1125,10 +1190,14 @@ function TransactionModal({ type, items, preselectedItem, reasons, onClose, onSa
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+              <label
+                htmlFor="inventory-date"
+                className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1"
+              >
                 Date *
               </label>
               <input
+                id="inventory-date"
                 type="date"
                 required
                 value={form.date}
@@ -1167,8 +1236,14 @@ function TransactionModal({ type, items, preselectedItem, reasons, onClose, onSa
 
           {/* Reason */}
           <div>
-            <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">Reason</label>
+            <label
+              htmlFor="inventory-reason"
+              className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1"
+            >
+              Reason
+            </label>
             <select
+              id="inventory-reason"
               value={form.reason}
               onChange={(e) => setForm({ ...form, reason: e.target.value })}
               className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white"
@@ -1184,10 +1259,14 @@ function TransactionModal({ type, items, preselectedItem, reasons, onClose, onSa
           {/* Cost per unit (mainly for stock-in) */}
           {isIn && (
             <div>
-              <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+              <label
+                htmlFor="inventory-cost-per"
+                className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1"
+              >
                 Cost per {selectedItem?.unit || "unit"} ($)
               </label>
               <input
+                id="inventory-cost-per"
                 type="number"
                 step="0.01"
                 min="0"
@@ -1204,8 +1283,14 @@ function TransactionModal({ type, items, preselectedItem, reasons, onClose, onSa
 
           {/* Notes */}
           <div>
-            <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">Notes</label>
+            <label
+              htmlFor="inventory-notes-2"
+              className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1"
+            >
+              Notes
+            </label>
             <textarea
+              id="inventory-notes-2"
               rows={2}
               value={form.notes}
               onChange={(e) => setForm({ ...form, notes: e.target.value })}

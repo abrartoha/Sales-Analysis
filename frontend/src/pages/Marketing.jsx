@@ -181,7 +181,7 @@ export default function Marketing() {
             }
           />
         ) : (
-          <Table>
+          <Table label="Campaigns">
             <thead>
               <tr>
                 <Th>Campaign</Th>
@@ -214,7 +214,9 @@ export default function Marketing() {
                           {campaign.promoCode}
                         </span>
                         {campaign.discountPercent > 0 && (
-                          <span className="block text-xs text-gray-400">{campaign.discountPercent}% off</span>
+                          <span className="block text-xs text-gray-500 dark:text-slate-400">
+                            {campaign.discountPercent}% off
+                          </span>
                         )}
                       </>
                     ) : (
@@ -223,11 +225,15 @@ export default function Marketing() {
                   </Td>
                   <Td align="right">
                     {formatCurrency(campaign.spent)}
-                    <span className="block text-xs text-gray-400">of {formatCurrency(campaign.budget)}</span>
+                    <span className="block text-xs text-gray-500 dark:text-slate-400">
+                      of {formatCurrency(campaign.budget)}
+                    </span>
                   </Td>
                   <Td align="right">
                     {formatNumber(campaign.impressions)}
-                    <span className="block text-xs text-gray-400">{campaign.clickThroughPct}% clicked</span>
+                    <span className="block text-xs text-gray-500 dark:text-slate-400">
+                      {campaign.clickThroughPct}% clicked
+                    </span>
                   </Td>
                   <Td align="right">{formatNumber(campaign.conversions)}</Td>
                   <Td align="right" className="font-semibold text-gray-900 dark:text-white">
@@ -240,10 +246,10 @@ export default function Marketing() {
                   </Td>
                   <Td align="right">
                     {campaign.roi === null || !campaign.promoCode ? (
-                      <span className="text-gray-400">—</span>
+                      <span className="text-gray-500 dark:text-slate-400">—</span>
                     ) : (
                       <span
-                        className={`font-semibold ${campaign.roi >= 1 ? "text-green-600 dark:text-green-400" : "text-red-500"}`}
+                        className={`font-semibold ${campaign.roi >= 1 ? "text-green-700 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}
                       >
                         {campaign.roi}×
                       </span>

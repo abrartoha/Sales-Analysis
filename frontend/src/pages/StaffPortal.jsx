@@ -40,6 +40,7 @@ export default function StaffPortal() {
             <p className="text-xs text-gray-600 dark:text-slate-400 truncate">Staff Portal</p>
           </div>
           <button
+            aria-label="Close menu"
             onClick={() => setMobileOpen(false)}
             className="ml-auto md:hidden p-1 text-gray-500 hover:text-gray-600 dark:hover:text-slate-200"
           >
@@ -86,6 +87,7 @@ export default function StaffPortal() {
         {/* Mobile header */}
         <header className="md:hidden flex items-center gap-3 px-4 py-3 bg-white dark:bg-slate-800 border-b border-gray-200 dark:border-slate-700">
           <button
+            aria-label="Open menu"
             onClick={() => setMobileOpen(true)}
             className="p-1.5 text-gray-600 hover:text-gray-700 dark:text-slate-400 dark:hover:text-white"
           >

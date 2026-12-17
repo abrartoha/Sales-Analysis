@@ -293,6 +293,7 @@ export default function Customers() {
         <div className="flex items-center bg-white dark:bg-slate-800 rounded-lg px-3 py-2 border border-gray-200 dark:border-slate-700 w-full sm:w-auto">
           <Search size={16} className="text-gray-500 dark:text-slate-400 mr-2 shrink-0" />
           <input
+            aria-label="Search customers"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search customers by name or email…"
@@ -363,12 +364,13 @@ export default function Customers() {
               )}
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto" role="region" aria-label="Customers" tabIndex={0}>
               <table className="w-full text-sm">
                 <thead>
                   <tr className="bg-gray-50 dark:bg-slate-700 border-b border-gray-200 dark:border-slate-600">
                     <th className="py-3 px-4 w-8">
                       <input
+                        aria-label="Select every customer shown"
                         type="checkbox"
                         checked={allFilteredSelected}
                         onChange={toggleSelectAll}
@@ -404,6 +406,7 @@ export default function Customers() {
                     >
                       <td className="py-3 px-4" onClick={(e) => e.stopPropagation()}>
                         <input
+                          aria-label={`Select ${c.name}`}
                           type="checkbox"
                           checked={selectedIds.has(c.id)}
                           onChange={() => toggleSelect(c.id)}
@@ -495,7 +498,7 @@ export default function Customers() {
                   ["Last Visit", selectedCustomer.lastVisit || "Never"],
                 ].map(([label, value]) => (
                   <div key={label} className="flex justify-between">
-                    <span className="text-gray-500">{label}</span>
+                    <span className="text-gray-600 dark:text-slate-400">{label}</span>
                     <span
                       className={`text-gray-800 dark:text-white ${label === "CLV" ? "font-bold text-green-700 dark:text-green-400" : ""}`}
                     >
@@ -505,7 +508,9 @@ export default function Customers() {
                 ))}
                 {selectedCustomer.notes && (
                   <div className="pt-3 border-t border-gray-200 dark:border-slate-700">
-                    <p className="text-gray-500 text-xs uppercase font-semibold mb-1">Notes</p>
+                    <p className="text-gray-600 dark:text-slate-400 text-xs uppercase font-semibold mb-1">
+                      Notes
+                    </p>
                     <p className="text-gray-700 dark:text-slate-300">{selectedCustomer.notes}</p>
                   </div>
                 )}
@@ -548,6 +553,7 @@ export default function Customers() {
                 {editingId ? "Edit Customer" : "Add Customer"}
               </h2>
               <button
+                aria-label="Close"
                 onClick={() => setShowForm(false)}
                 className="p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg"
               >
@@ -561,10 +567,14 @@ export default function Customers() {
                 </div>
               )}
               <div>
-                <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                <label
+                  htmlFor="customers-full-name"
+                  className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1"
+                >
                   Full Name *
                 </label>
                 <input
+                  id="customers-full-name"
                   required
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
@@ -574,10 +584,14 @@ export default function Customers() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                  <label
+                    htmlFor="customers-email"
+                    className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1"
+                  >
                     Email
                   </label>
                   <input
+                    id="customers-email"
                     type="email"
                     value={form.email}
                     onChange={(e) => setForm({ ...form, email: e.target.value })}
@@ -586,10 +600,14 @@ export default function Customers() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                  <label
+                    htmlFor="customers-phone"
+                    className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1"
+                  >
                     Phone
                   </label>
                   <input
+                    id="customers-phone"
                     value={form.phone}
                     onChange={(e) => setForm({ ...form, phone: e.target.value })}
                     placeholder="+61 412 345 678"
@@ -599,10 +617,14 @@ export default function Customers() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                  <label
+                    htmlFor="customers-segment"
+                    className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1"
+                  >
                     Segment
                   </label>
                   <select
+                    id="customers-segment"
                     value={form.segment}
                     onChange={(e) => setForm({ ...form, segment: e.target.value })}
                     className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white"
@@ -615,10 +637,14 @@ export default function Customers() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                  <label
+                    htmlFor="customers-favorite-item"
+                    className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1"
+                  >
                     Favorite Item
                   </label>
                   <input
+                    id="customers-favorite-item"
                     value={form.favorite}
                     onChange={(e) => setForm({ ...form, favorite: e.target.value })}
                     placeholder="e.g. Flat White"
@@ -627,10 +653,14 @@ export default function Customers() {
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                <label
+                  htmlFor="customers-notes"
+                  className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1"
+                >
                   Notes
                 </label>
                 <textarea
+                  id="customers-notes"
                   rows={2}
                   value={form.notes}
                   onChange={(e) => setForm({ ...form, notes: e.target.value })}
@@ -669,6 +699,7 @@ export default function Customers() {
                 <DollarSign size={20} className="text-green-500" /> Record Visit
               </h2>
               <button
+                aria-label="Close"
                 onClick={() => setShowVisit(false)}
                 className="p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg"
               >
@@ -685,10 +716,14 @@ export default function Customers() {
               </p>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                  <label
+                    htmlFor="customers-amount-spent"
+                    className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1"
+                  >
                     Amount Spent ($)
                   </label>
                   <input
+                    id="customers-amount-spent"
                     type="number"
                     step="0.01"
                     min="0"
@@ -699,10 +734,14 @@ export default function Customers() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                  <label
+                    htmlFor="customers-date"
+                    className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1"
+                  >
                     Date
                   </label>
                   <input
+                    id="customers-date"
                     type="date"
                     value={visitDate}
                     onChange={(e) => setVisitDate(e.target.value)}
@@ -711,10 +750,14 @@ export default function Customers() {
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                <label
+                  htmlFor="customers-notes-2"
+                  className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1"
+                >
                   Notes (optional)
                 </label>
                 <input
+                  id="customers-notes-2"
                   value={visitNotes}
                   onChange={(e) => setVisitNotes(e.target.value)}
                   placeholder="What they ordered…"
@@ -790,6 +833,8 @@ function StatCardWithTip({ label, value, sub, tip }) {
       <div className="flex items-center justify-between">
         <p className="text-xs text-gray-600 dark:text-slate-400 uppercase font-medium">{label}</p>
         <button
+          aria-label={`What ${label} means`}
+          aria-expanded={showTip}
           onClick={(e) => {
             e.stopPropagation();
             setShowTip((v) => !v);

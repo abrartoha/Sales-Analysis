@@ -144,8 +144,11 @@ export default function Chat() {
       )}
 
       <div
-        className="flex-1 bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-gray-200 dark:border-slate-700 overflow-y-auto p-4 space-y-4"
+        className="flex-1 bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-gray-200 dark:border-slate-700 overflow-y-auto p-4 space-y-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+        role="log"
+        aria-label="Conversation"
         aria-live="polite"
+        tabIndex={0}
       >
         {messages.map((message, index) => (
           <Message key={index} message={message} />

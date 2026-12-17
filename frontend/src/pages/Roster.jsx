@@ -454,7 +454,7 @@ export default function Roster() {
               subtitle="Award rates with weekend and public holiday penalties."
               padded={false}
             >
-              <Table>
+              <Table label="Pay by team member">
                 <thead>
                   <tr>
                     <Th>Name</Th>
@@ -707,19 +707,23 @@ function DayCell({ shift, note, canEdit, label, onAdd, onOpen }) {
         type="button"
         disabled={!canEdit}
         onClick={() => onOpen(shift)}
-        aria-label={`${label}, ${shift.startTime} to ${shift.endTime}${canEdit ? ". Edit shift" : ""}`}
         className={classNames(
           "w-full text-left rounded-lg border p-1.5 bg-white dark:bg-slate-800 shadow-sm transition-colors",
           conflict ? "border-amber-400 dark:border-amber-500" : "border-gray-200 dark:border-slate-600",
           canEdit && "hover:border-blue-400 dark:hover:border-blue-400",
         )}
       >
+        {/* Who and when come first for a screen reader; the cell's own text follows. */}
+        <span className="sr-only">{label}, </span>
         <span className="flex items-center justify-between gap-1">
           <span className="text-xs font-semibold text-gray-900 dark:text-white tabular-nums">
             {shift.startTime}–{shift.endTime}
           </span>
           {conflict && (
-            <AlertTriangle size={12} className="text-amber-500 shrink-0" aria-label="Availability conflict" />
+            <>
+              <AlertTriangle size={12} className="text-amber-500 shrink-0" aria-hidden="true" />
+              <span className="sr-only">Availability conflict.</span>
+            </>
           )}
         </span>
         <span className="flex items-center gap-1.5 mt-0.5 text-xs text-gray-600 dark:text-slate-400">
@@ -744,6 +748,7 @@ function DayCell({ shift, note, canEdit, label, onAdd, onOpen }) {
           </span>
         )}
         {conflict && hint}
+        {canEdit && <span className="sr-only">. Edit shift</span>}
       </button>
     );
   }
@@ -753,10 +758,10 @@ function DayCell({ shift, note, canEdit, label, onAdd, onOpen }) {
     <button
       type="button"
       onClick={onAdd}
-      aria-label={`Add shift: ${label}`}
-      className="w-full min-h-12 border-2 border-dashed border-gray-200 dark:border-slate-700 rounded-lg text-gray-300 dark:text-slate-600 hover:border-blue-400 hover:text-blue-500 transition-colors flex flex-col items-center justify-center px-1 py-1"
+      className="w-full min-h-12 border-2 border-dashed border-gray-200 dark:border-slate-700 rounded-lg text-gray-500 dark:text-slate-400 hover:border-blue-400 hover:text-blue-500 transition-colors flex flex-col items-center justify-center px-1 py-1"
     >
-      <Plus size={14} />
+      <Plus size={14} aria-hidden="true" />
+      <span className="sr-only">Add shift: {label}. </span>
       {hint}
     </button>
   );

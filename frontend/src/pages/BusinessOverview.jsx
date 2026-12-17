@@ -363,8 +363,9 @@ export default function BusinessOverview() {
       {/* Date Range Filter */}
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex items-center gap-2">
-          <Calendar size={14} className="text-gray-400" />
+          <Calendar size={14} className="text-gray-500 dark:text-slate-400" />
           <input
+            aria-label="From date"
             type="date"
             value={dateFrom}
             onChange={(e) => setDateFrom(e.target.value)}
@@ -372,6 +373,7 @@ export default function BusinessOverview() {
           />
           <span className="text-gray-500 dark:text-slate-400 text-sm">to</span>
           <input
+            aria-label="To date"
             type="date"
             value={dateTo}
             onChange={(e) => setDateTo(e.target.value)}
@@ -485,10 +487,11 @@ export default function BusinessOverview() {
                 {editingEntry ? "Edit" : "Add"} {modalType === "income" ? "Income" : "Expense"} Entry
               </h2>
               <button
+                aria-label="Close"
                 onClick={() => setShowModal(false)}
                 className="p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg"
               >
-                <X size={18} className="text-gray-500" />
+                <X size={18} className="text-gray-600 dark:text-slate-400" />
               </button>
             </div>
 
@@ -501,10 +504,14 @@ export default function BusinessOverview() {
 
               {/* Category */}
               <div>
-                <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                <label
+                  htmlFor="business-overview-category"
+                  className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1"
+                >
                   Category *
                 </label>
                 <select
+                  id="business-overview-category"
                   value={form.category}
                   required
                   onChange={(e) => setForm({ ...form, category: e.target.value, subcategory: "" })}
@@ -528,10 +535,14 @@ export default function BusinessOverview() {
               {/* Subcategory */}
               {form.category && selectedCatData && (
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                  <label
+                    htmlFor="business-overview-subcategory"
+                    className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1"
+                  >
                     Subcategory *
                   </label>
                   <select
+                    id="business-overview-subcategory"
                     value={form.subcategory}
                     required
                     onChange={(e) => setForm({ ...form, subcategory: e.target.value })}
@@ -556,10 +567,14 @@ export default function BusinessOverview() {
               {/* Amount + Date */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                  <label
+                    htmlFor="business-overview-amount"
+                    className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1"
+                  >
                     Amount (AUD) *
                   </label>
                   <input
+                    id="business-overview-amount"
                     type="number"
                     step="0.01"
                     min="0"
@@ -571,10 +586,14 @@ export default function BusinessOverview() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                  <label
+                    htmlFor="business-overview-date"
+                    className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1"
+                  >
                     Date *
                   </label>
                   <input
+                    id="business-overview-date"
                     type="date"
                     required
                     value={form.date}
@@ -586,10 +605,14 @@ export default function BusinessOverview() {
 
               {/* Frequency */}
               <div>
-                <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                <label
+                  htmlFor="business-overview-frequency"
+                  className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1"
+                >
                   Frequency
                 </label>
                 <select
+                  id="business-overview-frequency"
                   value={form.frequency}
                   onChange={(e) => setForm({ ...form, frequency: e.target.value })}
                   className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white"
@@ -604,10 +627,15 @@ export default function BusinessOverview() {
 
               {/* Description */}
               <div>
-                <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
-                  Description <span className="text-gray-400 font-normal">(optional)</span>
+                <label
+                  htmlFor="business-overview-description"
+                  className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1"
+                >
+                  Description{" "}
+                  <span className="text-gray-500 dark:text-slate-400 font-normal">(optional)</span>
                 </label>
                 <input
+                  id="business-overview-description"
                   value={form.description}
                   maxLength={500}
                   onChange={(e) => setForm({ ...form, description: e.target.value })}
@@ -640,10 +668,14 @@ export default function BusinessOverview() {
 
               {/* Notes */}
               <div>
-                <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
-                  Notes <span className="text-gray-400 font-normal">(optional)</span>
+                <label
+                  htmlFor="business-overview-notes"
+                  className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1"
+                >
+                  Notes <span className="text-gray-500 dark:text-slate-400 font-normal">(optional)</span>
                 </label>
                 <textarea
+                  id="business-overview-notes"
                   rows={2}
                   value={form.notes}
                   maxLength={1000}
@@ -722,7 +754,7 @@ function SummaryCard({ label, value, icon: Icon, color, raw }) {
         </div>
       </div>
       <p
-        className={`text-xl font-bold ${color === "red" && !raw ? "text-red-600" : color === "green" && !raw ? "text-green-600" : "text-gray-900 dark:text-white"}`}
+        className={`text-xl font-bold ${color === "red" && !raw ? "text-red-600 dark:text-red-400" : color === "green" && !raw ? "text-green-700 dark:text-green-400" : "text-gray-900 dark:text-white"}`}
       >
         {raw ? value : formatCurrency(value)}
       </p>
@@ -759,8 +791,12 @@ function EntriesTab({
       {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <Search
+            size={14}
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 dark:text-slate-400"
+          />
           <input
+            aria-label="Search entries"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Search entries…"
@@ -768,6 +804,7 @@ function EntriesTab({
           />
         </div>
         <select
+          aria-label="Filter by category"
           value={filterCategory}
           onChange={(e) => setFilterCategory(e.target.value)}
           className="px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-gray-800 dark:text-white"
@@ -800,8 +837,11 @@ function EntriesTab({
                       : "border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-gray-50 dark:hover:bg-slate-700/50"
                   }`}
                 >
-                  <CatIcon size={16} className={`mb-1.5 ${isIncome ? "text-green-500" : "text-red-500"}`} />
-                  <p className="text-xs text-gray-500 dark:text-slate-400 truncate">{getCatLabel(catKey)}</p>
+                  <CatIcon
+                    size={16}
+                    className={`mb-1.5 ${isIncome ? "text-green-500" : "text-red-600 dark:text-red-400"}`}
+                  />
+                  <p className="text-xs text-gray-600 dark:text-slate-400 truncate">{getCatLabel(catKey)}</p>
                   <p className="text-sm font-bold text-gray-900 dark:text-white">
                     {formatCurrency(data.total)}
                   </p>
@@ -821,7 +861,10 @@ function EntriesTab({
           <p className="text-gray-600 dark:text-slate-400 text-sm">
             No {isIncome ? "income" : "expense"} entries for this period.
           </p>
-          <button onClick={openAdd} className="mt-3 text-sm text-blue-600 hover:text-blue-700 font-medium">
+          <button
+            onClick={openAdd}
+            className="mt-3 text-sm text-blue-600 dark:text-blue-400 hover:text-blue-700 font-medium"
+          >
             + Add your first {isIncome ? "income" : "expense"} entry
           </button>
         </div>
@@ -843,20 +886,25 @@ function EntriesTab({
                     onClick={() => toggleCat(catKey)}
                     className="w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-50 dark:hover:bg-slate-700/50 transition-colors text-left"
                   >
-                    <CatIcon size={18} className={isIncome ? "text-green-500" : "text-red-500"} />
+                    <CatIcon
+                      size={18}
+                      className={isIncome ? "text-green-500" : "text-red-600 dark:text-red-400"}
+                    />
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-semibold text-gray-900 dark:text-white">
                         {getCatLabel(catKey)}
                       </p>
                       <p className="text-xs text-gray-500 dark:text-slate-400">{catEntries.length} entries</p>
                     </div>
-                    <p className={`text-sm font-bold ${isIncome ? "text-green-600" : "text-red-600"}`}>
+                    <p
+                      className={`text-sm font-bold ${isIncome ? "text-green-700 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}
+                    >
                       {formatCurrency(catTotal)}
                     </p>
                     {isExpanded ? (
-                      <ChevronDown size={16} className="text-gray-400" />
+                      <ChevronDown size={16} className="text-gray-500 dark:text-slate-400" />
                     ) : (
-                      <ChevronRight size={16} className="text-gray-400" />
+                      <ChevronRight size={16} className="text-gray-500 dark:text-slate-400" />
                     )}
                   </button>
 
@@ -978,7 +1026,7 @@ function OverviewTab({ summary, categories }) {
       {ratios && Object.keys(ratios).length > 0 && (
         <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 shadow-sm p-5">
           <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
-            <BarChart3 size={16} className="text-blue-500" /> Key Financial Ratios
+            <BarChart3 size={16} className="text-blue-600 dark:text-blue-400" /> Key Financial Ratios
           </h3>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
             <RatioCard
@@ -1031,7 +1079,7 @@ function OverviewTab({ summary, categories }) {
       <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 shadow-sm overflow-hidden">
         <div className="px-5 py-4 border-b border-gray-200 dark:border-slate-700">
           <h3 className="text-sm font-semibold text-gray-900 dark:text-white flex items-center gap-2">
-            <Receipt size={16} className="text-blue-500" /> Profit & Loss Summary
+            <Receipt size={16} className="text-blue-600 dark:text-blue-400" /> Profit & Loss Summary
           </h3>
         </div>
         <div className="divide-y divide-gray-100 dark:divide-slate-700">
@@ -1105,8 +1153,8 @@ function OverviewTab({ summary, categories }) {
       {gst && (
         <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 shadow-sm p-5">
           <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
-            <Landmark size={16} className="text-blue-500" /> GST Summary
-            <span className="text-xs text-gray-400 dark:text-slate-500 font-normal">(BAS-ready figures)</span>
+            <Landmark size={16} className="text-blue-600 dark:text-blue-400" /> GST Summary
+            <span className="text-xs text-gray-500 dark:text-slate-400 font-normal">(BAS-ready figures)</span>
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="p-3 rounded-lg bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800">
@@ -1138,7 +1186,9 @@ function OverviewTab({ summary, categories }) {
               >
                 {formatCurrency(Math.abs(gst.owing))}
               </p>
-              <p className={`text-[10px] ${gst.owing >= 0 ? "text-amber-500" : "text-blue-500"}`}>
+              <p
+                className={`text-[10px] ${gst.owing >= 0 ? "text-amber-500" : "text-blue-600 dark:text-blue-400"}`}
+              >
                 {gst.owing >= 0 ? "Amount to pay when lodging BAS" : "Refund claimable on next BAS"}
               </p>
             </div>
@@ -1186,11 +1236,11 @@ function OverviewTab({ summary, categories }) {
 
 function RatioCard({ label, value, suffix, target, good, warning }) {
   const color = warning
-    ? "text-amber-600"
+    ? "text-amber-700 dark:text-amber-400"
     : good === false
-      ? "text-red-600"
+      ? "text-red-600 dark:text-red-400"
       : good
-        ? "text-green-600"
+        ? "text-green-700 dark:text-green-400"
         : "text-gray-900 dark:text-white";
   return (
     <div className="text-center">

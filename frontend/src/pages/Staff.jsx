@@ -230,7 +230,7 @@ export default function Staff() {
         <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 shadow-sm overflow-hidden">
           <div className="px-5 py-4 border-b border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-700/50">
             <h2 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2">
-              <UserX size={16} className="text-red-500" /> Past Staff Members
+              <UserX size={16} className="text-red-600 dark:text-red-400" /> Past Staff Members
             </h2>
             <p className="text-xs text-gray-600 dark:text-slate-400 mt-0.5">
               Deactivated staff and their work history
@@ -238,8 +238,12 @@ export default function Staff() {
           </div>
           <div className="px-5 py-3 border-b border-gray-200 dark:border-slate-700">
             <div className="relative">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+              <Search
+                size={14}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 dark:text-slate-400"
+              />
               <input
+                aria-label="Search past staff"
                 value={inactiveSearch}
                 onChange={(e) => setInactiveSearch(e.target.value)}
                 placeholder="Search past staff by name, email, or phone…"
@@ -301,7 +305,9 @@ export default function Staff() {
                           <p className="text-xs text-gray-600 dark:text-slate-400 flex items-center justify-center gap-0.5">
                             <DollarSign size={10} /> Est. Pay
                           </p>
-                          <p className="text-lg font-bold text-green-600">{formatCurrency(s.estimatedPay)}</p>
+                          <p className="text-lg font-bold text-green-700 dark:text-green-400">
+                            {formatCurrency(s.estimatedPay)}
+                          </p>
                         </div>
                       </div>
                     </div>
@@ -329,24 +335,29 @@ export default function Staff() {
       {/* Summary Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { label: "Total Staff", value: staff.length, icon: Users, color: "text-blue-600" },
+          {
+            label: "Total Staff",
+            value: staff.length,
+            icon: Users,
+            color: "text-blue-600 dark:text-blue-400",
+          },
           {
             label: "Full-Time",
             value: staff.filter((s) => s.employmentType === "full-time").length,
             icon: Briefcase,
-            color: "text-green-600",
+            color: "text-green-700 dark:text-green-400",
           },
           {
             label: "Part-Time",
             value: staff.filter((s) => s.employmentType === "part-time").length,
             icon: Briefcase,
-            color: "text-purple-600",
+            color: "text-purple-600 dark:text-purple-400",
           },
           {
             label: "Casual",
             value: staff.filter((s) => s.employmentType === "casual").length,
             icon: Briefcase,
-            color: "text-amber-600",
+            color: "text-amber-700 dark:text-amber-400",
           },
         ].map((card) => (
           <div
@@ -365,6 +376,7 @@ export default function Staff() {
       {/* Filters */}
       <div className="flex flex-col sm:flex-row flex-wrap gap-3">
         <input
+          aria-label="Search staff"
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -404,7 +416,7 @@ export default function Staff() {
         </div>
       ) : (
         <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 shadow-sm overflow-hidden">
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" role="region" aria-label="Staff" tabIndex={0}>
             <table className="w-full text-sm">
               <thead>
                 <tr className="bg-gray-50 dark:bg-slate-700 border-b border-gray-200 dark:border-slate-600">
@@ -546,6 +558,7 @@ export default function Staff() {
                 {editingId ? "Edit Staff Member" : "Add Staff Member"}
               </h2>
               <button
+                aria-label="Close"
                 onClick={() => setShowForm(false)}
                 className="p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg"
               >
@@ -561,10 +574,14 @@ export default function Staff() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                  <label
+                    htmlFor="staff-full-name"
+                    className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1"
+                  >
                     Full Name *
                   </label>
                   <input
+                    id="staff-full-name"
                     required
                     value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
@@ -572,10 +589,14 @@ export default function Staff() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                  <label
+                    htmlFor="staff-email"
+                    className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1"
+                  >
                     Email *
                   </label>
                   <input
+                    id="staff-email"
                     required
                     type="email"
                     value={form.email}
@@ -585,10 +606,14 @@ export default function Staff() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                  <label
+                    htmlFor="staff-phone"
+                    className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1"
+                  >
                     Phone (AU format)
                   </label>
                   <input
+                    id="staff-phone"
                     value={form.phone}
                     onChange={(e) => setForm({ ...form, phone: e.target.value })}
                     placeholder="0412 345 678"
@@ -596,10 +621,14 @@ export default function Staff() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                  <label
+                    htmlFor="staff-role"
+                    className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1"
+                  >
                     Role *
                   </label>
                   <select
+                    id="staff-role"
                     required
                     value={form.role}
                     onChange={(e) => setForm({ ...form, role: e.target.value })}
@@ -613,10 +642,14 @@ export default function Staff() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                  <label
+                    htmlFor="staff-employment-type"
+                    className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1"
+                  >
                     Employment Type *
                   </label>
                   <select
+                    id="staff-employment-type"
                     required
                     value={form.employmentType}
                     onChange={(e) => setForm({ ...form, employmentType: e.target.value })}
@@ -630,15 +663,19 @@ export default function Staff() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                  <label
+                    htmlFor="staff-base-hourly-rate"
+                    className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1"
+                  >
                     Base Hourly Rate (AUD) *{" "}
                     {meta.minimumHourlyRate && (
-                      <span className="text-gray-400">
+                      <span className="text-gray-500 dark:text-slate-400">
                         (national minimum ${meta.minimumHourlyRate.toFixed(2)})
                       </span>
                     )}
                   </label>
                   <input
+                    id="staff-base-hourly-rate"
                     required
                     type="number"
                     step="0.01"
@@ -649,10 +686,14 @@ export default function Staff() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                  <label
+                    htmlFor="staff-branch"
+                    className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1"
+                  >
                     Branch
                   </label>
                   <select
+                    id="staff-branch"
                     value={form.branch}
                     onChange={(e) => setForm({ ...form, branch: e.target.value })}
                     className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white"
@@ -665,10 +706,14 @@ export default function Staff() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                  <label
+                    htmlFor="staff-start-date"
+                    className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1"
+                  >
                     Start Date
                   </label>
                   <input
+                    id="staff-start-date"
                     type="date"
                     value={form.startDate}
                     onChange={(e) => setForm({ ...form, startDate: e.target.value })}
@@ -676,10 +721,14 @@ export default function Staff() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                  <label
+                    htmlFor="staff-tfn"
+                    className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1"
+                  >
                     TFN (last 4 digits only)
                   </label>
                   <input
+                    id="staff-tfn"
                     maxLength={4}
                     value={form.tfnLastFour}
                     onChange={(e) => setForm({ ...form, tfnLastFour: e.target.value.replace(/\D/g, "") })}
@@ -695,12 +744,14 @@ export default function Staff() {
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <input
+                    aria-label="Emergency contact name"
                     placeholder="Name"
                     value={form.emergencyContactName}
                     onChange={(e) => setForm({ ...form, emergencyContactName: e.target.value })}
                     className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white"
                   />
                   <input
+                    aria-label="Emergency contact phone"
                     placeholder="Phone"
                     value={form.emergencyContactPhone}
                     onChange={(e) => setForm({ ...form, emergencyContactPhone: e.target.value })}
@@ -710,10 +761,14 @@ export default function Staff() {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                <label
+                  htmlFor="staff-notes"
+                  className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1"
+                >
                   Notes
                 </label>
                 <textarea
+                  id="staff-notes"
                   rows={2}
                   value={form.notes}
                   onChange={(e) => setForm({ ...form, notes: e.target.value })}
@@ -734,6 +789,7 @@ export default function Staff() {
                 </p>
                 <div className="relative">
                   <input
+                    aria-label="Staff portal password"
                     type={showPw ? "text" : "password"}
                     value={form.password}
                     onChange={(e) => setForm({ ...form, password: e.target.value })}
@@ -744,6 +800,7 @@ export default function Staff() {
                     className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white pr-10"
                   />
                   <button
+                    aria-label={showPw ? "Hide password" : "Show password"}
                     type="button"
                     onClick={() => setShowPw((v) => !v)}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 dark:text-slate-400 hover:text-gray-600 dark:hover:text-slate-200"

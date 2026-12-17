@@ -242,7 +242,7 @@ export default function Analytics() {
         {topProducts.length === 0 ? (
           <EmptyState title="No sales in this period" />
         ) : (
-          <Table>
+          <Table label="Products">
             <thead>
               <tr>
                 <Th>Product</Th>
@@ -329,7 +329,7 @@ function Heatmap({ cells }) {
   const hourLabel = (hour) => `${hour % 12 || 12}${hour < 12 ? "am" : "pm"}`;
 
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto" role="region" aria-label="Sales by weekday and hour" tabIndex={0}>
       <table className="w-full border-separate border-spacing-1 text-xs">
         <thead>
           <tr>

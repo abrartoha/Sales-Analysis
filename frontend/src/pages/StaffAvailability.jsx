@@ -338,8 +338,14 @@ export default function StaffAvailability() {
             {mode === "range" && (
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">From</label>
+                  <label
+                    htmlFor="staff-availability-from"
+                    className="block text-sm font-medium text-gray-700 mb-1"
+                  >
+                    From
+                  </label>
                   <input
+                    id="staff-availability-from"
                     type="date"
                     value={dateFrom}
                     min={today}
@@ -352,8 +358,14 @@ export default function StaffAvailability() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">To</label>
+                  <label
+                    htmlFor="staff-availability-to"
+                    className="block text-sm font-medium text-gray-700 mb-1"
+                  >
+                    To
+                  </label>
                   <input
+                    id="staff-availability-to"
                     type="date"
                     value={dateTo}
                     min={dateFrom}
@@ -383,6 +395,7 @@ export default function StaffAvailability() {
                 {/* Month nav */}
                 <div className="flex items-center justify-between mb-3">
                   <button
+                    aria-label="Previous month"
                     type="button"
                     onClick={prevMonth}
                     disabled={calYear === now.getFullYear() && calMonth === now.getMonth()}
@@ -393,7 +406,12 @@ export default function StaffAvailability() {
                   <span className="text-sm font-semibold text-gray-800">
                     {MONTHS[calMonth]} {calYear}
                   </span>
-                  <button type="button" onClick={nextMonth} className="p-1.5 rounded hover:bg-gray-100">
+                  <button
+                    aria-label="Next month"
+                    type="button"
+                    onClick={nextMonth}
+                    className="p-1.5 rounded hover:bg-gray-100"
+                  >
                     ›
                   </button>
                 </div>
@@ -444,7 +462,12 @@ export default function StaffAvailability() {
                         className="flex items-center gap-1 px-2 py-0.5 bg-blue-50 border border-blue-200 text-blue-700 rounded-full text-xs"
                       >
                         {formatDateShort(d)}
-                        <button type="button" onClick={() => toggleDate(d)} className="hover:text-red-500">
+                        <button
+                          aria-label={`Remove ${formatDateShort(d)}`}
+                          type="button"
+                          onClick={() => toggleDate(d)}
+                          className="hover:text-red-500"
+                        >
                           <X size={10} />
                         </button>
                       </span>
@@ -466,10 +489,14 @@ export default function StaffAvailability() {
             {/* Reason — only when unavailable */}
             {type === "unavailable" && (
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Reason <span className="text-gray-400 font-normal">(optional)</span>
+                <label
+                  htmlFor="staff-availability-reason"
+                  className="block text-sm font-medium text-gray-700 mb-1"
+                >
+                  Reason <span className="text-gray-500 font-normal">(optional)</span>
                 </label>
                 <select
+                  id="staff-availability-reason"
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 bg-white"
@@ -486,10 +513,14 @@ export default function StaffAvailability() {
 
             {/* Notes */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Notes <span className="text-gray-400 font-normal">(optional)</span>
+              <label
+                htmlFor="staff-availability-notes"
+                className="block text-sm font-medium text-gray-700 mb-1"
+              >
+                Notes <span className="text-gray-500 font-normal">(optional)</span>
               </label>
               <textarea
+                id="staff-availability-notes"
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 rows={2}

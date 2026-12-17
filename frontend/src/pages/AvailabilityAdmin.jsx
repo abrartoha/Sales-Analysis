@@ -170,7 +170,7 @@ function Submissions({ data, loading, error, refetch }) {
           }
         />
       ) : (
-        <Table>
+        <Table label="Leave requests and offers">
           <thead>
             <tr>
               <Th>Staff member</Th>

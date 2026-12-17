@@ -84,7 +84,9 @@ export default function ComposeMessageModal({ recipients, onClose }) {
                 </span>
               ))}
               {reachable.length > 40 && (
-                <span className="px-2.5 py-1 text-xs text-gray-500">and {reachable.length - 40} more</span>
+                <span className="px-2.5 py-1 text-xs text-gray-600 dark:text-slate-400">
+                  and {reachable.length - 40} more
+                </span>
               )}
             </div>
             {tooMany && (

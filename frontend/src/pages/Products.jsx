@@ -228,7 +228,7 @@ export default function Products() {
             }
           />
         ) : (
-          <Table>
+          <Table label="Products">
             <thead>
               <tr>
                 <Th>Product</Th>
@@ -248,7 +248,9 @@ export default function Products() {
                 <tr key={product.id} className={rowClass}>
                   <Td>
                     <span className="font-medium text-gray-900 dark:text-white">{product.name}</span>
-                    <span className="block text-xs text-gray-400 font-mono">{product.sku}</span>
+                    <span className="block text-xs text-gray-500 dark:text-slate-400 font-mono">
+                      {product.sku}
+                    </span>
                   </Td>
                   <Td>
                     <Badge>{product.category}</Badge>
@@ -441,7 +443,7 @@ function ProductForm({ product, categories, onClose, onSaved }) {
           <p className="text-sm text-gray-600 dark:text-slate-300">
             Gross margin at these figures:{" "}
             <span
-              className={`font-semibold ${margin >= 65 ? "text-green-600" : margin >= 50 ? "text-amber-600" : "text-red-500"}`}
+              className={`font-semibold ${margin >= 65 ? "text-green-700 dark:text-green-400" : margin >= 50 ? "text-amber-700 dark:text-amber-400" : "text-red-600 dark:text-red-400"}`}
             >
               {margin}%
             </span>

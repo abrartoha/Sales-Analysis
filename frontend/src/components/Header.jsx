@@ -18,10 +18,10 @@ import { timeAgo } from "../utils/format";
 import ChangePasswordModal from "./ChangePasswordModal";
 
 const SEVERITY = {
-  critical: { icon: AlertTriangle, tone: "text-red-500" },
+  critical: { icon: AlertTriangle, tone: "text-red-600 dark:text-red-400" },
   warning: { icon: AlertTriangle, tone: "text-amber-500" },
   success: { icon: CheckCircle2, tone: "text-green-500" },
-  info: { icon: Info, tone: "text-blue-500" },
+  info: { icon: Info, tone: "text-blue-600 dark:text-blue-400" },
 };
 
 /** Close a dropdown when the user clicks elsewhere or presses Escape. */
@@ -122,13 +122,19 @@ export default function Header() {
           <button
             type="button"
             onClick={() => setShowAlerts((value) => !value)}
-            className="relative p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-full"
-            aria-label={unreadAlerts ? `Notifications, ${unreadAlerts} unread` : "Notifications"}
+            className="relative p-2 text-gray-600 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-full"
             aria-expanded={showAlerts}
           >
-            <Bell size={20} />
+            {/* Named by its hidden text, so the name and what is shown never disagree. */}
+            <Bell size={20} aria-hidden="true" />
+            <span className="sr-only">
+              {unreadAlerts ? `Notifications, ${unreadAlerts} unread` : "Notifications"}
+            </span>
             {unreadAlerts > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+              <span
+                aria-hidden="true"
+                className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-red-600 text-white text-[10px] font-bold rounded-full flex items-center justify-center"
+              >
                 {unreadAlerts > 9 ? "9+" : unreadAlerts}
               </span>
             )}
@@ -150,7 +156,9 @@ export default function Header() {
               </div>
               <ul className="max-h-96 overflow-y-auto">
                 {alerts.length === 0 && (
-                  <li className="p-6 text-sm text-gray-500 text-center">Nothing needs your attention.</li>
+                  <li className="p-6 text-sm text-gray-600 dark:text-slate-400 text-center">
+                    Nothing needs your attention.
+                  </li>
                 )}
                 {alerts.map((alert) => {
                   const { icon: Icon, tone } = SEVERITY[alert.severity] ?? SEVERITY.info;
@@ -177,10 +185,9 @@ export default function Header() {
                           </span>
                         </span>
                         {!alert.read && (
-                          <span
-                            className="w-2 h-2 rounded-full bg-blue-500 shrink-0 mt-1.5"
-                            aria-label="Unread"
-                          />
+                          <span className="w-2 h-2 rounded-full bg-blue-500 shrink-0 mt-1.5">
+                            <span className="sr-only">Unread</span>
+                          </span>
                         )}
                       </button>
                     </li>
@@ -196,10 +203,10 @@ export default function Header() {
             type="button"
             onClick={() => setShowAccount((value) => !value)}
             className="w-9 h-9 bg-blue-600 rounded-full flex items-center justify-center text-white font-bold text-sm"
-            aria-label="Account menu"
             aria-expanded={showAccount}
           >
-            {initials}
+            <span aria-hidden="true">{initials}</span>
+            <span className="sr-only">Account menu</span>
           </button>
           {showAccount && (
             <div className="absolute right-0 top-12 w-60 bg-white dark:bg-slate-800 rounded-lg shadow-xl border border-gray-200 dark:border-slate-700 z-50 py-1">

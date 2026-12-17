@@ -407,7 +407,10 @@ function QuickStat({ icon: Icon, label, value, to, alert = false }) {
       to={to}
       className="bg-white dark:bg-slate-800 p-3 rounded-xl shadow-sm border border-gray-200 dark:border-slate-700 flex items-center gap-3 hover:border-blue-300 dark:hover:border-blue-600 transition-colors"
     >
-      <Icon size={18} className={alert ? "text-red-500" : "text-blue-600 dark:text-blue-400"} />
+      <Icon
+        size={18}
+        className={alert ? "text-red-600 dark:text-red-400" : "text-blue-600 dark:text-blue-400"}
+      />
       <div className="min-w-0">
         <p className="text-[11px] text-gray-600 dark:text-slate-400 uppercase tracking-wide truncate">
           {label}

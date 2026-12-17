@@ -171,13 +171,14 @@ export function StatCard({
 
 /** A small coloured arrow and percentage for use inside tables. */
 export function Trend({ value }) {
-  if (value === null || value === undefined) return <span className="text-xs text-gray-400">new</span>;
+  if (value === null || value === undefined)
+    return <span className="text-xs text-gray-500 dark:text-slate-400">new</span>;
   const tone =
     value > 0
       ? "text-green-700 dark:text-green-400"
       : value < 0
-        ? "text-red-500 dark:text-red-400"
-        : "text-gray-500";
+        ? "text-red-600 dark:text-red-400"
+        : "text-gray-600 dark:text-slate-400";
   return (
     <span className={classNames("text-xs font-semibold tabular-nums", tone)}>{formatChange(value)}</span>
   );
@@ -246,7 +247,7 @@ export function Field({ label, hint, error, required, children }) {
     <div>
       <label htmlFor={id} className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
         {label}
-        {required && <span className="text-red-500"> *</span>}
+        {required && <span className="text-red-600 dark:text-red-400"> *</span>}
       </label>
       {children(id)}
       {error ? (
@@ -368,9 +369,13 @@ export function Pagination({ page, totalPages, onChange }) {
 
 /* ───────────────────────────── Tables ───────────────────────────── */
 
-export function Table({ children }) {
+/** A named, focusable region, so a wide table can be scrolled sideways from the keyboard. */
+export const scrollRegionClass =
+  "overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500";
+
+export function Table({ children, label = "Table" }) {
   return (
-    <div className="overflow-x-auto">
+    <div className={scrollRegionClass} role="region" aria-label={label} tabIndex={0}>
       <table className="w-full text-sm">{children}</table>
     </div>
   );

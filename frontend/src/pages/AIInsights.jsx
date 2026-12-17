@@ -209,27 +209,32 @@ export default function AIInsights() {
         <StatCard
           label="Pending Actions"
           value={statsData.pending ?? 0}
-          color="text-yellow-600"
+          color="text-yellow-700 dark:text-yellow-400"
           icon={Zap}
           alert={statsData.pending > 0}
         />
         <StatCard
           label="Approved"
           value={statsData.approved ?? 0}
-          color="text-green-600"
+          color="text-green-700 dark:text-green-400"
           icon={CheckCircle}
         />
-        <StatCard label="Rejected" value={statsData.rejected ?? 0} color="text-red-600" icon={XCircle} />
+        <StatCard
+          label="Rejected"
+          value={statsData.rejected ?? 0}
+          color="text-red-600 dark:text-red-400"
+          icon={XCircle}
+        />
         <StatCard
           label="Total Generated"
           value={statsData.total ?? 0}
-          color="text-blue-600"
+          color="text-blue-600 dark:text-blue-400"
           icon={BrainCircuit}
         />
         <StatCard
           label="Last Scan"
           value={timeAgo(statsData.lastScanAt)}
-          color="text-indigo-600"
+          color="text-indigo-600 dark:text-indigo-400"
           icon={Clock}
           isText
         />
@@ -241,7 +246,7 @@ export default function AIInsights() {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <div className="p-2 rounded-lg bg-yellow-100 dark:bg-yellow-900/30">
-                <Zap size={16} className="text-yellow-600" />
+                <Zap size={16} className="text-yellow-700 dark:text-yellow-400" />
               </div>
               <div>
                 <h2 className="text-base font-bold text-gray-900 dark:text-white">Action Required</h2>
@@ -301,7 +306,7 @@ export default function AIInsights() {
         >
           <div className="flex items-center gap-2.5">
             <div className="p-2 rounded-lg bg-indigo-100 dark:bg-indigo-900/30">
-              <Activity size={16} className="text-indigo-600" />
+              <Activity size={16} className="text-indigo-600 dark:text-indigo-400" />
             </div>
             <div className="text-left">
               <h2 className="text-base font-bold text-gray-900 dark:text-white">Recent Alerts</h2>
@@ -317,9 +322,9 @@ export default function AIInsights() {
               </span>
             )}
             {showTriggers ? (
-              <ChevronUp size={16} className="text-gray-400" />
+              <ChevronUp size={16} className="text-gray-500 dark:text-slate-400" />
             ) : (
-              <ChevronDown size={16} className="text-gray-400" />
+              <ChevronDown size={16} className="text-gray-500 dark:text-slate-400" />
             )}
           </div>
         </button>
@@ -367,9 +372,9 @@ export default function AIInsights() {
               </span>
             )}
             {showHistory ? (
-              <ChevronUp size={16} className="text-gray-400" />
+              <ChevronUp size={16} className="text-gray-500 dark:text-slate-400" />
             ) : (
-              <ChevronDown size={16} className="text-gray-400" />
+              <ChevronDown size={16} className="text-gray-500 dark:text-slate-400" />
             )}
           </div>
         </button>
@@ -383,7 +388,7 @@ export default function AIInsights() {
                 </p>
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto" role="region" aria-label="Decision history" tabIndex={0}>
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-700/50">
@@ -528,7 +533,9 @@ function SuggestionCard({
             </p>
             {s.actionItems.map((item, i) => (
               <div key={i} className="flex items-start text-sm">
-                <span className="text-indigo-500 font-bold mr-2 mt-0.5 text-xs">{i + 1}.</span>
+                <span className="text-indigo-600 dark:text-indigo-400 font-bold mr-2 mt-0.5 text-xs">
+                  {i + 1}.
+                </span>
                 <span className="text-gray-700 dark:text-slate-300 text-xs">{item}</span>
               </div>
             ))}
@@ -564,6 +571,7 @@ function SuggestionCard({
               Why are you rejecting this? (optional)
             </p>
             <textarea
+              aria-label="Why are you rejecting this suggestion? (optional)"
               value={rejectFeedback}
               onChange={(e) => setRejectFeedback(e.target.value)}
               placeholder="e.g. Already tried this, not relevant right now…"

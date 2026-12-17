@@ -34,7 +34,8 @@ const STATUS_BADGE = {
   void: <Badge>Void</Badge>,
 };
 
-const iconButton = "p-1.5 rounded text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700";
+const iconButton =
+  "p-1.5 rounded text-gray-500 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-700";
 
 const PAGE_SIZE = 25;
 
@@ -199,7 +200,7 @@ export default function Invoices() {
             }
           />
         ) : (
-          <Table>
+          <Table label="Supplier invoices">
             <thead>
               <tr>
                 <Th>Invoice</Th>
@@ -245,7 +246,9 @@ export default function Invoices() {
                   <Td>
                     {STATUS_BADGE[invoice.status]}
                     {invoice.paidOn && (
-                      <span className="block text-xs text-gray-400 mt-0.5">{formatDate(invoice.paidOn)}</span>
+                      <span className="block text-xs text-gray-500 dark:text-slate-400 mt-0.5">
+                        {formatDate(invoice.paidOn)}
+                      </span>
                     )}
                   </Td>
                   {canEdit && (

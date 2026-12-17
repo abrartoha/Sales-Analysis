@@ -200,7 +200,7 @@ export default function Reports() {
                 </dl>
               )}
               <div className={loading ? "opacity-60" : ""}>
-                <Table>
+                <Table label="Report preview">
                   <thead>
                     <tr>
                       {current.columns.map((column) => (
@@ -272,7 +272,7 @@ function SummaryFigure({ label, value, highlight = false }) {
     >
       <dt className="text-xs uppercase tracking-wide text-gray-600 dark:text-slate-400">{label}</dt>
       <dd
-        className={`text-lg font-bold tabular-nums ${highlight ? (value >= 0 ? "text-green-700 dark:text-green-400" : "text-red-600") : "text-gray-900 dark:text-white"}`}
+        className={`text-lg font-bold tabular-nums ${highlight ? (value >= 0 ? "text-green-700 dark:text-green-400" : "text-red-600 dark:text-red-400") : "text-gray-900 dark:text-white"}`}
       >
         {formatCurrency(value)}
       </dd>
@@ -371,12 +371,16 @@ function WeeklyDigest({ canEdit }) {
             <dd className="font-bold text-gray-900 dark:text-white tabular-nums">
               {formatNumber(preview.orders)}
             </dd>
-            <dd className="text-xs text-gray-500">{formatCurrency(preview.avgOrderValue)} average</dd>
+            <dd className="text-xs text-gray-600 dark:text-slate-400">
+              {formatCurrency(preview.avgOrderValue)} average
+            </dd>
           </div>
           <div>
             <dt className="text-xs text-gray-600 dark:text-slate-400">Needs attention</dt>
             <dd className="font-bold text-gray-900 dark:text-white">{preview.lowStockCount} low stock</dd>
-            <dd className="text-xs text-gray-500">{preview.invoicesDue.count} bills due</dd>
+            <dd className="text-xs text-gray-600 dark:text-slate-400">
+              {preview.invoicesDue.count} bills due
+            </dd>
           </div>
         </dl>
         <p className="text-xs text-gray-600 dark:text-slate-400 mt-3">
@@ -551,7 +555,7 @@ function SalesImport() {
       </p>
       <p className="text-xs text-gray-600 dark:text-slate-400 mt-2">
         Columns: {template.columns.map((column) => `${column.key}${column.required ? "*" : ""}`).join(", ")}{" "}
-        <span className="text-gray-400">(* required)</span>
+        <span className="text-gray-500 dark:text-slate-400">(* required)</span>
       </p>
 
       <div className="flex flex-wrap items-center gap-2 mt-4">
