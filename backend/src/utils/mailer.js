@@ -1,85 +1,107 @@
 /**
- * Shared email utility — reusable transporter and send helpers.
- * Used by: routes/email.js, routes/roster.js, routes/availability.js
+ * Outbound email: one lazily-created SMTP transport shared by every sender
+ * (customer messages, rosters, availability requests, scheduled reports).
  */
 import nodemailer from "nodemailer";
+import { config } from "../config/env.js";
+import { serviceUnavailable } from "./httpError.js";
+import { logger } from "./logger.js";
 
-/** Creates and returns a Nodemailer transporter configured from .env */
-export function createTransporter() {
-  return nodemailer.createTransport({
-    host: process.env.EMAIL_HOST || "smtp.gmail.com",
-    port: parseInt(process.env.EMAIL_PORT || "587"),
-    secure: process.env.EMAIL_SECURE === "true",
-    auth: {
-      user: process.env.EMAIL_USER,
-      pass: process.env.EMAIL_PASS,
-    },
-  });
+let transporter = null;
+
+/** True when SMTP credentials are present in the environment. */
+export function isEmailConfigured() {
+  return config.email.isConfigured;
 }
 
-/** Returns true if email credentials are configured */
-export function isEmailConfigured() {
-  return !!(
-    process.env.EMAIL_USER &&
-    process.env.EMAIL_PASS &&
-    process.env.EMAIL_USER !== "your_gmail@gmail.com"
-  );
+function getTransporter() {
+  if (!isEmailConfigured()) {
+    throw serviceUnavailable("Email is not configured. Set EMAIL_USER and EMAIL_PASS in backend/.env.");
+  }
+  if (!transporter) {
+    transporter = nodemailer.createTransport({
+      host: config.email.host,
+      port: config.email.port,
+      secure: config.email.secure,
+      auth: { user: config.email.user, pass: config.email.pass },
+    });
+  }
+  return transporter;
+}
+
+/** Confirm the SMTP server accepts our credentials before queueing a batch. */
+async function verifyConnection() {
+  try {
+    await getTransporter().verify();
+  } catch (err) {
+    if (err.status) throw err;
+    logger.warn({ err: err.message }, "SMTP verification failed");
+    throw serviceUnavailable(
+      "Cannot connect to the email server. Check the EMAIL_* settings in backend/.env.",
+    );
+  }
+}
+
+function htmlToText(html) {
+  return html
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Display names go into a header; strip anything that could break out of it. */
+function mailbox(name, address) {
+  const safeName = String(name ?? "")
+    .replace(/[\r\n"<>]/g, "")
+    .trim();
+  return safeName ? { name: safeName, address } : address;
 }
 
 /**
- * Sends a single email.
- * @param {object} params
- * @param {string} params.to         - recipient email
- * @param {string} params.toName     - recipient name
- * @param {string} params.subject
- * @param {string} params.html       - HTML body
- * @param {string} [params.text]     - plaintext fallback
- * @returns {Promise<void>}
+ * Send one message.
+ * @param {{ to: string, toName?: string, subject: string, html: string, text?: string }} message
  */
 export async function sendEmail({ to, toName, subject, html, text }) {
-  if (!isEmailConfigured()) {
-    throw new Error("Email credentials not configured. Set EMAIL_USER and EMAIL_PASS in .env");
-  }
-  const transporter = createTransporter();
-  await transporter.verify();
-  await transporter.sendMail({
-    from: process.env.EMAIL_FROM || `InsightBrew <${process.env.EMAIL_USER}>`,
-    to: toName ? `${toName} <${to}>` : to,
-    subject,
+  await verifyConnection();
+  await getTransporter().sendMail({
+    from: config.email.from,
+    to: mailbox(toName, to),
+    subject: String(subject).replace(/[\r\n]+/g, " "),
     html,
-    text: text || html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(),
+    text: text || htmlToText(html),
   });
 }
 
 /**
- * Sends to multiple recipients, collecting results.
+ * Send an individually rendered message to each recipient and report who it
+ * reached. One failure never stops the rest of the batch.
  * @param {Array<{ email: string, name?: string }>} recipients
  * @param {string} subject
- * @param {Function} buildHtml - (recipient) => string
- * @returns {{ sent: string[], failed: Array<{ email: string, reason: string }> }}
+ * @param {(recipient: object) => string | { html: string, text?: string }} render
+ * @returns {Promise<{ sent: string[], failed: Array<{ email: string, reason: string }> }>}
  */
-export async function sendBulkEmail(recipients, subject, buildHtml) {
-  if (!isEmailConfigured()) {
-    throw new Error("Email credentials not configured.");
-  }
-  const transporter = createTransporter();
-  await transporter.verify();
-
+export async function sendBulkEmail(recipients, subject, render) {
+  await verifyConnection();
   const results = { sent: [], failed: [] };
+  const cleanSubject = String(subject).replace(/[\r\n]+/g, " ");
 
   for (const recipient of recipients) {
     try {
-      const html = buildHtml(recipient);
-      await transporter.sendMail({
-        from: process.env.EMAIL_FROM || `InsightBrew <${process.env.EMAIL_USER}>`,
-        to: recipient.name ? `${recipient.name} <${recipient.email}>` : recipient.email,
-        subject,
+      const rendered = render(recipient);
+      const html = typeof rendered === "string" ? rendered : rendered.html;
+      const text = typeof rendered === "string" ? undefined : rendered.text;
+      await getTransporter().sendMail({
+        from: config.email.from,
+        to: mailbox(recipient.name, recipient.email),
+        subject: cleanSubject,
         html,
-        text: html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(),
+        text: text || htmlToText(html),
       });
       results.sent.push(recipient.email);
     } catch (err) {
-      results.failed.push({ email: recipient.email, reason: err.message });
+      logger.warn({ err: err.message }, "Email delivery failed");
+      results.failed.push({ email: recipient.email, reason: "Delivery failed" });
     }
   }
 
@@ -148,11 +170,12 @@ export function buildBaseEmail({ recipientName, bodyHtml, footerNote }) {
 </html>`;
 }
 
-/** Simple HTML escape */
+/** Escape a value for safe interpolation into HTML text or attribute values. */
 export function escHtml(str) {
-  return String(str)
+  return String(str ?? "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
