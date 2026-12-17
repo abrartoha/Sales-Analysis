@@ -125,7 +125,10 @@ async function seedStaff(password) {
   const passwordHash = await hashPassword(password);
   for (const [index, member] of STAFF.entries()) {
     const rng = createRng(`staff:${member.name}`);
-    const contactFirst = FIRST_NAMES[(index * 7 + 3) % FIRST_NAMES.length];
+    // Step past the member's own first name: nobody is their own emergency contact.
+    let pick = (index * 7 + 3) % FIRST_NAMES.length;
+    if (FIRST_NAMES[pick] === member.name.split(" ")[0]) pick = (pick + 1) % FIRST_NAMES.length;
+    const contactFirst = FIRST_NAMES[pick];
     const contactLast = rng.chance(0.6) ? member.name.split(" ").at(-1) : rng.pick(LAST_NAMES);
     await query(
       `INSERT INTO staff (name, email, phone, role, employment_type, base_hourly_rate, start_date, tfn_last_four,

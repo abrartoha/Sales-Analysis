@@ -145,6 +145,17 @@ describe("the demonstration dataset", () => {
     assert.equal(staff.emails, 0);
   });
 
+  it("gives every staff member an emergency contact other than themselves", async () => {
+    const { rows } = await query(
+      `SELECT name FROM staff
+       WHERE emergency_contact_name IS NULL
+          OR emergency_contact_name = name
+          OR emergency_contact_phone IS NULL
+          OR emergency_contact_phone = phone`,
+    );
+    assert.deepEqual(rows, []);
+  });
+
   it("has no sales in the future or outside trading hours", async () => {
     const stray = await one(
       `SELECT COUNT(*) FILTER (WHERE ordered_at > NOW())::int AS future,
