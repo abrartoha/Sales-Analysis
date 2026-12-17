@@ -9,8 +9,8 @@
   "scripts": {
     "setup": "npm install && npm --prefix backend install && npm --prefix frontend install && npm --prefix backend run env:init",
     "dev": "concurrently --names api,web --prefix-colors blue,green \"npm --prefix backend run dev\" \"npm --prefix frontend run dev\"",
-    "db:setup": "npm --prefix backend run db:setup",
-    "db:migrate": "npm --prefix backend run db:migrate",
+    "db:setup": "npm --prefix backend run db:setup --",
+    "db:migrate": "npm --prefix backend run db:migrate --",
     "db:seed": "npm --prefix backend run db:seed --",
     "db:reset": "npm --prefix backend run db:reset --",
     "user:create": "npm --prefix backend run user:create --",
