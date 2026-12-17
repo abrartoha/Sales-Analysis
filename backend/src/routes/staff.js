@@ -6,7 +6,7 @@ import { uuidParam } from "../middleware/validate.js";
 import { today } from "../utils/dates.js";
 import { config } from "../config/env.js";
 import { revokeAllSessions } from "../services/tokenService.js";
-import { calculateShiftPay, getPenaltyRatesReference } from "../utils/penaltyRates.js";
+import { calculateShiftPay, getPenaltyRatesReference, NATIONAL_MINIMUM_WAGE } from "../utils/penaltyRates.js";
 
 const router = Router();
 router.param("id", uuidParam);
@@ -29,8 +29,10 @@ function validateStaff(body) {
   if (!VALID_ROLES.includes(body.role)) errors.push(`role must be one of: ${VALID_ROLES.join(", ")}`);
   if (typeof body.baseHourlyRate !== "number" || body.baseHourlyRate < 0)
     errors.push("baseHourlyRate must be a non-negative number.");
-  if (body.baseHourlyRate < 23.23)
-    errors.push("baseHourlyRate must be at least $23.23 (AU national minimum wage 2024-25).");
+  if (body.baseHourlyRate < NATIONAL_MINIMUM_WAGE)
+    errors.push(
+      `baseHourlyRate must be at least $${NATIONAL_MINIMUM_WAGE.toFixed(2)} (National Minimum Wage from 1 July 2026).`,
+    );
   return errors;
 }
 
