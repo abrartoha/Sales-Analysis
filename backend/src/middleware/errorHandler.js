@@ -49,7 +49,7 @@ function normalise(err) {
 }
 
 // Express identifies error middleware by its four-argument signature.
- 
+
 export function errorHandler(err, req, res, _next) {
   const known = normalise(err);
   const log = req.log ?? logger;

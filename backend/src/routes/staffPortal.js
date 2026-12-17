@@ -142,11 +142,9 @@ router.post("/availability", async (req, res) => {
   );
   if (overlap.rows.length) {
     const o = overlap.rows[0];
-    return res
-      .status(409)
-      .json({
-        error: `You already have a pending submission overlapping ${fmtDate(o.date_from)} – ${fmtDate(o.date_to)}. Cancel it first.`,
-      });
+    return res.status(409).json({
+      error: `You already have a pending submission overlapping ${fmtDate(o.date_from)} – ${fmtDate(o.date_to)}. Cancel it first.`,
+    });
   }
 
   const { rows } = await query(
