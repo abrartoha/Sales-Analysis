@@ -1,170 +1,235 @@
-import { useState, useRef, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import {
+  AlertTriangle,
+  Bell,
+  CheckCircle2,
+  Info,
+  KeyRound,
+  LogOut,
+  Menu,
+  Moon,
+  Search,
+  Sun,
+} from "lucide-react";
 import { useApp } from "../context/AppContext";
 import { useAuth } from "../context/AuthContext";
-import { Search, Bell, Moon, Sun, Menu, X } from "lucide-react";
+import { timeAgo } from "../utils/format";
+import ChangePasswordModal from "./ChangePasswordModal";
+
+const SEVERITY = {
+  critical: { icon: AlertTriangle, tone: "text-red-500" },
+  warning: { icon: AlertTriangle, tone: "text-amber-500" },
+  success: { icon: CheckCircle2, tone: "text-green-500" },
+  info: { icon: Info, tone: "text-blue-500" },
+};
+
+/** Close a dropdown when the user clicks elsewhere or presses Escape. */
+function useDismiss(ref, onDismiss) {
+  useEffect(() => {
+    const onPointerDown = (event) => {
+      if (ref.current && !ref.current.contains(event.target)) onDismiss();
+    };
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") onDismiss();
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [ref, onDismiss]);
+}
 
 export default function Header() {
-  const { darkMode, toggleDarkMode, notifications, markAlertRead, markAllRead, toggleMobileSidebar } =
+  const { darkMode, toggleDarkMode, alerts, unreadAlerts, markAlertRead, markAllRead, toggleMobileSidebar } =
     useApp();
-  const { user } = useAuth();
-  const initials = user?.name
-    ? user.name
-        .split(" ")
-        .map((w) => w[0])
-        .slice(0, 2)
-        .join("")
-        .toUpperCase()
-    : "?";
-  const [showNotifications, setShowNotifications] = useState(false);
-  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const dropdownRef = useRef(null);
-  const mobileSearchRef = useRef(null);
 
-  useEffect(() => {
-    function handleClickOutside(e) {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
-        setShowNotifications(false);
-      }
-      if (mobileSearchRef.current && !mobileSearchRef.current.contains(e.target)) {
-        setMobileSearchOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+  const [question, setQuestion] = useState("");
+  const [showAlerts, setShowAlerts] = useState(false);
+  const [showAccount, setShowAccount] = useState(false);
+  const [changingPassword, setChangingPassword] = useState(false);
+  const alertsRef = useRef(null);
+  const accountRef = useRef(null);
+  useDismiss(alertsRef, () => setShowAlerts(false));
+  useDismiss(accountRef, () => setShowAccount(false));
 
-  function handleSearch(e) {
-    e.preventDefault();
-    if (searchQuery.trim()) {
-      navigate("/chat", { state: { question: searchQuery } });
-      setSearchQuery("");
-      setMobileSearchOpen(false);
-    }
+  const initials = (user?.name ?? "?")
+    .split(/\s+/)
+    .map((word) => word[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+
+  function ask(event) {
+    event.preventDefault();
+    const text = question.trim();
+    if (!text) return;
+    navigate("/chat", { state: { question: text } });
+    setQuestion("");
+  }
+
+  function openAlert(alert) {
+    if (!alert.read) markAlertRead(alert.id);
+    setShowAlerts(false);
+    if (alert.link) navigate(alert.link);
   }
 
   return (
     <header className="bg-white dark:bg-slate-800 shadow-sm border-b border-gray-200 dark:border-slate-700 px-4 py-3 flex items-center gap-3">
-      {/* Hamburger — mobile only */}
       <button
+        type="button"
         onClick={toggleMobileSidebar}
-        className="md:hidden p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg transition-colors shrink-0"
+        className="md:hidden p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg shrink-0"
         aria-label="Open menu"
       >
         <Menu size={20} />
       </button>
 
-      {/* Search — hidden on mobile unless expanded */}
       <form
-        onSubmit={handleSearch}
-        className="hidden sm:flex items-center bg-gray-100 dark:bg-slate-700 rounded-lg px-3 py-2 flex-1 max-w-sm lg:max-w-md"
+        onSubmit={ask}
+        role="search"
+        className="flex items-center bg-gray-100 dark:bg-slate-700 rounded-lg px-3 py-2 flex-1 max-w-md min-w-0"
       >
         <Search size={16} className="text-gray-500 dark:text-slate-400 mr-2 shrink-0" />
         <input
           type="text"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder='Ask: "Why are my sales low?"'
+          value={question}
+          onChange={(event) => setQuestion(event.target.value)}
+          maxLength={2000}
+          aria-label="Ask a question about your business"
+          placeholder="Ask: how are sales this week?"
           className="bg-transparent border-none outline-none w-full text-sm text-gray-800 dark:text-white placeholder-gray-400"
         />
       </form>
 
-      {/* Mobile search toggle */}
-      <div className="sm:hidden relative flex-1" ref={mobileSearchRef}>
-        {mobileSearchOpen ? (
-          <form
-            onSubmit={handleSearch}
-            className="flex items-center bg-gray-100 dark:bg-slate-700 rounded-lg px-3 py-2 w-full"
-          >
-            <Search size={15} className="text-gray-500 dark:text-slate-400 mr-2 shrink-0" />
-            <input
-              autoFocus
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Ask anything…"
-              className="bg-transparent border-none outline-none w-full text-sm text-gray-800 dark:text-white placeholder-gray-400"
-            />
-            <button type="button" onClick={() => setMobileSearchOpen(false)} className="ml-1 text-gray-400">
-              <X size={15} />
-            </button>
-          </form>
-        ) : (
-          <button
-            onClick={() => setMobileSearchOpen(true)}
-            className="p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg transition-colors"
-            aria-label="Search"
-          >
-            <Search size={20} />
-          </button>
-        )}
-      </div>
+      <div className="flex-1" />
 
-      {/* Spacer on desktop when search is present */}
-      <div className="flex-1 hidden sm:block" />
-
-      {/* Right-side controls */}
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="flex items-center gap-1 sm:gap-2 shrink-0">
         <button
+          type="button"
           onClick={toggleDarkMode}
-          className="p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-full transition-colors"
-          aria-label="Toggle dark mode"
+          className="p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-full"
+          aria-label={darkMode ? "Use light theme" : "Use dark theme"}
         >
           {darkMode ? <Sun size={20} /> : <Moon size={20} />}
         </button>
 
-        <div className="relative" ref={dropdownRef}>
+        <div className="relative" ref={alertsRef}>
           <button
-            onClick={() => setShowNotifications(!showNotifications)}
-            className="relative p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-full transition-colors"
-            aria-label="Notifications"
+            type="button"
+            onClick={() => setShowAlerts((value) => !value)}
+            className="relative p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-full"
+            aria-label={unreadAlerts ? `Notifications, ${unreadAlerts} unread` : "Notifications"}
+            aria-expanded={showAlerts}
           >
             <Bell size={20} />
-            {notifications.length > 0 && (
-              <span className="absolute top-1 right-1 bg-red-500 w-2.5 h-2.5 rounded-full" />
+            {unreadAlerts > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+                {unreadAlerts > 9 ? "9+" : unreadAlerts}
+              </span>
             )}
           </button>
 
-          {showNotifications && (
-            <div className="absolute right-0 top-12 w-80 max-w-[calc(100vw-2rem)] bg-white dark:bg-slate-800 rounded-lg shadow-xl border border-gray-200 dark:border-slate-700 z-50">
+          {showAlerts && (
+            <div className="absolute right-0 top-12 w-96 max-w-[calc(100vw-2rem)] bg-white dark:bg-slate-800 rounded-lg shadow-xl border border-gray-200 dark:border-slate-700 z-50">
               <div className="p-3 border-b border-gray-200 dark:border-slate-700 flex justify-between items-center">
                 <span className="font-semibold text-sm text-gray-800 dark:text-white">Notifications</span>
-                {notifications.length > 0 && (
-                  <button onClick={markAllRead} className="text-xs text-blue-600 hover:text-blue-800">
+                {unreadAlerts > 0 && (
+                  <button
+                    type="button"
+                    onClick={markAllRead}
+                    className="text-xs text-blue-600 dark:text-blue-400 hover:underline"
+                  >
                     Mark all read
                   </button>
                 )}
               </div>
-              <div className="max-h-64 overflow-y-auto">
-                {notifications.length === 0 ? (
-                  <p className="p-4 text-sm text-gray-500 text-center">All caught up!</p>
-                ) : (
-                  notifications.map((alert) => (
-                    <div
-                      key={alert.id}
-                      onClick={() => markAlertRead(alert.id)}
-                      className="p-3 hover:bg-gray-50 dark:hover:bg-slate-700 cursor-pointer border-b border-gray-100 dark:border-slate-700 last:border-0"
-                    >
-                      <p className="text-sm font-medium text-gray-800 dark:text-white">{alert.title}</p>
-                      <p className="text-xs text-gray-500 mt-1">{alert.message}</p>
-                      <p className="text-xs text-gray-400 mt-1">{alert.time}</p>
-                    </div>
-                  ))
+              <ul className="max-h-96 overflow-y-auto">
+                {alerts.length === 0 && (
+                  <li className="p-6 text-sm text-gray-500 text-center">Nothing needs your attention.</li>
                 )}
-              </div>
+                {alerts.map((alert) => {
+                  const { icon: Icon, tone } = SEVERITY[alert.severity] ?? SEVERITY.info;
+                  return (
+                    <li
+                      key={alert.id}
+                      className="border-b border-gray-100 dark:border-slate-700 last:border-0"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => openAlert(alert)}
+                        className={`w-full text-left p-3 flex gap-3 hover:bg-gray-50 dark:hover:bg-slate-700 ${alert.read ? "opacity-60" : ""}`}
+                      >
+                        <Icon size={18} className={`${tone} shrink-0 mt-0.5`} />
+                        <span className="min-w-0">
+                          <span className="block text-sm font-medium text-gray-800 dark:text-white">
+                            {alert.title}
+                          </span>
+                          <span className="block text-xs text-gray-500 dark:text-slate-400 mt-0.5">
+                            {alert.message}
+                          </span>
+                          <span className="block text-xs text-gray-400 dark:text-slate-500 mt-1">
+                            {timeAgo(alert.createdAt)}
+                          </span>
+                        </span>
+                        {!alert.read && (
+                          <span
+                            className="w-2 h-2 rounded-full bg-blue-500 shrink-0 mt-1.5"
+                            aria-label="Unread"
+                          />
+                        )}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
           )}
         </div>
 
-        <div
-          className="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center text-white font-bold text-sm cursor-pointer shrink-0"
-          title={user?.name}
-        >
-          {initials}
+        <div className="relative" ref={accountRef}>
+          <button
+            type="button"
+            onClick={() => setShowAccount((value) => !value)}
+            className="w-9 h-9 bg-blue-600 rounded-full flex items-center justify-center text-white font-bold text-sm"
+            aria-label="Account menu"
+            aria-expanded={showAccount}
+          >
+            {initials}
+          </button>
+          {showAccount && (
+            <div className="absolute right-0 top-12 w-60 bg-white dark:bg-slate-800 rounded-lg shadow-xl border border-gray-200 dark:border-slate-700 z-50 py-1">
+              <div className="px-4 py-3 border-b border-gray-200 dark:border-slate-700">
+                <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">{user?.name}</p>
+                <p className="text-xs text-gray-500 dark:text-slate-400 truncate">{user?.email}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAccount(false);
+                  setChangingPassword(true);
+                }}
+                className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 dark:text-slate-200 hover:bg-gray-50 dark:hover:bg-slate-700"
+              >
+                <KeyRound size={16} /> Change password
+              </button>
+              <button
+                type="button"
+                onClick={logout}
+                className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-red-600 dark:text-red-400 hover:bg-gray-50 dark:hover:bg-slate-700"
+              >
+                <LogOut size={16} /> Sign out
+              </button>
+            </div>
+          )}
         </div>
       </div>
+
+      <ChangePasswordModal open={changingPassword} onClose={() => setChangingPassword(false)} />
     </header>
   );
 }
