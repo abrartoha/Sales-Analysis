@@ -23,7 +23,18 @@ async function connectDatabase() {
     );
     process.exit(1);
   }
-  if (config.db.autoMigrate) await runMigrations();
+  if (config.db.autoMigrate) {
+    try {
+      await runMigrations();
+    } catch (err) {
+      logger.fatal(
+        { reason: err.message },
+        "The database could not be brought up to date. If it holds nothing you need, " +
+          "`npm run db:reset` rebuilds it from scratch with the demo data.",
+      );
+      process.exit(1);
+    }
+  }
   await retireDefaultAccount();
 }
 

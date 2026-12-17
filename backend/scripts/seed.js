@@ -40,20 +40,28 @@ async function main() {
   const options = seedOptionsFromEnv();
 
   await runMigrations();
+  // Anything a person may have entered counts, not only sales: a database
+  // carried over from an earlier version has staff and ledger rows but no orders.
   const { rows } = await query(
-    "SELECT (SELECT COUNT(*)::int FROM orders) AS orders, (SELECT COUNT(*)::int FROM staff) AS staff",
+    `SELECT (SELECT COUNT(*)::int FROM orders) AS orders,
+            (SELECT COUNT(*)::int FROM staff) AS staff,
+            (SELECT COUNT(*)::int FROM customers) AS customers,
+            (SELECT COUNT(*)::int FROM inventory_items) AS "stock lines",
+            (SELECT COUNT(*)::int FROM finance_entries) AS "ledger entries",
+            (SELECT COUNT(*)::int FROM products) AS products`,
   );
-  const existing = rows[0];
+  const existing = Object.entries(rows[0]).filter(([, count]) => count > 0);
+  const holding = existing.map(([what, count]) => `${count.toLocaleString("en-AU")} ${what}`).join(", ");
 
-  if (values["if-empty"] && (existing.orders || existing.staff)) {
-    out("The database already has data — left unchanged. Run `npm run db:seed` to replace it.");
+  if (values["if-empty"] && existing.length) {
+    out(`The database already holds data (${holding}), so the demo data was not loaded.`);
+    out("  npm run db:seed    replace it with the demo data (sign-in accounts are kept)");
+    out("  npm run db:reset   rebuild the whole database from nothing");
     return;
   }
-  if ((existing.orders || existing.staff) && !values.yes) {
-    out(
-      `This replaces ALL business data in the database (${existing.orders.toLocaleString("en-AU")} orders,`,
-    );
-    out("along with customers, staff, rosters, stock, invoices and the ledger) with demo data.");
+  if (existing.length && !values.yes) {
+    out(`This replaces ALL business data in the database (${holding},`);
+    out("along with rosters, invoices and everything else) with demo data.");
     out("Dashboard sign-in accounts are kept.");
     if (!(await confirm("Continue?"))) {
       out("Nothing was changed.");
