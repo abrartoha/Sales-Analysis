@@ -56,6 +56,9 @@ export function AppProvider({ children }) {
   useEffect(() => {
     document.documentElement.classList.toggle("dark", state.darkMode);
     localStorage.setItem(THEME_KEY, state.darkMode ? "dark" : "light");
+    // The staff portal and the sign-in pages have one look only. Without this, leaving the
+    // dashboard in the dark theme would leave them half dark.
+    return () => document.documentElement.classList.remove("dark");
   }, [state.darkMode]);
 
   const refreshAlerts = useCallback(async () => {
