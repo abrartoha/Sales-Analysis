@@ -20,6 +20,8 @@ import {
 } from "lucide-react";
 import { apiGet, apiPost, apiPut, apiDelete } from "../api/client";
 import { formatCurrency, exportToCSV } from "../utils/helpers";
+import { useToast } from "../context/ToastContext";
+import { ConfirmDialog, Pagination } from "../components/ui";
 
 const STATUS_STYLES = {
   "out-of-stock": {
@@ -61,6 +63,7 @@ function todayStr() {
 /* ════════════════════════════════ MAIN ════════════════════════════════ */
 
 export default function Inventory() {
+  const toast = useToast();
   const [tab, setTab] = useState("items");
   const [categories, setCategories] = useState(null);
   const [items, setItems] = useState([]);
@@ -81,6 +84,9 @@ export default function Inventory() {
   const [showStockOut, setShowStockOut] = useState(false);
   const [selectedItem, setSelectedItem] = useState(null); // for stock-in/out targeting specific item
   const [deleteId, setDeleteId] = useState(null);
+  const [reversing, setReversing] = useState(null);
+  const [reverseBusy, setReverseBusy] = useState(false);
+  const [txnPage, setTxnPage] = useState(1);
 
   /* ───────────── Data ───────────── */
   const fetchAll = useCallback(async () => {
@@ -126,6 +132,12 @@ export default function Inventory() {
     return transactions.filter((t) => t.type === txnFilter);
   }, [transactions, txnFilter]);
 
+  // The list can run to hundreds of rows; show it a page at a time.
+  const TXN_PAGE_SIZE = 25;
+  const txnPages = Math.max(1, Math.ceil(filteredTxns.length / TXN_PAGE_SIZE));
+  const shownTxnPage = Math.min(txnPage, txnPages);
+  const pagedTxns = filteredTxns.slice((shownTxnPage - 1) * TXN_PAGE_SIZE, shownTxnPage * TXN_PAGE_SIZE);
+
   const counts = useMemo(() => {
     const c = { "out-of-stock": 0, critical: 0, low: 0, ok: 0 };
     items.forEach((i) => {
@@ -158,18 +170,24 @@ export default function Inventory() {
       await apiDelete(`/api/inventory/items/${id}`);
       setDeleteId(null);
       await fetchAll();
+      toast.success("Item removed from stock.");
     } catch (err) {
-      alert(err.message);
+      setDeleteId(null);
+      toast.error(err.message);
     }
   }
 
-  async function handleReverseTxn(id) {
-    if (!confirm("Reverse this transaction? Stock level will be adjusted.")) return;
+  async function reverseMovement() {
+    setReverseBusy(true);
     try {
-      await apiDelete(`/api/inventory/transactions/${id}`);
+      await apiDelete(`/api/inventory/transactions/${reversing.id}`);
       await fetchAll();
+      toast.success("Movement reversed and the stock level adjusted.");
     } catch (err) {
-      alert(err.message);
+      toast.error(err.message);
+    } finally {
+      setReverseBusy(false);
+      setReversing(null);
     }
   }
 
@@ -473,7 +491,9 @@ export default function Inventory() {
                 </button>
               ))}
             </div>
-            <p className="text-sm text-gray-400 dark:text-slate-500">{filteredTxns.length} transactions</p>
+            <p className="text-sm text-gray-400 dark:text-slate-500">
+              {filteredTxns.length} most recent movement{filteredTxns.length === 1 ? "" : "s"}
+            </p>
           </div>
 
           {filteredTxns.length === 0 ? (
@@ -514,7 +534,7 @@ export default function Inventory() {
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredTxns.map((txn) => {
+                    {pagedTxns.map((txn) => {
                       const isIn = txn.type === "stock-in";
                       return (
                         <tr
@@ -559,8 +579,9 @@ export default function Inventory() {
                           </td>
                           <td className="py-2.5 px-4 text-center">
                             <button
-                              onClick={() => handleReverseTxn(txn.id)}
-                              title="Reverse transaction"
+                              onClick={() => setReversing(txn)}
+                              title="Reverse this movement"
+                              aria-label="Reverse this movement"
                               className="p-1 text-gray-400 hover:text-red-500 rounded"
                             >
                               <RefreshCw size={13} />
@@ -572,10 +593,28 @@ export default function Inventory() {
                   </tbody>
                 </table>
               </div>
+              <div className="p-3 border-t border-gray-100 dark:border-slate-700">
+                <Pagination page={shownTxnPage} totalPages={txnPages} onChange={setTxnPage} />
+              </div>
             </div>
           )}
         </>
       )}
+
+      <ConfirmDialog
+        open={Boolean(reversing)}
+        title="Reverse this movement?"
+        message={
+          reversing
+            ? `${reversing.type === "stock-in" ? "The delivery of" : "The usage of"} ${reversing.quantity} ${reversing.unit} of ${reversing.itemName} will be undone and the stock level adjusted.`
+            : ""
+        }
+        confirmLabel="Reverse"
+        danger
+        busy={reverseBusy}
+        onCancel={() => setReversing(null)}
+        onConfirm={reverseMovement}
+      />
 
       {/* ═══ ADD/EDIT ITEM MODAL ═══ */}
       {showAddItem && (
