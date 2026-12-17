@@ -22,6 +22,8 @@ import { useApiData } from "../hooks/useApiData";
 import { apiPost, apiPut, apiDelete } from "../api/client";
 import { formatCurrency, exportToCSV } from "../utils/helpers";
 import ComposeMessageModal from "../components/ComposeMessageModal";
+import { Pagination } from "../components/ui";
+import { localToday } from "../utils/format";
 
 const segmentColors = {
   VIP: { bg: "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400", icon: Crown },
@@ -33,6 +35,8 @@ const segmentColors = {
 const SEGMENTS = ["All", "VIP", "Regular", "Normal", "Low"];
 const EMPTY_FORM = { name: "", email: "", phone: "", segment: "Normal", favorite: "", notes: "" };
 
+const PAGE_SIZE = 50;
+
 export default function Customers() {
   const { data: customers, refetch } = useApiData("/api/customers", []);
   const { data: customerGrowth } = useApiData("/api/customers/growth", []);
@@ -42,6 +46,7 @@ export default function Customers() {
   const [segment, setSegment] = useState("All");
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [selectedIds, setSelectedIds] = useState(new Set());
+  const [page, setPage] = useState(1);
   const [showCompose, setShowCompose] = useState(false);
 
   // Add/Edit modal
@@ -55,7 +60,7 @@ export default function Customers() {
   const [showVisit, setShowVisit] = useState(false);
   const [visitCustomer, setVisitCustomer] = useState(null);
   const [visitAmount, setVisitAmount] = useState("");
-  const [visitDate, setVisitDate] = useState(new Date().toISOString().slice(0, 10));
+  const [visitDate, setVisitDate] = useState(localToday());
   const [visitNotes, setVisitNotes] = useState("");
   const [visitLoading, setVisitLoading] = useState(false);
 
@@ -91,8 +96,13 @@ export default function Customers() {
     setSelectedIds(selectedIds.size === filtered.length ? new Set() : new Set(filtered.map((c) => c.id)));
   }
   const selectedRecipients = customers
-    .filter((c) => selectedIds.has(c.id) && c.email)
-    .map((c) => ({ name: c.name, email: c.email }));
+    .filter((c) => selectedIds.has(c.id))
+    .map((c) => ({ id: c.id, name: c.name, email: c.email, marketingOptIn: c.marketingOptIn }));
+
+  // The member list can run to thousands; show it a page at a time.
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount);
+  const pageRows = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
   const allFilteredSelected = filtered.length > 0 && filtered.every((c) => selectedIds.has(c.id));
 
   function openAdd() {
@@ -117,7 +127,7 @@ export default function Customers() {
   function openVisit(c) {
     setVisitCustomer(c);
     setVisitAmount("");
-    setVisitDate(new Date().toISOString().slice(0, 10));
+    setVisitDate(localToday());
     setVisitNotes("");
     setShowVisit(true);
   }
@@ -202,7 +212,7 @@ export default function Customers() {
           <button
             onClick={() =>
               exportToCSV(
-                customers.map(({ notes, ...rest }) => rest),
+                customers.map(({ notes: _notes, ...rest }) => rest),
                 "customers-report",
               )
             }
@@ -382,7 +392,7 @@ export default function Customers() {
                   </tr>
                 </thead>
                 <tbody>
-                  {filtered.map((c) => (
+                  {pageRows.map((c) => (
                     <tr
                       key={c.id}
                       onClick={() => setSelectedCustomer(c)}
@@ -443,6 +453,12 @@ export default function Customers() {
                   ))}
                 </tbody>
               </table>
+              <div className="px-4 py-3 border-t border-gray-100 dark:border-slate-700 flex items-center justify-between gap-3">
+                <p className="text-xs text-gray-500 dark:text-slate-400">
+                  {filtered.length.toLocaleString("en-AU")} member{filtered.length === 1 ? "" : "s"}
+                </p>
+                <Pagination page={currentPage} totalPages={pageCount} onChange={setPage} />
+              </div>
             </div>
           )}
         </div>

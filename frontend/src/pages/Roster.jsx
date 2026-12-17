@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import {
   Calendar,
   ChevronLeft,
@@ -94,7 +94,7 @@ export default function Roster() {
   const [shiftError, setShiftError] = useState("");
   const [shiftLoading, setShiftLoading] = useState(false);
 
-  async function loadRoster() {
+  const loadRoster = useCallback(async () => {
     setLoading(true);
     try {
       const data = await apiGet(`/api/roster/current?monday=${mondayDate}`);
@@ -112,11 +112,11 @@ export default function Roster() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [mondayDate]);
 
   useEffect(() => {
     loadRoster();
-  }, [mondayDate]);
+  }, [loadRoster]);
 
   async function createRoster() {
     try {

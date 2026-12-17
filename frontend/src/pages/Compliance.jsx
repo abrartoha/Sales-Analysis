@@ -4,7 +4,6 @@ import {
   Calendar,
   DollarSign,
   Download,
-  RefreshCw,
   CheckCircle,
   AlertCircle,
   ChevronDown,
@@ -15,24 +14,17 @@ import {
   Info,
 } from "lucide-react";
 import { useApiData } from "../hooks/useApiData";
-import { apiPut, apiPost, apiGet } from "../api/client";
+import { apiDownload, apiPut, apiPost, apiGet } from "../api/client";
+import { useToast } from "../context/ToastContext";
 import { formatCurrency } from "../utils/helpers";
 
 const SECTION_CLASS =
   "bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 shadow-sm";
 
-function SectionHeader({ title, icon: Icon, color = "text-blue-600" }) {
-  return (
-    <div className="flex items-center gap-2 mb-4">
-      <Icon size={20} className={color} />
-      <h2 className="text-lg font-bold text-gray-900 dark:text-white">{title}</h2>
-    </div>
-  );
-}
-
 export default function Compliance() {
+  const toast = useToast();
   const { data: gstData } = useApiData("/api/compliance/gst", null);
-  const { data: basData, refetch: refetchBAS } = useApiData("/api/compliance/bas", null);
+  const { data: basData } = useApiData("/api/compliance/bas", null);
   const { data: surcharges, refetch: refetchSurcharges } = useApiData("/api/compliance/surcharges", null);
   const { data: holidays } = useApiData("/api/compliance/holidays", null);
   const { data: penaltyRef } = useApiData("/api/compliance/penalty-rates", null);
@@ -89,8 +81,14 @@ export default function Compliance() {
     }
   }
 
-  function downloadURL(path) {
-    window.location.href = path;
+  // Exports need the session's access token, so they are fetched and saved
+  // rather than opened as a plain link.
+  async function downloadURL(path) {
+    try {
+      await apiDownload(path, path.split("/").pop());
+    } catch (err) {
+      toast.error(err.message);
+    }
   }
 
   const labourStatus = labourCost?.status;
@@ -184,8 +182,10 @@ export default function Compliance() {
             <div className="flex items-start gap-2 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
               <Info size={15} className="text-blue-500 mt-0.5 shrink-0" />
               <p className="text-xs text-blue-700 dark:text-blue-300">
-                GST rate is 10%. GST collected = total sales ÷ 11. Input tax credits are estimated — confirm
-                with your accountant. BAS is due 28 days after quarter end.
+                GST is one eleventh of GST-inclusive sales; GST-free sales such as retail coffee beans are
+                left out. Credits come from ledger expenses marked as including GST. A quarterly BAS is due on
+                the 28th of the month after the quarter ends (28 February for October to December). Confirm
+                the figures with your accountant before lodging.
               </p>
             </div>
 

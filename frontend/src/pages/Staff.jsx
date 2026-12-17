@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import {
   Users,
   Plus,
@@ -22,10 +22,10 @@ import {
 import { useApiData } from "../hooks/useApiData";
 import { apiPost, apiPut, apiDelete, apiGet } from "../api/client";
 import { formatCurrency } from "../utils/helpers";
+import { localToday } from "../utils/format";
 
 const ROLES = ["barista", "senior-barista", "cashier", "kitchen", "supervisor", "manager", "cleaner"];
 const EMP_TYPES = ["casual", "part-time", "full-time"];
-const BRANCHES = ["CBD", "Fitzroy", "South Yarra"];
 
 const EMPTY_FORM = {
   name: "",
@@ -39,7 +39,7 @@ const EMPTY_FORM = {
   emergencyContactName: "",
   emergencyContactPhone: "",
   notes: "",
-  branch: "CBD",
+  branch: "",
   password: "",
 };
 
@@ -51,6 +51,8 @@ const EMP_COLORS = {
 
 export default function Staff() {
   const { data: staff, loading, error: fetchError, refetch } = useApiData("/api/staff", []);
+  // Branches and the minimum pay rate come from the server, so the form never goes stale.
+  const { data: meta } = useApiData("/api/staff/roles", { branches: [], minimumHourlyRate: null });
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
@@ -77,7 +79,7 @@ export default function Staff() {
     );
 
   function openAdd() {
-    setForm(EMPTY_FORM);
+    setForm({ ...EMPTY_FORM, branch: meta.branches[0] ?? "" });
     setEditingId(null);
     setFormError("");
     setShowForm(true);
@@ -149,8 +151,11 @@ export default function Staff() {
     if (payData[id]) return;
     try {
       // Default to last 30 days
-      const end = new Date().toISOString().slice(0, 10);
-      const start = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+      // Last 30 days, in local calendar dates.
+      const end = localToday();
+      const from = new Date();
+      from.setDate(from.getDate() - 30);
+      const start = `${from.getFullYear()}-${String(from.getMonth() + 1).padStart(2, "0")}-${String(from.getDate()).padStart(2, "0")}`;
       const data = await apiGet(`/api/staff/${id}/pay?startDate=${start}&endDate=${end}`);
       setPayData((p) => ({ ...p, [id]: data }));
     } catch {
@@ -414,7 +419,7 @@ export default function Staff() {
               </thead>
               <tbody>
                 {filtered.map((member) => (
-                  <>
+                  <Fragment key={member.id}>
                     <tr
                       key={member.id}
                       className="border-b border-gray-100 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700/50"
@@ -516,7 +521,7 @@ export default function Staff() {
                         </td>
                       </tr>
                     )}
-                  </>
+                  </Fragment>
                 ))}
               </tbody>
             </table>
@@ -618,13 +623,18 @@ export default function Staff() {
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
-                    Base Hourly Rate (AUD) * <span className="text-gray-400">(min. $23.23)</span>
+                    Base Hourly Rate (AUD) *{" "}
+                    {meta.minimumHourlyRate && (
+                      <span className="text-gray-400">
+                        (national minimum ${meta.minimumHourlyRate.toFixed(2)})
+                      </span>
+                    )}
                   </label>
                   <input
                     required
                     type="number"
                     step="0.01"
-                    min="23.23"
+                    min={meta.minimumHourlyRate ?? 0}
                     value={form.baseHourlyRate}
                     onChange={(e) => setForm({ ...form, baseHourlyRate: e.target.value })}
                     className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white"
@@ -639,7 +649,7 @@ export default function Staff() {
                     onChange={(e) => setForm({ ...form, branch: e.target.value })}
                     className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white"
                   >
-                    {BRANCHES.map((b) => (
+                    {meta.branches.map((b) => (
                       <option key={b} value={b}>
                         {b}
                       </option>
