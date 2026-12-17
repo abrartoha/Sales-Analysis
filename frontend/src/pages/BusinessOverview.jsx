@@ -41,6 +41,7 @@ import {
 } from "lucide-react";
 import { apiGet, apiPost, apiPut, apiDelete } from "../api/client";
 import { formatCurrency } from "../utils/helpers";
+import { useToast } from "../context/ToastContext";
 
 /* ───────────── Icon map for expense categories ───────────── */
 const CATEGORY_ICONS = {
@@ -105,6 +106,7 @@ function monthEnd() {
 /* ════════════════════════════════ COMPONENT ════════════════════════════════ */
 
 export default function BusinessOverview() {
+  const toast = useToast();
   const [tab, setTab] = useState("income");
   const [categories, setCategories] = useState({ income: [], expense: [] });
   const [entries, setEntries] = useState([]);
@@ -303,8 +305,10 @@ export default function BusinessOverview() {
       await apiDelete(`/api/finance/entries/${id}`);
       setDeleteId(null);
       await fetchAll();
+      toast.success("Entry removed.");
     } catch (err) {
-      alert(err.message);
+      setDeleteId(null);
+      toast.error(err.message);
     }
   }
 
@@ -1013,6 +1017,14 @@ function OverviewTab({ summary, categories }) {
               warning={ratios.primeCost > 65}
             />
           </div>
+          {summary.unpaidInvoices?.count > 0 && (
+            <p className="mt-4 text-xs text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 rounded-lg px-3 py-2">
+              Not in these figures yet: {summary.unpaidInvoices.count} supplier invoice
+              {summary.unpaidInvoices.count === 1 ? "" : "s"} raised in this period and still unpaid,
+              totalling {formatCurrency(summary.unpaidInvoices.amount)}. Invoices count as an expense on the
+              day they are paid.
+            </p>
+          )}
         </div>
       )}
 

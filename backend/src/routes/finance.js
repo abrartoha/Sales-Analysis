@@ -264,6 +264,15 @@ router.get("/summary", validate({ query: summaryQuery }), async (req, res) => {
     params,
   );
 
+  // Supplier invoices reach the ledger when they are paid, so bills raised in
+  // the period and still unpaid are costs these totals do not include yet.
+  const { from, to } = req.valid.query;
+  const unpaid = await query(
+    `SELECT COUNT(*)::int AS count, COALESCE(SUM(amount), 0)::float8 AS amount FROM invoices
+     WHERE status = 'pending' AND ($1::date IS NULL OR issue_date >= $1) AND ($2::date IS NULL OR issue_date <= $2)`,
+    [from ?? null, to ?? null],
+  );
+
   const income = rows.filter((row) => row.type === "income");
   const expenses = rows.filter((row) => row.type === "expense");
   const totalIncome = sum(income);
@@ -299,6 +308,7 @@ router.get("/summary", validate({ query: summaryQuery }), async (req, res) => {
     ratios,
     gst: { collected: gstCollected, paid: gstPaid, owing: round2(gstCollected - gstPaid) },
     entryCount: { income: countOf(income), expenses: countOf(expenses), total: countOf(rows) },
+    unpaidInvoices: { count: unpaid.rows[0].count, amount: round2(unpaid.rows[0].amount) },
   });
 });
 

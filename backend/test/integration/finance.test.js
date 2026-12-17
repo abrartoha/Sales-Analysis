@@ -187,6 +187,24 @@ describe("the profit and loss summary", () => {
     assert.deepEqual(body.entryCount, { income: 1, expenses: 3, total: 4 });
   });
 
+  it("says how much is owed on supplier invoices that are not in the figures yet", async () => {
+    await admin
+      .post("/api/invoices")
+      .send({ supplier: "Northside Dairy Co.", amount: 880, issueDate: "2026-12-14" });
+    const paid = await admin
+      .post("/api/invoices")
+      .send({ supplier: "Market Lane Roasters", amount: 1200, issueDate: "2026-12-15" });
+    await admin.post(`/api/invoices/${paid.body.id}/pay`).send({ paidOn: "2026-12-16" });
+
+    const december = await admin.get("/api/finance/summary?from=2026-12-01&to=2026-12-31");
+    assert.deepEqual(december.body.unpaidInvoices, { count: 1, amount: 880 });
+    // The paid one is an expense now; the unpaid one is not.
+    assert.equal(december.body.totalExpenses, 6200 + 1200);
+
+    const november = await admin.get("/api/finance/summary?from=2026-11-01&to=2026-11-30");
+    assert.deepEqual(november.body.unpaidInvoices, { count: 0, amount: 0 });
+  });
+
   it("respects the date range, and reports no ratios without income", async () => {
     const december = await admin.get("/api/finance/summary?from=2026-12-01&to=2026-12-31");
     assert.equal(december.body.totalExpenses, 6200);
