@@ -1,5 +1,5 @@
 /**
- * Posting sales to the ledger.
+ * Posting to the ledger.
  *
  * Orders are the operational record of what was sold; `finance_entries` is the
  * profit-and-loss ledger. Each trading day's completed orders are summarised
@@ -138,6 +138,45 @@ export async function postUnpostedSales() {
   );
   for (const row of rows) await postSalesToLedger(row.date);
   return rows.map((row) => row.date);
+}
+
+/**
+ * Supplier invoices are expenses of the period they are raised in, whether or
+ * not they have been paid yet (accrual accounting), so the profit for a month
+ * does not depend on when its bills happen to be settled. Posting is an upsert
+ * keyed on the invoice, so it can be called again whenever the invoice changes.
+ *
+ * @param {{ query: Function }} db a pool or a transaction client
+ * @param {{ id: string, supplier: string, invoice_number: string, category: string, subcategory: string,
+ *           amount: number, gst_included: boolean, issue_date: string }} invoice
+ */
+export async function postInvoiceExpense(db, invoice) {
+  await db.query(
+    `INSERT INTO finance_entries
+       (type, category, subcategory, description, amount, date, frequency, gst_included, tax_deductible, source, source_ref, active)
+     VALUES ('expense', $1, $2, $3, $4, $5, 'one-time', $6, TRUE, 'invoice', $7, TRUE)
+     ON CONFLICT (source, source_ref) WHERE source_ref IS NOT NULL
+     DO UPDATE SET category = EXCLUDED.category, subcategory = EXCLUDED.subcategory,
+                   description = EXCLUDED.description, amount = EXCLUDED.amount, date = EXCLUDED.date,
+                   gst_included = EXCLUDED.gst_included, active = TRUE`,
+    [
+      invoice.category,
+      invoice.subcategory,
+      `${invoice.supplier} — invoice ${invoice.invoice_number}`.slice(0, 500),
+      invoice.amount,
+      invoice.issue_date,
+      invoice.gst_included,
+      invoice.id,
+    ],
+  );
+}
+
+/** Take a voided invoice's expense back out of the ledger. */
+export async function retireInvoiceExpense(db, invoiceId) {
+  await db.query(
+    "UPDATE finance_entries SET active = FALSE WHERE source = 'invoice' AND source_ref = $1 AND active",
+    [invoiceId],
+  );
 }
 
 export { DELIVERY_PLATFORMS };

@@ -548,16 +548,13 @@ async function seedInsightHistory(today, lowStockDays) {
  * @returns {Promise<number>} invoices overdue once this is done
  */
 async function holdBackInvoices(today) {
-  const { rows } = await query(
+  // The cost stays in the ledger: an unpaid invoice is still an expense of its period.
+  await query(
     `UPDATE invoices SET status = 'pending', paid_on = NULL, notes = $1
      WHERE id IN (
        SELECT id FROM invoices WHERE status = 'paid' AND due_date BETWEEN $2 AND $3 ORDER BY amount DESC LIMIT 2
-     ) RETURNING id`,
+     )`,
     [DISPUTED_INVOICE_NOTE, addDays(today, -12), addDays(today, -3)],
-  );
-  await query(
-    "UPDATE finance_entries SET active = FALSE WHERE source = 'invoice' AND source_ref = ANY($1::text[])",
-    [rows.map((row) => row.id)],
   );
   const overdue = await query(
     "SELECT COUNT(*)::int AS count FROM invoices WHERE status = 'pending' AND due_date < $1",

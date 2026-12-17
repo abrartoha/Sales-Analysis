@@ -60,15 +60,27 @@ describe("the demonstration dataset", () => {
   it("always has overdue supplier invoices to chase, with the reason on file", async () => {
     assert.ok(summary.overdueInvoices >= 2);
     const { rows } = await query(
-      `SELECT notes FROM invoices i
-       WHERE status = 'pending' AND due_date < $1 AND notes IS NOT NULL
-         AND NOT EXISTS (
-           SELECT 1 FROM finance_entries f WHERE f.source = 'invoice' AND f.source_ref = i.id::text AND f.active
-         )`,
+      "SELECT notes FROM invoices WHERE status = 'pending' AND due_date < $1 AND notes IS NOT NULL",
       [today()],
     );
     assert.equal(rows.length, 2);
     assert.match(rows[0].notes, /Payment on hold/);
+  });
+
+  it("books every supplier invoice as an expense on the day it was raised, paid or not", async () => {
+    const mismatched = await one(
+      `SELECT COUNT(*)::int AS count
+       FROM invoices i
+       LEFT JOIN finance_entries f ON f.source = 'invoice' AND f.source_ref = i.id::text AND f.active
+       WHERE i.status <> 'void' AND (f.id IS NULL OR f.amount <> i.amount OR f.date <> i.issue_date)`,
+    );
+    assert.equal(mismatched.count, 0);
+
+    const counts = await one(
+      `SELECT (SELECT COUNT(*) FROM invoices WHERE status <> 'void')::int AS invoices,
+              (SELECT COUNT(*) FROM finance_entries WHERE source = 'invoice' AND active)::int AS entries`,
+    );
+    assert.equal(counts.entries, counts.invoices);
   });
 
   it("leaves accounts alone and stores no password in the clear", async () => {

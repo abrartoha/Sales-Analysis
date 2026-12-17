@@ -92,20 +92,37 @@ describe("supplier invoices", () => {
   });
 });
 
-describe("paying an invoice", () => {
-  it("puts the expense in the ledger on the day it was paid", async () => {
-    const created = await admin.post("/api/invoices").send(bill());
-    assert.deepEqual(await expenses(), []);
+describe("an invoice in the ledger", () => {
+  it("is an expense from the day it is raised, whether or not it has been paid", async () => {
+    const created = await admin.post("/api/invoices").send(bill({ issueDate: "2026-12-01" }));
+    const raised = [{ amount: 440, date: "2026-12-01", category: "cogs", source_ref: created.body.id }];
+    assert.deepEqual(await expenses(), raised);
 
-    const paidOn = addDays(today(), -2);
-    const paid = await admin.post(`/api/invoices/${created.body.id}/pay`).send({ paidOn });
-    assert.equal(paid.status, 200);
+    // Paying it weeks later changes what is owed, not when the cost was incurred.
+    const paid = await admin.post(`/api/invoices/${created.body.id}/pay`).send({ paidOn: "2026-12-14" });
     assert.equal(paid.body.status, "paid");
-    assert.deepEqual(await expenses(), [
-      { amount: 440, date: paidOn, category: "cogs", source_ref: created.body.id },
-    ]);
+    assert.equal(paid.body.paidOn, "2026-12-14");
+    assert.deepEqual(await expenses(), raised);
+
+    await admin.post(`/api/invoices/${created.body.id}/reopen`);
+    assert.deepEqual(await expenses(), raised);
   });
 
+  it("follows the invoice when its amount, date or category is corrected", async () => {
+    const created = await admin.post("/api/invoices").send(bill({ issueDate: "2026-12-01" }));
+    const corrected = await admin
+      .put(`/api/invoices/${created.body.id}`)
+      .send(
+        bill({ amount: 462, issueDate: "2026-11-28", category: "utilities", subcategory: "electricity" }),
+      );
+    assert.equal(corrected.status, 200);
+    assert.deepEqual(await expenses(), [
+      { amount: 462, date: "2026-11-28", category: "utilities", source_ref: created.body.id },
+    ]);
+  });
+});
+
+describe("paying an invoice", () => {
   it("happens once, and not in the future", async () => {
     const created = await admin.post("/api/invoices").send(bill());
     const pay = (body = {}) => admin.post(`/api/invoices/${created.body.id}/pay`).send(body);
@@ -117,27 +134,37 @@ describe("paying an invoice", () => {
     assert.equal((await admin.post(`/api/invoices/${randomUUID()}/pay`).send({})).status, 404);
   });
 
-  it("locks the invoice until it is reopened, which takes the expense back out", async () => {
+  it("locks the invoice until the payment is reversed", async () => {
     const created = await admin.post("/api/invoices").send(bill());
     const url = `/api/invoices/${created.body.id}`;
     await admin.post(`${url}/pay`).send({});
 
     assert.equal((await admin.put(url).send(bill({ amount: 1 }))).status, 409);
+    assert.equal((await expenses())[0].amount, 440);
 
     const reopened = await admin.post(`${url}/reopen`);
     assert.equal(reopened.body.status, "pending");
-    assert.deepEqual(await expenses(), []);
-
+    assert.equal(reopened.body.paidOn, null);
+    assert.equal((await admin.post(`${url}/reopen`)).status, 404);
     assert.equal((await admin.put(url).send(bill({ amount: 462 }))).body.amount, 462);
-    await admin.post(`${url}/pay`).send({});
-    assert.equal((await expenses())[0].amount, 462);
+  });
+
+  it("is reflected in what the business still owes", async () => {
+    const first = await admin.post("/api/invoices").send(bill());
+    await admin.post("/api/invoices").send(bill({ invoiceNumber: "ND-1002", amount: 300 }));
+    assert.equal((await admin.get("/api/invoices")).body.summary.pendingAmount, 740);
+
+    await admin.post(`/api/invoices/${first.body.id}/pay`).send({});
+    const { summary } = (await admin.get("/api/invoices")).body;
+    assert.equal(summary.pendingAmount, 300);
+    assert.equal(summary.paidThisMonth, 440);
   });
 });
 
 describe("voiding an invoice", () => {
   it("removes it and its expense, and frees its number for a corrected entry", async () => {
     const created = await admin.post("/api/invoices").send(bill());
-    await admin.post(`/api/invoices/${created.body.id}/pay`).send({});
+    assert.equal((await expenses()).length, 1);
 
     assert.equal((await admin.del(`/api/invoices/${created.body.id}`)).status, 200);
     assert.deepEqual(await expenses(), []);

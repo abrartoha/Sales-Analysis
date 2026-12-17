@@ -4,11 +4,14 @@
  *   GET    /api/invoices?status=&search=
  *   POST   /api/invoices
  *   PUT    /api/invoices/:id            edit an unpaid invoice
- *   POST   /api/invoices/:id/pay        mark paid and post the expense to the ledger
+ *   POST   /api/invoices/:id/pay        mark paid
  *   POST   /api/invoices/:id/reopen     undo a payment
  *   DELETE /api/invoices/:id            void
  *
- * "overdue" is derived: an unpaid invoice past its due date.
+ * An invoice is an expense of the period it is raised in: recording it posts
+ * the cost to the ledger on its issue date, and voiding it takes the cost back
+ * out. Paying it changes what is owed, not what was spent. "overdue" is
+ * derived: an unpaid invoice past its due date.
  */
 import { Router } from "express";
 import { z } from "zod";
@@ -16,6 +19,7 @@ import { query, withTransaction } from "../db/pool.js";
 import { requireAuth } from "../middleware/auth.js";
 import { dateString, idParams, money, optionalText, requiredText, validate } from "../middleware/validate.js";
 import { EXPENSE_CATEGORIES, categoryLabel, isValidCategory } from "../data/financeCategories.js";
+import { postInvoiceExpense, retireInvoiceExpense } from "../services/ledgerService.js";
 import { addDays, startOfMonth, today } from "../utils/dates.js";
 import { badRequest, conflict, notFound } from "../utils/httpError.js";
 import { round2 } from "../utils/money.js";
@@ -138,23 +142,28 @@ router.post("/", validate({ body: invoiceBody }), async (req, res) => {
   if (duplicate.rows.length)
     throw conflict("That invoice number has already been recorded for this supplier.");
 
-  const { rows } = await query(
-    `INSERT INTO invoices (invoice_number, supplier, description, category, subcategory, amount, gst_included, issue_date, due_date, notes)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING *`,
-    [
-      invoiceNumber,
-      body.supplier,
-      body.description,
-      body.category,
-      body.subcategory,
-      body.amount,
-      body.gstIncluded,
-      issueDate,
-      dueDate,
-      body.notes,
-    ],
-  );
-  res.status(201).json(mapInvoice(rows[0]));
+  const invoice = await withTransaction(async (client) => {
+    const { rows } = await client.query(
+      `INSERT INTO invoices (invoice_number, supplier, description, category, subcategory, amount, gst_included, issue_date, due_date, notes)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING *`,
+      [
+        invoiceNumber,
+        body.supplier,
+        body.description,
+        body.category,
+        body.subcategory,
+        body.amount,
+        body.gstIncluded,
+        issueDate,
+        dueDate,
+        body.notes,
+      ],
+    );
+    // The cost belongs to the period the invoice was raised in, paid or not.
+    await postInvoiceExpense(client, rows[0]);
+    return rows[0];
+  });
+  res.status(201).json(mapInvoice(invoice));
 });
 
 router.put("/:id", validate({ params: idParams, body: invoiceBody }), async (req, res) => {
@@ -170,26 +179,30 @@ router.put("/:id", validate({ params: idParams, body: invoiceBody }), async (req
   if (existing.rows[0].status === "paid")
     throw conflict("Paid invoices cannot be edited. Reopen the invoice first.");
 
-  const { rows } = await query(
-    `UPDATE invoices
-     SET supplier = $2, invoice_number = $3, description = $4, category = $5, subcategory = $6, amount = $7,
-         gst_included = $8, issue_date = $9, due_date = $10, notes = $11
-     WHERE id = $1 RETURNING *`,
-    [
-      id,
-      body.supplier,
-      body.invoiceNumber ?? existing.rows[0].invoice_number,
-      body.description,
-      body.category,
-      body.subcategory,
-      body.amount,
-      body.gstIncluded,
-      issueDate,
-      dueDate,
-      body.notes,
-    ],
-  );
-  res.json(mapInvoice(rows[0]));
+  const invoice = await withTransaction(async (client) => {
+    const { rows } = await client.query(
+      `UPDATE invoices
+       SET supplier = $2, invoice_number = $3, description = $4, category = $5, subcategory = $6, amount = $7,
+           gst_included = $8, issue_date = $9, due_date = $10, notes = $11
+       WHERE id = $1 RETURNING *`,
+      [
+        id,
+        body.supplier,
+        body.invoiceNumber ?? existing.rows[0].invoice_number,
+        body.description,
+        body.category,
+        body.subcategory,
+        body.amount,
+        body.gstIncluded,
+        issueDate,
+        dueDate,
+        body.notes,
+      ],
+    );
+    await postInvoiceExpense(client, rows[0]);
+    return rows[0];
+  });
+  res.json(mapInvoice(invoice));
 });
 
 router.post("/:id/pay", validate({ params: idParams, body: payBody }), async (req, res) => {
@@ -197,65 +210,26 @@ router.post("/:id/pay", validate({ params: idParams, body: payBody }), async (re
   const paidOn = req.valid.body.paidOn ?? today();
   if (paidOn > today()) throw badRequest("paidOn cannot be in the future.");
 
-  const invoice = await withTransaction(async (client) => {
-    const { rows } = await client.query(
-      "SELECT * FROM invoices WHERE id = $1 AND status <> 'void' FOR UPDATE",
-      [id],
-    );
-    if (!rows.length) throw notFound("Invoice not found.");
-    if (rows[0].status === "paid") throw conflict("This invoice has already been paid.");
-    const current = rows[0];
-
-    const updated = await client.query(
-      "UPDATE invoices SET status = 'paid', paid_on = $2 WHERE id = $1 RETURNING *",
-      [id, paidOn],
-    );
-
-    // Paying a bill is what puts the expense in the profit and loss.
-    await client.query(
-      `INSERT INTO finance_entries
-         (type, category, subcategory, description, amount, date, frequency, gst_included, tax_deductible, source, source_ref, active)
-       VALUES ('expense', $1, $2, $3, $4, $5, 'one-time', $6, TRUE, 'invoice', $7, TRUE)
-       ON CONFLICT (source, source_ref) WHERE source_ref IS NOT NULL
-       DO UPDATE SET amount = EXCLUDED.amount, date = EXCLUDED.date, category = EXCLUDED.category,
-                     subcategory = EXCLUDED.subcategory, description = EXCLUDED.description,
-                     gst_included = EXCLUDED.gst_included, active = TRUE`,
-      [
-        current.category,
-        current.subcategory,
-        `${current.supplier} — invoice ${current.invoice_number}`.slice(0, 500),
-        current.amount,
-        paidOn,
-        current.gst_included,
-        id,
-      ],
-    );
-    return updated.rows[0];
-  });
-
-  res.json(mapInvoice(invoice));
+  // Paying settles what is owed. The expense was recognised when the invoice was raised.
+  const { rows } = await query(
+    "UPDATE invoices SET status = 'paid', paid_on = $2 WHERE id = $1 AND status = 'pending' RETURNING *",
+    [id, paidOn],
+  );
+  if (!rows.length) {
+    const existing = await query("SELECT 1 FROM invoices WHERE id = $1 AND status = 'paid'", [id]);
+    if (existing.rows.length) throw conflict("This invoice has already been paid.");
+    throw notFound("Invoice not found.");
+  }
+  res.json(mapInvoice(rows[0]));
 });
 
-/** Remove the ledger entry that paying (or previously paying) an invoice created. */
-async function retireLedgerEntry(client, invoiceId) {
-  await client.query(
-    "UPDATE finance_entries SET active = FALSE WHERE source = 'invoice' AND source_ref = $1 AND active",
-    [invoiceId],
-  );
-}
-
 router.post("/:id/reopen", validate({ params: idParams }), async (req, res) => {
-  const { id } = req.valid.params;
-  const invoice = await withTransaction(async (client) => {
-    const { rows } = await client.query(
-      "UPDATE invoices SET status = 'pending', paid_on = NULL WHERE id = $1 AND status = 'paid' RETURNING *",
-      [id],
-    );
-    if (!rows.length) throw notFound("No paid invoice with that id.");
-    await retireLedgerEntry(client, id);
-    return rows[0];
-  });
-  res.json(mapInvoice(invoice));
+  const { rows } = await query(
+    "UPDATE invoices SET status = 'pending', paid_on = NULL WHERE id = $1 AND status = 'paid' RETURNING *",
+    [req.valid.params.id],
+  );
+  if (!rows.length) throw notFound("No paid invoice with that id.");
+  res.json(mapInvoice(rows[0]));
 });
 
 router.delete("/:id", validate({ params: idParams }), async (req, res) => {
@@ -266,7 +240,7 @@ router.delete("/:id", validate({ params: idParams }), async (req, res) => {
       [id],
     );
     if (!rowCount) throw notFound("Invoice not found.");
-    await retireLedgerEntry(client, id);
+    await retireInvoiceExpense(client, id);
   });
   res.json({ success: true });
 });

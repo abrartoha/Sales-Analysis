@@ -71,7 +71,9 @@ function assertEditable(entry) {
     throw conflict("This entry is posted automatically from point-of-sale orders and cannot be edited here.");
   }
   if (entry.source === "invoice") {
-    throw conflict("This entry was created by paying a supplier invoice. Manage it from the Invoices page.");
+    throw conflict(
+      "This entry comes from a supplier invoice. Change or void the invoice on the Invoices page.",
+    );
   }
   if (entry.source === "payroll") {
     throw conflict("This entry is posted automatically from the roster and cannot be edited here.");
@@ -264,8 +266,9 @@ router.get("/summary", validate({ query: summaryQuery }), async (req, res) => {
     params,
   );
 
-  // Supplier invoices reach the ledger when they are paid, so bills raised in
-  // the period and still unpaid are costs these totals do not include yet.
+  // Supplier invoices are expenses from the day they are raised. Those raised
+  // in the period and not yet paid are already in the totals; this says how
+  // much of the period's spending is still owed.
   const { from, to } = req.valid.query;
   const unpaid = await query(
     `SELECT COUNT(*)::int AS count, COALESCE(SUM(amount), 0)::float8 AS amount FROM invoices
@@ -308,7 +311,7 @@ router.get("/summary", validate({ query: summaryQuery }), async (req, res) => {
     ratios,
     gst: { collected: gstCollected, paid: gstPaid, owing: round2(gstCollected - gstPaid) },
     entryCount: { income: countOf(income), expenses: countOf(expenses), total: countOf(rows) },
-    unpaidInvoices: { count: unpaid.rows[0].count, amount: round2(unpaid.rows[0].amount) },
+    payables: { count: unpaid.rows[0].count, amount: round2(unpaid.rows[0].amount) },
   });
 });
 

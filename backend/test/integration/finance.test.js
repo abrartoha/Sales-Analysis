@@ -120,8 +120,7 @@ describe("entries posted by the system", () => {
       orderedAt: "2026-12-02T12:00:00+11:00",
       items: [{ productId: catalogue.flatWhite, quantity: 2 }],
     });
-    const invoice = await admin.post("/api/invoices").send({ supplier: "Northside Dairy Co.", amount: 220 });
-    await admin.post(`/api/invoices/${invoice.body.id}/pay`).send({});
+    await admin.post("/api/invoices").send({ supplier: "Northside Dairy Co.", amount: 220 });
 
     const { body: entries } = await admin.get("/api/finance/entries");
     assert.deepEqual(entries.map((row) => row.source).sort(), ["invoice", "pos"]);
@@ -187,22 +186,24 @@ describe("the profit and loss summary", () => {
     assert.deepEqual(body.entryCount, { income: 1, expenses: 3, total: 4 });
   });
 
-  it("says how much is owed on supplier invoices that are not in the figures yet", async () => {
+  it("counts supplier invoices when they are raised, and says how much of that is still owed", async () => {
     await admin
       .post("/api/invoices")
       .send({ supplier: "Northside Dairy Co.", amount: 880, issueDate: "2026-12-14" });
     const paid = await admin
       .post("/api/invoices")
-      .send({ supplier: "Market Lane Roasters", amount: 1200, issueDate: "2026-12-15" });
+      .send({ supplier: "Market Lane Roasters", amount: 1200, issueDate: "2026-11-30" });
     await admin.post(`/api/invoices/${paid.body.id}/pay`).send({ paidOn: "2026-12-16" });
 
+    // The unpaid December invoice is a December cost already.
     const december = await admin.get("/api/finance/summary?from=2026-12-01&to=2026-12-31");
-    assert.deepEqual(december.body.unpaidInvoices, { count: 1, amount: 880 });
-    // The paid one is an expense now; the unpaid one is not.
-    assert.equal(december.body.totalExpenses, 6200 + 1200);
+    assert.equal(december.body.totalExpenses, 6200 + 880);
+    assert.deepEqual(december.body.payables, { count: 1, amount: 880 });
 
+    // The one raised in November stays a November cost, though it was paid in December.
     const november = await admin.get("/api/finance/summary?from=2026-11-01&to=2026-11-30");
-    assert.deepEqual(november.body.unpaidInvoices, { count: 0, amount: 0 });
+    assert.equal(november.body.totalExpenses, 1500 + 1200);
+    assert.deepEqual(november.body.payables, { count: 0, amount: 0 });
   });
 
   it("respects the date range, and reports no ratios without income", async () => {

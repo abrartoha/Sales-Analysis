@@ -8,7 +8,7 @@
  * the whole history; the live simulator calls them over "since last time".
  */
 import { query, withTransaction } from "../db/pool.js";
-import { postSalesToLedger } from "../services/ledgerService.js";
+import { postInvoiceExpense, postSalesToLedger } from "../services/ledgerService.js";
 import { insertOrders, syncCustomerVisits } from "../services/orderBulk.js";
 import { surchargeRateFor } from "../services/orderService.js";
 import { postPayroll } from "../services/payrollService.js";
@@ -557,8 +557,8 @@ export const DISPUTED_INVOICE_NOTE =
 
 /**
  * Raise each supplier's invoices for the cycles ending in a date range, sized
- * from what was actually sold in the period they cover, and pay those that
- * have fallen due.
+ * from what was actually sold in the period they cover, post each one's cost
+ * to the ledger, and pay those that have fallen due.
  * @returns {Promise<number>} invoices created
  */
 export async function syncSupplierInvoices(from, today) {
@@ -619,32 +619,26 @@ export async function syncSupplierInvoices(from, today) {
         );
         created += inserted.rowCount;
 
+        if (inserted.rowCount) {
+          await postInvoiceExpense(client, {
+            id: inserted.rows[0].id,
+            supplier: supplier.name,
+            invoice_number: invoiceNumber,
+            category: supplier.category,
+            subcategory: supplier.subcategory,
+            amount: inserted.rows[0].amount,
+            gst_included: supplier.gst,
+            issue_date: issueDate,
+          });
+          return;
+        }
         // An invoice raised earlier and since fallen due is paid now, unless it is in dispute.
-        const { rows } = inserted.rowCount
-          ? inserted
-          : await client.query(
-              `UPDATE invoices SET status = 'paid', paid_on = $3
-               WHERE lower(supplier) = lower($1) AND lower(invoice_number) = lower($2)
-                 AND status = 'pending' AND notes IS NULL AND $4::boolean
-               RETURNING id, amount`,
-              [supplier.name, invoiceNumber, paidOn, paid],
-            );
-        if (!paid || !rows.length) return;
-
+        if (!paid) return;
         await client.query(
-          `INSERT INTO finance_entries
-             (type, category, subcategory, description, amount, date, frequency, gst_included, tax_deductible, source, source_ref, active)
-           VALUES ('expense', $1, $2, $3, $4, $5, 'one-time', $6, TRUE, 'invoice', $7, TRUE)
-           ON CONFLICT (source, source_ref) WHERE source_ref IS NOT NULL DO NOTHING`,
-          [
-            supplier.category,
-            supplier.subcategory,
-            `${supplier.name} — invoice ${invoiceNumber}`,
-            rows[0].amount,
-            paidOn,
-            supplier.gst,
-            rows[0].id,
-          ],
+          `UPDATE invoices SET status = 'paid', paid_on = $3
+           WHERE lower(supplier) = lower($1) AND lower(invoice_number) = lower($2)
+             AND status = 'pending' AND notes IS NULL`,
+          [supplier.name, invoiceNumber, paidOn],
         );
       });
     }
