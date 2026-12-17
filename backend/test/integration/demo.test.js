@@ -57,6 +57,20 @@ describe("the demonstration dataset", () => {
     }
   });
 
+  it("always has overdue supplier invoices to chase, with the reason on file", async () => {
+    assert.ok(summary.overdueInvoices >= 2);
+    const { rows } = await query(
+      `SELECT notes FROM invoices i
+       WHERE status = 'pending' AND due_date < $1 AND notes IS NOT NULL
+         AND NOT EXISTS (
+           SELECT 1 FROM finance_entries f WHERE f.source = 'invoice' AND f.source_ref = i.id::text AND f.active
+         )`,
+      [today()],
+    );
+    assert.equal(rows.length, 2);
+    assert.match(rows[0].notes, /Payment on hold/);
+  });
+
   it("leaves accounts alone and stores no password in the clear", async () => {
     assert.equal(summary.accounts, 1);
     assert.equal((await one("SELECT COUNT(*)::int AS count FROM users")).count, 1);

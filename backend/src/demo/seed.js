@@ -541,25 +541,29 @@ async function seedInsightHistory(today, lowStockDays) {
 
 /* ───────────────────────────── FINISHING TOUCHES ───────────────────────────── */
 
-/** Make sure there are a couple of overdue supplier invoices to chase, holding payments back if need be. */
+/**
+ * Put two recent supplier invoices in dispute, so there is always something
+ * overdue to chase. Invoices that are merely running late get paid by the
+ * simulator within a few days; these stay until the owner settles them.
+ * @returns {Promise<number>} invoices overdue once this is done
+ */
 async function holdBackInvoices(today) {
-  const overdue = await query(
-    "SELECT COUNT(*)::int AS count FROM invoices WHERE status = 'pending' AND due_date < $1",
-    [today],
-  );
-  const needed = Math.max(0, 2 - overdue.rows[0].count);
   const { rows } = await query(
     `UPDATE invoices SET status = 'pending', paid_on = NULL, notes = $1
      WHERE id IN (
-       SELECT id FROM invoices WHERE status = 'paid' AND due_date BETWEEN $2 AND $3 ORDER BY amount DESC LIMIT $4
+       SELECT id FROM invoices WHERE status = 'paid' AND due_date BETWEEN $2 AND $3 ORDER BY amount DESC LIMIT 2
      ) RETURNING id`,
-    [DISPUTED_INVOICE_NOTE, addDays(today, -12), addDays(today, -3), needed],
+    [DISPUTED_INVOICE_NOTE, addDays(today, -12), addDays(today, -3)],
   );
   await query(
     "UPDATE finance_entries SET active = FALSE WHERE source = 'invoice' AND source_ref = ANY($1::text[])",
     [rows.map((row) => row.id)],
   );
-  return rows.length;
+  const overdue = await query(
+    "SELECT COUNT(*)::int AS count FROM invoices WHERE status = 'pending' AND due_date < $1",
+    [today],
+  );
+  return overdue.rows[0].count;
 }
 
 async function ensureAdmin(admin) {
