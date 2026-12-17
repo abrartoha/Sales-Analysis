@@ -100,7 +100,8 @@ The assistant works out of the box. With no API key it uses a built-in analyst t
 (sales, best sellers, branches, stock, roster, invoices, forecasts) directly from the database, and suggestions
 are written by a rule-based playbook. The interface says which one is answering.
 
-To use a language model, add a key to `backend/.env` and restart:
+To use a language model, create a key in the [Claude Console](https://platform.claude.com), add it to
+`backend/.env` and restart:
 
 ```ini
 ANTHROPIC_API_KEY=sk-ant-...
@@ -211,7 +212,7 @@ A few decisions worth knowing about, explained in full in [docs/architecture.md]
 npm test
 ```
 
-runs both suites: about 220 tests of the API (Node's built-in test runner) and 50 of the web client (Vitest).
+runs both suites: about 230 tests of the API (Node's built-in test runner) and 50 of the web client (Vitest).
 
 The API's integration tests drive the real application against a real database. They use a database of their own,
 named after yours with `_test` added (`insightbrew_test`), created automatically, and they refuse to run against
