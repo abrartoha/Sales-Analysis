@@ -1,22 +1,43 @@
 {
   "name": "insightbrew-backend",
   "version": "1.0.0",
+  "private": true,
+  "description": "InsightBrew API \u2014 Express and PostgreSQL",
   "type": "module",
+  "engines": {
+    "node": ">=20.19.0"
+  },
   "scripts": {
     "start": "node src/server.js",
-    "dev": "node --watch src/server.js"
+    "dev": "node --watch src/server.js",
+    "env:init": "node scripts/init-env.js",
+    "db:migrate": "node src/db/migrate.js",
+    "lint": "eslint ."
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.88.0",
-    "bcryptjs": "^2.4.3",
+    "@anthropic-ai/sdk": "^1.22.0",
+    "bcryptjs": "^3.0.3",
+    "compression": "^1.8.2",
     "cookie-parser": "^1.4.7",
-    "cors": "^2.8.5",
-    "express": "^4.21.2",
-    "express-rate-limit": "^7.5.0",
-    "helmet": "^8.0.0",
-    "jsonwebtoken": "^9.0.2",
-    "node-cron": "^4.2.1",
-    "nodemailer": "^8.0.3",
-    "pg": "^8.20.0"
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^8.3.1",
+    "jsonwebtoken": "^9.0.3",
+    "node-cron": "^4.6.0",
+    "nodemailer": "^10.6.7",
+    "pg": "^8.23.1",
+    "pino": "^10.4.0",
+    "pino-http": "^11.0.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "globals": "^17.15.0",
+    "pino-pretty": "^13.2.0",
+    "supertest": "^7.3.2"
   }
 }
