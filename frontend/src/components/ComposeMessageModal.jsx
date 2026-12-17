@@ -1,163 +1,138 @@
 import { useState } from "react";
-import { X, Send, Mail, Loader, CheckCircle, AlertCircle } from "lucide-react";
-import { apiFetch } from "../api/client";
+import { CheckCircle2, Send } from "lucide-react";
+import { apiPost } from "../api/client";
+import { useApiData } from "../hooks/useApiData";
+import { Button, ErrorNote, Modal, TextAreaField, TextField } from "./ui";
 
+/**
+ * Email a promotion to selected loyalty members.
+ *
+ * Only customer ids are sent; the server looks up the addresses itself and
+ * leaves out anyone who has opted out of marketing.
+ *
+ * @param {{ recipients: Array<{ id: string, name: string, email?: string, marketingOptIn?: boolean }>, onClose: () => void }} props
+ */
 export default function ComposeMessageModal({ recipients, onClose }) {
+  const { data: email } = useApiData("/api/email/status", null);
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
-  const [senderName, setSenderName] = useState("InsightBrew Team");
-  const [status, setStatus] = useState(null); // null | 'sending' | 'success' | 'error'
+  const [senderName, setSenderName] = useState("");
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
   const [result, setResult] = useState(null);
 
-  async function handleSend(e) {
-    e.preventDefault();
-    setStatus("sending");
-    setResult(null);
+  const reachable = recipients.filter((recipient) => recipient.email && recipient.marketingOptIn !== false);
+  const leftOut = recipients.length - reachable.length;
+  const tooMany = email && reachable.length > email.maxRecipients;
 
+  async function handleSend(event) {
+    event.preventDefault();
+    setSending(true);
+    setError("");
     try {
-      const res = await apiFetch("/api/email/send", {
-        method: "POST",
-        body: JSON.stringify({ recipients, subject, message, senderName }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to send.");
-      setResult(data);
-      setStatus("success");
+      setResult(
+        await apiPost("/api/email/send", {
+          customerIds: reachable.map((recipient) => recipient.id),
+          subject: subject.trim(),
+          message: message.trim(),
+          senderName: senderName.trim() || undefined,
+        }),
+      );
     } catch (err) {
-      setResult({ message: err.message });
-      setStatus("error");
+      setError(err.message);
+    } finally {
+      setSending(false);
     }
   }
 
-  const isDone = status === "success" || status === "error";
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-      <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-gray-200 dark:border-slate-700 w-full max-w-lg">
-        {/* Header */}
-        <div className="flex items-center justify-between p-5 border-b border-gray-200 dark:border-slate-700">
-          <div className="flex items-center gap-2">
-            <Mail size={20} className="text-blue-600" />
-            <h2 className="text-lg font-bold text-gray-900 dark:text-white">Send Promotion</h2>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg transition-colors"
-          >
-            <X size={18} className="text-gray-500" />
-          </button>
-        </div>
-
-        {/* Recipients */}
-        <div className="px-5 pt-4">
-          <p className="text-xs font-medium text-gray-500 dark:text-slate-400 uppercase mb-2">
-            Sending to {recipients.length} customer{recipients.length !== 1 ? "s" : ""}
+    <Modal open title="Email a promotion" onClose={onClose}>
+      {result ? (
+        <div className="space-y-4">
+          <p className="flex items-start gap-2 text-sm text-green-700 dark:text-green-400">
+            <CheckCircle2 size={18} className="shrink-0 mt-0.5" />
+            {result.message}
           </p>
-          <div className="flex flex-wrap gap-1.5 max-h-20 overflow-y-auto">
-            {recipients.map((r) => (
-              <span
-                key={r.email}
-                className="inline-flex items-center px-2.5 py-1 bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 rounded-full text-xs font-medium"
-              >
-                {r.name}
-              </span>
-            ))}
+          <div className="flex justify-end">
+            <Button onClick={onClose}>Done</Button>
           </div>
         </div>
+      ) : (
+        <form onSubmit={handleSend} className="space-y-4">
+          {email && !email.configured && (
+            <ErrorNote message="Email is not set up yet. Add EMAIL_USER and EMAIL_PASS to backend/.env and restart the server, then try again." />
+          )}
+          <ErrorNote message={error} />
 
-        {/* Result banner */}
-        {isDone && (
-          <div
-            className={`mx-5 mt-4 px-4 py-3 rounded-lg flex items-start gap-2 text-sm ${status === "success" ? "bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 border border-green-200 dark:border-green-800" : "bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 border border-red-200 dark:border-red-800"}`}
-          >
-            {status === "success" ? (
-              <CheckCircle size={16} className="shrink-0 mt-0.5" />
-            ) : (
-              <AlertCircle size={16} className="shrink-0 mt-0.5" />
-            )}
-            <span>{result?.message}</span>
-          </div>
-        )}
-
-        {/* Form */}
-        {!isDone ? (
-          <form onSubmit={handleSend} className="p-5 space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1.5">
-                From (Sender Name)
-              </label>
-              <input
-                type="text"
-                value={senderName}
-                onChange={(e) => setSenderName(e.target.value)}
-                className="w-full px-3 py-2 bg-white dark:bg-slate-700 border border-gray-200 dark:border-slate-600 rounded-lg text-sm text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
+          <div>
+            <p className="text-xs font-medium text-gray-500 dark:text-slate-400 uppercase mb-2">
+              To {reachable.length} member{reachable.length === 1 ? "" : "s"}
+              {leftOut > 0 && (
+                <span className="normal-case font-normal">
+                  {" "}
+                  · {leftOut} left out (no email address, or opted out of marketing)
+                </span>
+              )}
+            </p>
+            <div className="flex flex-wrap gap-1.5 max-h-20 overflow-y-auto">
+              {reachable.slice(0, 40).map((recipient) => (
+                <span
+                  key={recipient.id}
+                  className="px-2.5 py-1 bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 rounded-full text-xs font-medium"
+                >
+                  {recipient.name}
+                </span>
+              ))}
+              {reachable.length > 40 && (
+                <span className="px-2.5 py-1 text-xs text-gray-500">and {reachable.length - 40} more</span>
+              )}
             </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1.5">
-                Subject
-              </label>
-              <input
-                type="text"
-                value={subject}
-                onChange={(e) => setSubject(e.target.value)}
-                required
-                placeholder="e.g. Special Offer Just for You ☕"
-                className="w-full px-3 py-2 bg-white dark:bg-slate-700 border border-gray-200 dark:border-slate-600 rounded-lg text-sm text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1.5">
-                Message
-              </label>
-              <textarea
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                required
-                rows={5}
-                placeholder="Write your promotional message here..."
-                className="w-full px-3 py-2 bg-white dark:bg-slate-700 border border-gray-200 dark:border-slate-600 rounded-lg text-sm text-gray-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
-              />
-              <p className="text-xs text-gray-400 mt-1">
-                Each email will be addressed to the customer by name.
+            {tooMany && (
+              <p className="text-xs text-red-600 mt-2">
+                At most {email.maxRecipients} members can be emailed at once. Narrow the selection.
               </p>
-            </div>
-            <div className="flex gap-3 pt-1">
-              <button
-                type="button"
-                onClick={onClose}
-                className="flex-1 py-2 px-4 bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-slate-300 rounded-lg text-sm hover:bg-gray-200 dark:hover:bg-slate-600 transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={status === "sending"}
-                className="flex-1 py-2 px-4 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-800 text-white rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-2"
-              >
-                {status === "sending" ? (
-                  <>
-                    <Loader size={15} className="animate-spin" /> Sending...
-                  </>
-                ) : (
-                  <>
-                    <Send size={15} /> Send Email
-                  </>
-                )}
-              </button>
-            </div>
-          </form>
-        ) : (
-          <div className="p-5">
-            <button
-              onClick={onClose}
-              className="w-full py-2 px-4 bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-slate-300 rounded-lg text-sm hover:bg-gray-200 transition-colors"
-            >
-              Close
-            </button>
+            )}
           </div>
-        )}
-      </div>
-    </div>
+
+          <TextField
+            label="From (sender name)"
+            value={senderName}
+            onChange={(event) => setSenderName(event.target.value)}
+            maxLength={100}
+            placeholder="Defaults to your business name"
+          />
+          <TextField
+            label="Subject"
+            value={subject}
+            onChange={(event) => setSubject(event.target.value)}
+            required
+            maxLength={150}
+          />
+          <TextAreaField
+            label="Message"
+            value={message}
+            onChange={(event) => setMessage(event.target.value)}
+            required
+            rows={6}
+            maxLength={5000}
+            hint="Each email is addressed to the member by name."
+          />
+
+          <div className="flex justify-end gap-2 pt-1">
+            <Button variant="secondary" onClick={onClose} disabled={sending}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              icon={Send}
+              loading={sending}
+              disabled={!reachable.length || tooMany || (email && !email.configured)}
+            >
+              Send email
+            </Button>
+          </div>
+        </form>
+      )}
+    </Modal>
   );
 }

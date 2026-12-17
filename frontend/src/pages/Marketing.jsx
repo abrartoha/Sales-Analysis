@@ -1,214 +1,465 @@
-import { useState } from "react";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
-import { Megaphone, TrendingUp, DollarSign, Eye, MousePointer, Mail } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Megaphone, Pencil, Plus, Trash2, Users } from "lucide-react";
+import { apiDelete, apiPost, apiPut } from "../api/client";
+import { CHART_COLORS, axisTick, gridProps, tooltipProps } from "../components/charts";
+import {
+  Badge,
+  Button,
+  Card,
+  ConfirmDialog,
+  EmptyState,
+  ErrorNote,
+  Modal,
+  PageHeader,
+  SegmentedControl,
+  SelectField,
+  Spinner,
+  StatCard,
+  Table,
+  Td,
+  TextAreaField,
+  TextField,
+  Th,
+  rowClass,
+} from "../components/ui";
+import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
 import { useApiData } from "../hooks/useApiData";
-import { formatCurrency } from "../utils/helpers";
-import ComposeMessageModal from "../components/ComposeMessageModal";
+import {
+  formatCompactCurrency,
+  formatCurrency,
+  formatNumber,
+  formatRange,
+  localToday,
+} from "../utils/format";
+
+const PHASE_BADGE = {
+  active: <Badge tone="green">Running</Badge>,
+  scheduled: <Badge tone="blue">Scheduled</Badge>,
+  paused: <Badge tone="yellow">Paused</Badge>,
+  draft: <Badge>Draft</Badge>,
+  completed: <Badge tone="purple">Completed</Badge>,
+};
+
+const STATUS_LABELS = { draft: "Draft", active: "Active", paused: "Paused", completed: "Completed" };
 
 export default function Marketing() {
-  const { data: campaigns } = useApiData("/api/campaigns", []);
-  const { data: customers } = useApiData("/api/customers", []);
-  const [showCompose, setShowCompose] = useState(false);
-  const [targetSegment, setTargetSegment] = useState("all");
+  const { canEdit } = useAuth();
+  const toast = useToast();
+  const [phase, setPhase] = useState("all");
+  const [editing, setEditing] = useState(null);
+  const [removing, setRemoving] = useState(null);
+  const [busy, setBusy] = useState(false);
 
-  const segmentRecipients = customers
-    .filter((c) => c.email && (targetSegment === "all" || c.segment === targetSegment))
-    .map((c) => ({ name: c.name, email: c.email }));
+  const { data, error, refetch } = useApiData("/api/campaigns", null);
+  const { data: meta } = useApiData("/api/campaigns/meta", { platforms: [], statuses: [] });
 
-  const chartData = campaigns.map((c) => ({
-    name: c.name.length > 20 ? c.name.slice(0, 20) + ".." : c.name,
-    impressions: c.impressions,
-    clicks: c.clicks,
-    conversions: c.conversions,
-  }));
-  const totalSpent = campaigns.reduce((sum, c) => sum + c.spent, 0);
-  const totalConversions = campaigns.reduce((sum, c) => sum + c.conversions, 0);
-  const avgROI = campaigns.length
-    ? (campaigns.reduce((sum, c) => sum + c.roi, 0) / campaigns.length).toFixed(1)
-    : "0";
+  const campaigns = useMemo(() => data?.campaigns ?? [], [data]);
+  const visible = campaigns.filter((campaign) => phase === "all" || campaign.phase === phase);
+  const count = (key) => campaigns.filter((campaign) => campaign.phase === key).length;
+
+  // Compare what each campaign cost with what its promo code brought in.
+  const chartData = campaigns
+    .filter((campaign) => campaign.spent > 0 && campaign.promoCode)
+    .slice(0, 8)
+    .reverse()
+    .map((campaign) => ({ name: campaign.promoCode, spent: campaign.spent, revenue: campaign.revenue }));
+
+  async function remove() {
+    setBusy(true);
+    try {
+      await apiDelete(`/api/campaigns/${removing.id}`);
+      toast.success(`${removing.name} deleted.`);
+      setRemoving(null);
+      refetch();
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <div className="space-y-6">
-      {showCompose && (
-        <ComposeMessageModal recipients={segmentRecipients} onClose={() => setShowCompose(false)} />
-      )}
+      <PageHeader
+        title="Marketing"
+        subtitle="Campaigns and what they actually brought in. Results are measured from promo code redemptions."
+      >
+        <Link
+          to="/customers"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-200 hover:bg-gray-50 dark:hover:bg-slate-700"
+        >
+          <Users size={16} /> Email members
+        </Link>
+        {canEdit && (
+          <Button icon={Plus} onClick={() => setEditing({})}>
+            New campaign
+          </Button>
+        )}
+      </PageHeader>
 
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center">
-            <Megaphone size={24} className="mr-2" /> Marketing Analytics
-          </h1>
-          <p className="text-sm text-gray-500 dark:text-slate-400">Campaign performance and ROI tracking</p>
-        </div>
-
-        {/* Notify customers quick-send */}
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            value={targetSegment}
-            onChange={(e) => setTargetSegment(e.target.value)}
-            className="bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-gray-700 dark:text-white flex-1 sm:flex-none"
-          >
-            <option value="all">All Customers</option>
-            <option value="VIP">VIP only</option>
-            <option value="Regular">Regular only</option>
-            <option value="Normal">Normal only</option>
-          </select>
-          <button
-            onClick={() => setShowCompose(true)}
-            disabled={segmentRecipients.length === 0}
-            className="flex items-center px-4 py-2 bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white rounded-lg text-sm transition-colors"
-          >
-            <Mail size={16} className="mr-2" />
-            Notify ({segmentRecipients.length})
-          </button>
-        </div>
-      </div>
+      <ErrorNote message={error} onRetry={refetch} />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {[
-          {
-            label: "Total Spent",
-            value: formatCurrency(totalSpent),
-            icon: DollarSign,
-            color: "text-blue-600",
-          },
-          { label: "Total Impressions", value: "38K", icon: Eye, color: "text-purple-600" },
-          {
-            label: "Total Conversions",
-            value: totalConversions,
-            icon: MousePointer,
-            color: "text-green-600",
-          },
-          { label: "Average ROI", value: `${avgROI}x`, icon: TrendingUp, color: "text-yellow-600" },
-        ].map((item, i) => {
-          const Icon = item.icon;
-          return (
-            <div
-              key={i}
-              className="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border border-gray-200 dark:border-slate-700"
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs text-gray-500 dark:text-slate-400 uppercase font-medium">
-                    {item.label}
-                  </p>
-                  <p className={`text-xl font-bold mt-1 ${item.color}`}>{item.value}</p>
-                </div>
-                <Icon size={20} className="text-gray-400" />
-              </div>
-            </div>
-          );
-        })}
+        <StatCard
+          label="Running now"
+          value={data?.summary.active ?? 0}
+          hint={`${count("scheduled")} scheduled`}
+        />
+        <StatCard
+          label="Spent"
+          value={formatCurrency(data?.summary.totalSpent)}
+          hint={`of ${formatCurrency(data?.summary.totalBudget)} budgeted`}
+        />
+        <StatCard
+          label="Revenue from promo codes"
+          value={formatCurrency(data?.summary.totalRevenue)}
+          hint={`${formatNumber(data?.summary.totalConversions)} orders`}
+        />
+        <StatCard
+          label="Return on ad spend"
+          value={data?.summary.overallRoi ? `${data.summary.overallRoi}×` : "—"}
+          hint="Revenue per dollar spent"
+        />
       </div>
 
-      <div className="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-gray-200 dark:border-slate-700">
-        <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-4">Campaign Funnel</h2>
-        <div className="h-72">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={chartData}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E7EB" />
-              <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 11 }} />
-              <YAxis axisLine={false} tickLine={false} />
-              <Tooltip />
-              <Legend />
-              <Bar dataKey="impressions" fill="#8B5CF6" radius={[4, 4, 0, 0]} name="Impressions" />
-              <Bar dataKey="clicks" fill="#3B82F6" radius={[4, 4, 0, 0]} name="Clicks" />
-              <Bar dataKey="conversions" fill="#10B981" radius={[4, 4, 0, 0]} name="Conversions" />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
+      {chartData.length > 0 && (
+        <Card title="Spend against revenue" subtitle="The most recent campaigns with a promo code">
+          <div className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={chartData}>
+                <CartesianGrid {...gridProps} />
+                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={axisTick} />
+                <YAxis
+                  axisLine={false}
+                  tickLine={false}
+                  tickFormatter={formatCompactCurrency}
+                  tick={axisTick}
+                  width={52}
+                />
+                <Tooltip {...tooltipProps} formatter={(value) => formatCurrency(value)} />
+                <Legend />
+                <Bar dataKey="spent" fill={CHART_COLORS.costs} radius={[4, 4, 0, 0]} name="Spent" />
+                <Bar
+                  dataKey="revenue"
+                  fill={CHART_COLORS.profit}
+                  radius={[4, 4, 0, 0]}
+                  name="Revenue from code"
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </Card>
+      )}
 
-      <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-gray-200 dark:border-slate-700 overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+      <SegmentedControl
+        label="Campaign status"
+        value={phase}
+        onChange={setPhase}
+        options={[
+          { value: "all", label: "All", count: campaigns.length },
+          { value: "active", label: "Running", count: count("active") },
+          { value: "scheduled", label: "Scheduled", count: count("scheduled") },
+          { value: "completed", label: "Completed", count: count("completed") },
+          { value: "draft", label: "Drafts", count: count("draft") },
+        ]}
+      />
+
+      <Card padded={false}>
+        {!data ? (
+          <Spinner label="Loading campaigns" />
+        ) : visible.length === 0 ? (
+          <EmptyState
+            icon={Megaphone}
+            title="No campaigns here"
+            message={
+              campaigns.length
+                ? "Pick another status."
+                : "Create a campaign with a promo code to measure what it brings in."
+            }
+          />
+        ) : (
+          <Table>
             <thead>
-              <tr className="bg-gray-50 dark:bg-slate-700 border-b border-gray-200 dark:border-slate-600">
-                {[
-                  "Campaign",
-                  "Platform",
-                  "Budget",
-                  "Spent",
-                  "Impressions",
-                  "Clicks",
-                  "Conversions",
-                  "ROI",
-                  "Status",
-                ].map((h) => (
-                  <th
-                    key={h}
-                    className={`py-3 px-4 font-medium text-gray-500 ${["Budget", "Spent", "Impressions", "Clicks", "Conversions", "ROI"].includes(h) ? "text-right" : h === "Status" ? "text-center" : "text-left"}`}
-                  >
-                    {h}
-                  </th>
-                ))}
+              <tr>
+                <Th>Campaign</Th>
+                <Th>Status</Th>
+                <Th>Promo code</Th>
+                <Th align="right">Spent</Th>
+                <Th align="right">Reach</Th>
+                <Th align="right">Orders</Th>
+                <Th align="right">Revenue</Th>
+                <Th align="right">Return</Th>
+                {canEdit && <Th align="right">Actions</Th>}
               </tr>
             </thead>
             <tbody>
-              {campaigns.map((c) => (
-                <tr
-                  key={c.id}
-                  className="border-b border-gray-100 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700/50"
-                >
-                  <td className="py-3 px-4 font-medium text-gray-900 dark:text-white">{c.name}</td>
-                  <td className="py-3 px-4">
-                    <span className="px-2 py-1 bg-gray-100 dark:bg-slate-700 rounded text-xs">
-                      {c.platform}
+              {visible.map((campaign) => (
+                <tr key={campaign.id} className={rowClass}>
+                  <Td>
+                    <span className="font-medium text-gray-900 dark:text-white">{campaign.name}</span>
+                    <span className="block text-xs text-gray-400">
+                      {campaign.platform} ·{" "}
+                      {formatRange({ from: campaign.startDate, to: campaign.endDate ?? campaign.startDate })}
+                      {!campaign.endDate && " onwards"}
                     </span>
-                  </td>
-                  <td className="py-3 px-4 text-right text-gray-500">{formatCurrency(c.budget)}</td>
-                  <td className="py-3 px-4 text-right text-gray-700 dark:text-slate-300">
-                    {formatCurrency(c.spent)}
-                  </td>
-                  <td className="py-3 px-4 text-right text-gray-700 dark:text-slate-300">
-                    {c.impressions.toLocaleString()}
-                  </td>
-                  <td className="py-3 px-4 text-right text-gray-700 dark:text-slate-300">{c.clicks}</td>
-                  <td className="py-3 px-4 text-right font-medium text-gray-900 dark:text-white">
-                    {c.conversions}
-                  </td>
-                  <td className="py-3 px-4 text-right">
-                    <span className={`font-bold ${c.roi >= 3 ? "text-green-600" : "text-yellow-600"}`}>
-                      {c.roi}x
-                    </span>
-                  </td>
-                  <td className="py-3 px-4 text-center">
-                    <span
-                      className={`px-2 py-1 rounded text-xs font-medium capitalize ${c.status === "active" ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-600"}`}
-                    >
-                      {c.status}
-                    </span>
-                  </td>
+                  </Td>
+                  <Td>{PHASE_BADGE[campaign.phase]}</Td>
+                  <Td>
+                    {campaign.promoCode ? (
+                      <>
+                        <span className="font-mono text-xs font-semibold text-gray-900 dark:text-white">
+                          {campaign.promoCode}
+                        </span>
+                        {campaign.discountPercent > 0 && (
+                          <span className="block text-xs text-gray-400">{campaign.discountPercent}% off</span>
+                        )}
+                      </>
+                    ) : (
+                      <span className="text-xs text-gray-400">None — not measurable</span>
+                    )}
+                  </Td>
+                  <Td align="right">
+                    {formatCurrency(campaign.spent)}
+                    <span className="block text-xs text-gray-400">of {formatCurrency(campaign.budget)}</span>
+                  </Td>
+                  <Td align="right">
+                    {formatNumber(campaign.impressions)}
+                    <span className="block text-xs text-gray-400">{campaign.clickThroughPct}% clicked</span>
+                  </Td>
+                  <Td align="right">{formatNumber(campaign.conversions)}</Td>
+                  <Td align="right" className="font-semibold text-gray-900 dark:text-white">
+                    {formatCurrency(campaign.revenue)}
+                    {campaign.discountGiven > 0 && (
+                      <span className="block text-xs font-normal text-gray-400">
+                        {formatCurrency(campaign.discountGiven)} discounted
+                      </span>
+                    )}
+                  </Td>
+                  <Td align="right">
+                    {campaign.roi === null || !campaign.promoCode ? (
+                      <span className="text-gray-400">—</span>
+                    ) : (
+                      <span
+                        className={`font-semibold ${campaign.roi >= 1 ? "text-green-600 dark:text-green-400" : "text-red-500"}`}
+                      >
+                        {campaign.roi}×
+                      </span>
+                    )}
+                  </Td>
+                  {canEdit && (
+                    <Td align="right" className="whitespace-nowrap">
+                      <button
+                        type="button"
+                        aria-label={`Edit ${campaign.name}`}
+                        onClick={() => setEditing(campaign)}
+                        className="p-1.5 rounded text-gray-400 hover:text-blue-600 hover:bg-gray-100 dark:hover:bg-slate-700"
+                      >
+                        <Pencil size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Delete ${campaign.name}`}
+                        onClick={() => setRemoving(campaign)}
+                        className="p-1.5 rounded text-gray-400 hover:text-red-600 hover:bg-gray-100 dark:hover:bg-slate-700"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </Td>
+                  )}
                 </tr>
               ))}
             </tbody>
-          </table>
-        </div>
-      </div>
+          </Table>
+        )}
+      </Card>
 
-      <div className="bg-gradient-to-br from-green-50 to-blue-50 dark:from-green-900/20 dark:to-blue-900/20 p-6 rounded-xl border border-green-100 dark:border-green-800">
-        <h2 className="text-lg font-bold text-green-800 dark:text-green-300 mb-3">
-          AI Marketing Recommendations
-        </h2>
-        <div className="space-y-3 text-sm">
-          <div className="bg-white dark:bg-slate-800 p-3 rounded-lg shadow-sm border-l-4 border-green-500">
-            <p className="font-bold text-gray-800 dark:text-white">
-              Best Performing: Loyalty Program (8.5x ROI)
-            </p>
-            <p className="text-gray-600 dark:text-slate-400">
-              Email campaigns have the highest conversion rate. Consider expanding your loyalty program with a
-              referral bonus.
-            </p>
-          </div>
-          <div className="bg-white dark:bg-slate-800 p-3 rounded-lg shadow-sm border-l-4 border-blue-500">
-            <p className="font-bold text-gray-800 dark:text-white">Scale TikTok Presence</p>
-            <p className="text-gray-600 dark:text-slate-400">
-              Your Student Happy Hour campaign has the highest impression count (15K) at the lowest budget.
-              Double the budget to reach more students.
-            </p>
-          </div>
-        </div>
-      </div>
+      {editing && (
+        <CampaignForm
+          campaign={editing}
+          meta={meta}
+          onClose={() => setEditing(null)}
+          onSaved={(saved) => {
+            toast.success(`${saved.name} saved.`);
+            setEditing(null);
+            refetch();
+          }}
+        />
+      )}
+      <ConfirmDialog
+        open={Boolean(removing)}
+        title="Delete this campaign?"
+        message={
+          removing
+            ? `${removing.name} will be removed. Orders that used its promo code keep the code and their discount.`
+            : ""
+        }
+        confirmLabel="Delete"
+        danger
+        busy={busy}
+        onConfirm={remove}
+        onCancel={() => setRemoving(null)}
+      />
     </div>
+  );
+}
+
+function CampaignForm({ campaign, meta, onClose, onSaved }) {
+  const isNew = !campaign.id;
+  const [form, setForm] = useState({
+    name: campaign.name ?? "",
+    platform: campaign.platform ?? "Instagram",
+    objective: campaign.objective ?? "",
+    status: campaign.status ?? "draft",
+    startDate: campaign.startDate ?? localToday(),
+    endDate: campaign.endDate ?? "",
+    budget: String(campaign.budget ?? ""),
+    spent: String(campaign.spent ?? ""),
+    impressions: String(campaign.impressions ?? ""),
+    clicks: String(campaign.clicks ?? ""),
+    promoCode: campaign.promoCode ?? "",
+    discountPercent: String(campaign.discountPercent ?? ""),
+    notes: campaign.notes ?? "",
+  });
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const set = (key) => (event) => setForm((current) => ({ ...current, [key]: event.target.value }));
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    const body = {
+      name: form.name.trim(),
+      platform: form.platform,
+      objective: form.objective.trim() || null,
+      status: form.status,
+      startDate: form.startDate,
+      endDate: form.endDate || null,
+      budget: Number(form.budget) || 0,
+      spent: Number(form.spent) || 0,
+      impressions: Math.round(Number(form.impressions)) || 0,
+      clicks: Math.round(Number(form.clicks)) || 0,
+      promoCode: form.promoCode.trim() || null,
+      discountPercent: Number(form.discountPercent) || 0,
+      notes: form.notes.trim() || null,
+    };
+    try {
+      onSaved(
+        isNew ? await apiPost("/api/campaigns", body) : await apiPut(`/api/campaigns/${campaign.id}`, body),
+      );
+    } catch (err) {
+      setError(err.details?.map((detail) => detail.message).join(" ") || err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Modal open title={isNew ? "New campaign" : `Edit ${campaign.name}`} onClose={onClose} size="lg">
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <ErrorNote message={error} />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <TextField label="Name" value={form.name} onChange={set("name")} required maxLength={200} />
+          <SelectField label="Platform" value={form.platform} onChange={set("platform")}>
+            {meta.platforms.map((platform) => (
+              <option key={platform}>{platform}</option>
+            ))}
+          </SelectField>
+          <TextField label="Starts" type="date" value={form.startDate} onChange={set("startDate")} required />
+          <TextField
+            label="Ends"
+            type="date"
+            value={form.endDate}
+            onChange={set("endDate")}
+            min={form.startDate}
+            hint="Leave blank for an open-ended campaign"
+          />
+          <SelectField
+            label="Status"
+            value={form.status}
+            onChange={set("status")}
+            hint="Promo codes only work while a campaign is active and within its dates."
+          >
+            {meta.statuses.map((status) => (
+              <option key={status} value={status}>
+                {STATUS_LABELS[status] ?? status}
+              </option>
+            ))}
+          </SelectField>
+          <TextField
+            label="Budget"
+            type="number"
+            min="0"
+            step="0.01"
+            value={form.budget}
+            onChange={set("budget")}
+          />
+          <TextField
+            label="Promo code"
+            value={form.promoCode}
+            onChange={(event) =>
+              setForm((current) => ({ ...current, promoCode: event.target.value.toUpperCase() }))
+            }
+            maxLength={40}
+            hint="Letters, digits and hyphens. Redemptions are counted automatically."
+          />
+          <TextField
+            label="Discount %"
+            type="number"
+            min="0"
+            max="100"
+            step="0.5"
+            value={form.discountPercent}
+            onChange={set("discountPercent")}
+          />
+        </div>
+        <TextField label="Objective" value={form.objective} onChange={set("objective")} maxLength={300} />
+
+        <fieldset className="border border-gray-200 dark:border-slate-700 rounded-lg p-4">
+          <legend className="text-xs font-medium text-gray-500 dark:text-slate-400 px-1">
+            From the ad platform's dashboard
+          </legend>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <TextField
+              label="Spent so far"
+              type="number"
+              min="0"
+              step="0.01"
+              value={form.spent}
+              onChange={set("spent")}
+            />
+            <TextField
+              label="Impressions"
+              type="number"
+              min="0"
+              step="1"
+              value={form.impressions}
+              onChange={set("impressions")}
+            />
+            <TextField
+              label="Clicks"
+              type="number"
+              min="0"
+              step="1"
+              value={form.clicks}
+              onChange={set("clicks")}
+            />
+          </div>
+        </fieldset>
+        <TextAreaField label="Notes" value={form.notes} onChange={set("notes")} maxLength={2000} rows={2} />
+
+        <div className="flex justify-end gap-2 pt-2">
+          <Button variant="secondary" onClick={onClose} disabled={saving}>
+            Cancel
+          </Button>
+          <Button type="submit" loading={saving}>
+            {isNew ? "Create campaign" : "Save changes"}
+          </Button>
+        </div>
+      </form>
+    </Modal>
   );
 }
