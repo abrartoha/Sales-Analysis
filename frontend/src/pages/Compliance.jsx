@@ -442,7 +442,7 @@ export default function Compliance() {
                   {surcharges.disclosedOnMenu ? <CheckCircle size={15} /> : <AlertCircle size={15} />}
                   {surcharges.disclosedOnMenu
                     ? "Disclosed on menu (ACL compliant)"
-                    : "⚠️ Not marked as disclosed — required by Australian Consumer Law"}
+                    : "Not marked as disclosed — required by Australian Consumer Law"}
                 </div>
                 <button
                   onClick={() => setSurchargeForm({ ...surcharges })}
