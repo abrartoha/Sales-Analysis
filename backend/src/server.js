@@ -7,6 +7,7 @@ import { createApp } from "./app.js";
 import { runMigrations } from "./db/migrate.js";
 import { checkDatabase, closePool } from "./db/pool.js";
 import { startScheduler, stopScheduler } from "./jobs/scheduler.js";
+import { lockPublishedDefaultAccount } from "./services/legacyAccounts.js";
 import { logger } from "./utils/logger.js";
 
 const SHUTDOWN_GRACE_MS = 10_000;
@@ -23,6 +24,22 @@ async function connectDatabase() {
     process.exit(1);
   }
   if (config.db.autoMigrate) await runMigrations();
+  await retireDefaultAccount();
+}
+
+/** See services/legacyAccounts.js. Skipped quietly on a database that has no accounts table yet. */
+async function retireDefaultAccount() {
+  try {
+    const locked = await lockPublishedDefaultAccount();
+    if (locked) {
+      logger.warn(
+        `The account ${locked} still had the default password from an earlier version, which is public. ` +
+          `It has been locked. Set a new password with: npm run user:create -- --email ${locked} --reset-password`,
+      );
+    }
+  } catch (err) {
+    if (err.code !== "42P01") throw err;
+  }
 }
 
 async function main() {

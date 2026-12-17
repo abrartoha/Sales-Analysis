@@ -9,12 +9,23 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { after, before, describe, it } from "node:test";
+import { after, before, beforeEach, describe, it } from "node:test";
 import pg from "pg";
-import { PASSWORD, closeDatabase, query, setupDatabase } from "../helpers/app.js";
+import {
+  PASSWORD,
+  TEST_ORIGIN,
+  agent,
+  closeDatabase,
+  query,
+  resetData,
+  setupDatabase,
+  signIn,
+} from "../helpers/app.js";
 
 const { runMigrations } = await import("../../src/db/migrate.js");
 const { hashPassword } = await import("../../src/services/passwordService.js");
+const { LOCKED_PASSWORD_HASH, lockPublishedDefaultAccount } =
+  await import("../../src/services/legacyAccounts.js");
 
 const fixture = (name) => readFile(new URL(`../fixtures/${name}`, import.meta.url), "utf8");
 const sha256 = (text) => createHash("sha256").update(text).digest("hex");
@@ -265,5 +276,54 @@ describe("upgrading a database from the first version", () => {
         { category: "made-up-category", amount: 100, source: "manual", active: true },
       ],
     );
+  });
+});
+
+describe("the first version's default administrator", () => {
+  beforeEach(resetData);
+
+  const addDefaultAdmin = async (password = DEFAULT_ADMIN.password) =>
+    query("INSERT INTO users (name, email, password_hash, role) VALUES ('Admin', $1, $2, 'admin')", [
+      DEFAULT_ADMIN.email,
+      await hashPassword(password),
+    ]);
+  const signInAttempt = (password) =>
+    agent().post("/auth/login").set("Origin", TEST_ORIGIN).send({ email: DEFAULT_ADMIN.email, password });
+
+  it("is locked while it still has the password that was published", async () => {
+    await addDefaultAdmin();
+    const session = await signIn(DEFAULT_ADMIN.email, DEFAULT_ADMIN.password);
+
+    assert.equal(await lockPublishedDefaultAccount(), DEFAULT_ADMIN.email);
+
+    assert.equal((await signInAttempt(DEFAULT_ADMIN.password)).status, 401);
+    assert.equal((await signInAttempt(LOCKED_PASSWORD_HASH)).status, 401);
+    // Anyone already signed in with it is signed out.
+    assert.equal((await session.client.post("/auth/refresh").set("Origin", TEST_ORIGIN)).status, 401);
+    // The account itself is kept, and locking it twice changes nothing.
+    assert.equal((await query("SELECT COUNT(*)::int AS n FROM users")).rows[0].n, 1);
+    assert.equal(await lockPublishedDefaultAccount(), null);
+  });
+
+  it("is left alone once its password has been changed", async () => {
+    await addDefaultAdmin(PASSWORD);
+    assert.equal(await lockPublishedDefaultAccount(), null);
+    assert.equal((await signInAttempt(PASSWORD)).status, 200);
+  });
+
+  it("works again after a new password is set", async () => {
+    await addDefaultAdmin();
+    await lockPublishedDefaultAccount();
+    // What `npm run user:create -- --reset-password` does.
+    await query("UPDATE users SET password_hash = $2, is_active = TRUE WHERE lower(email) = $1", [
+      DEFAULT_ADMIN.email,
+      await hashPassword(PASSWORD),
+    ]);
+    assert.equal((await signInAttempt(PASSWORD)).status, 200);
+    assert.equal(await lockPublishedDefaultAccount(), null);
+  });
+
+  it("does nothing in a database that never had the account", async () => {
+    assert.equal(await lockPublishedDefaultAccount(), null);
   });
 });
