@@ -23,6 +23,7 @@ import { useApiData } from "../hooks/useApiData";
 import { apiPost, apiPut, apiDelete, apiGet } from "../api/client";
 import { formatCurrency } from "../utils/helpers";
 import { localToday } from "../utils/format";
+import { useToast } from "../context/ToastContext";
 
 const ROLES = ["barista", "senior-barista", "cashier", "kitchen", "supervisor", "manager", "cleaner"];
 const EMP_TYPES = ["casual", "part-time", "full-time"];
@@ -50,6 +51,7 @@ const EMP_COLORS = {
 };
 
 export default function Staff() {
+  const toast = useToast();
   const { data: staff, loading, error: fetchError, refetch } = useApiData("/api/staff", []);
   // Branches and the minimum pay rate come from the server, so the form never goes stale.
   const { data: meta } = useApiData("/api/staff/roles", { branches: [], minimumHourlyRate: null });
@@ -134,11 +136,17 @@ export default function Staff() {
 
   async function handleDelete(id) {
     try {
-      await apiDelete(`/api/staff/${id}`);
+      const result = await apiDelete(`/api/staff/${id}`);
       setDeleteId(null);
       refetch();
+      toast.success(
+        result.removedShifts
+          ? `Staff member deactivated and taken off ${result.removedShifts} upcoming shift${result.removedShifts === 1 ? "" : "s"}.`
+          : "Staff member deactivated.",
+      );
     } catch (err) {
-      alert(err.message);
+      setDeleteId(null);
+      toast.error(err.message);
     }
   }
 

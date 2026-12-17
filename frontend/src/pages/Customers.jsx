@@ -24,6 +24,7 @@ import { formatCurrency, exportToCSV } from "../utils/helpers";
 import ComposeMessageModal from "../components/ComposeMessageModal";
 import { Pagination } from "../components/ui";
 import { localToday } from "../utils/format";
+import { useToast } from "../context/ToastContext";
 
 const segmentColors = {
   VIP: { bg: "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400", icon: Crown },
@@ -38,6 +39,7 @@ const EMPTY_FORM = { name: "", email: "", phone: "", segment: "Normal", favorite
 const PAGE_SIZE = 50;
 
 export default function Customers() {
+  const toast = useToast();
   const { data: customers, refetch } = useApiData("/api/customers", []);
   const { data: customerGrowth } = useApiData("/api/customers/growth", []);
   const { data: stats, refetch: refetchStats } = useApiData("/api/customers/stats", {});
@@ -164,8 +166,9 @@ export default function Customers() {
       setDeleteId(null);
       refetchAll();
       if (selectedCustomer?.id === id) setSelectedCustomer(null);
+      toast.success("Customer removed.");
     } catch (err) {
-      alert(err.message);
+      toast.error(err.message);
     }
   }
 
@@ -181,8 +184,9 @@ export default function Customers() {
       setShowVisit(false);
       refetchAll();
       setSelectedCustomer(updated);
+      toast.success("Visit recorded.");
     } catch (err) {
-      alert(err.message);
+      toast.error(err.message);
     } finally {
       setVisitLoading(false);
     }

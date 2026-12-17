@@ -60,8 +60,9 @@ export default function Compliance() {
       await apiPut("/api/compliance/surcharges", surchargeForm);
       refetchSurcharges();
       setSurchargeForm(null);
+      toast.success("Surcharge settings saved.");
     } catch (err) {
-      alert(err.message);
+      toast.error(err.message);
     } finally {
       setSurchargeLoading(false);
     }
@@ -74,8 +75,9 @@ export default function Compliance() {
       await apiPost("/api/compliance/delivery", deliveryForm);
       refetchDelivery();
       setDeliveryForm(null);
+      toast.success("Delivery platform settings saved.");
     } catch (err) {
-      alert(err.message);
+      toast.error(err.message);
     } finally {
       setDeliveryLoading(false);
     }

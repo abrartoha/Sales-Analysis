@@ -33,7 +33,7 @@ function ShiftCard({ shift }) {
           )}
         </p>
         {shift.isPublicHoliday && (
-          <p className="text-xs text-red-500 font-medium mt-0.5">🎌 {shift.holidayName}</p>
+          <p className="text-xs text-red-500 font-medium mt-0.5">Public holiday: {shift.holidayName}</p>
         )}
         {shift.note && (
           <p className="text-xs text-gray-400 dark:text-slate-500 italic mt-0.5">{shift.note}</p>
@@ -70,6 +70,7 @@ function WeekBlock({ week, defaultOpen = false }) {
             {fmtWeek(week.weekStartDate, week.weekEndDate)}
           </p>
           <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">
+            {week.branch && `${week.branch} · `}
             {week.shifts.length} shift{week.shifts.length !== 1 ? "s" : ""} · {totalHrs}h total
           </p>
         </div>
