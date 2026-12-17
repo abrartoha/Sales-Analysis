@@ -85,12 +85,3 @@ export const paginationQuery = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(25),
 });
-
-/**
- * Reject requests whose `:id`-style parameters are not UUIDs before they reach
- * a query. Register with `router.param("id", uuidParam)`.
- */
-export function uuidParam(req, _res, next, value) {
-  uuid.parse(value);
-  next();
-}
