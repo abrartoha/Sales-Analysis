@@ -1,840 +1,763 @@
-import { useState, useEffect, useCallback } from "react";
+import { useMemo, useState } from "react";
 import {
-  Calendar,
+  AlertTriangle,
+  CalendarDays,
   ChevronLeft,
   ChevronRight,
+  Clock,
+  Copy,
+  DollarSign,
+  Eye,
+  EyeOff,
   Plus,
   Send,
-  DollarSign,
-  Clock,
-  Pencil,
-  X,
-  Check,
-  AlertCircle,
-  RefreshCw,
   Star,
+  Trash2,
 } from "lucide-react";
+import { apiDelete, apiPost, apiPut } from "../api/client";
+import {
+  Badge,
+  Button,
+  Card,
+  ConfirmDialog,
+  EmptyState,
+  ErrorNote,
+  Modal,
+  PageHeader,
+  SegmentedControl,
+  SelectField,
+  Spinner,
+  StatCard,
+  Table,
+  Td,
+  TextField,
+  Th,
+  inputClass,
+  rowClass,
+} from "../components/ui";
+import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
 import { useApiData } from "../hooks/useApiData";
-import { apiPost, apiPut, apiDelete, apiGet } from "../api/client";
-import { formatCurrency } from "../utils/helpers";
+import { addDays, startOfWeek, weekDays } from "../utils/dates";
+import {
+  classNames,
+  formatCurrency,
+  formatDate,
+  formatDateTime,
+  formatShortDate,
+  localToday,
+} from "../utils/format";
 
-const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const BREAK_OPTIONS = [0, 10, 15, 20, 30, 45, 60];
+const NEW_SHIFT = { staffId: "", startTime: "07:00", endTime: "15:00", breakMinutes: 30, note: "" };
 
-const DAY_COLORS = {
-  weekday: "bg-gray-50 dark:bg-slate-800",
-  saturday: "bg-blue-50 dark:bg-blue-900/10",
-  sunday: "bg-purple-50 dark:bg-purple-900/10",
-  holiday: "bg-red-50 dark:bg-red-900/10",
+/** How a note from staff about a day is shown in the grid. */
+const AVAILABILITY_STYLES = {
+  leave: "bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300",
+  "leave-requested": "bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300",
+  unavailable: "bg-gray-100 text-gray-600 dark:bg-slate-700 dark:text-slate-300",
+  preferred: "bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300",
+  "extra-shifts": "bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-300",
 };
+/** Rostering someone on one of these days deserves a second look. */
+const CONFLICTS = new Set(["leave", "leave-requested", "unavailable"]);
 
-const PENALTY_PILL = {
-  "Ordinary Time": "bg-gray-100 text-gray-600 dark:bg-slate-700 dark:text-slate-300",
-  "Saturday Penalty": "bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300",
-  "Sunday Penalty": "bg-purple-100 text-purple-700 dark:bg-purple-900/50 dark:text-purple-300",
-  "Public Holiday": "bg-red-100 text-red-700 dark:bg-red-900/50 dark:text-red-300",
-  "Casual Weekday": "bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300",
-  "Casual Saturday": "bg-orange-100 text-orange-700 dark:bg-orange-900/50 dark:text-orange-300",
-  "Casual Sunday": "bg-pink-100 text-pink-700 dark:bg-pink-900/50 dark:text-pink-300",
-  "Casual Public Holiday": "bg-red-200 text-red-800 dark:bg-red-900/70 dark:text-red-200",
-};
+const dayColumn = (index) =>
+  index === 5
+    ? "bg-blue-50/60 dark:bg-blue-900/10"
+    : index === 6
+      ? "bg-purple-50/60 dark:bg-purple-900/10"
+      : "";
 
-/** Monday YYYY-MM-DD for a given offset from current week */
-function getWeekMonday(offsetWeeks = 0) {
-  const now = new Date();
-  const day = now.getDay();
-  const diff = day === 0 ? -6 : 1 - day;
-  const monday = new Date(now);
-  monday.setDate(now.getDate() + diff + offsetWeeks * 7);
-  const y = monday.getFullYear();
-  const m = String(monday.getMonth() + 1).padStart(2, "0");
-  const d = String(monday.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
-
-function getDatesForWeek(mondayStr) {
-  return DAYS.map((_, i) => {
-    const d = new Date(mondayStr + "T12:00:00");
-    d.setDate(d.getDate() + i);
-    return d.toISOString().slice(0, 10);
-  });
-}
-
-function fmt(dateStr) {
-  return new Date(dateStr + "T12:00:00").toLocaleDateString("en-AU", { day: "numeric", month: "short" });
+function weekLabel(monday, thisMonday) {
+  if (monday === thisMonday) return "This week";
+  if (monday === addDays(thisMonday, 7)) return "Next week";
+  if (monday === addDays(thisMonday, -7)) return "Last week";
+  return `Week of ${formatShortDate(monday)}`;
 }
 
 export default function Roster() {
-  const [weekOffset, setWeekOffset] = useState(0);
-  const mondayDate = getWeekMonday(weekOffset);
-  const weekDates = getDatesForWeek(mondayDate);
+  const { canEdit } = useAuth();
+  const toast = useToast();
+  const thisMonday = startOfWeek(localToday());
+  const [monday, setMonday] = useState(thisMonday);
+  const [chosenBranch, setChosenBranch] = useState(null);
+  const [shiftForm, setShiftForm] = useState(null); // null | { mode, date, shiftId?, ...fields }
+  const [confirming, setConfirming] = useState(null); // null | "publish" | "send" | "unpublish"
+  const [busy, setBusy] = useState(false);
+  const [noteDraft, setNoteDraft] = useState(null);
 
-  const { data: staffList } = useApiData("/api/staff", []);
-  const [roster, setRoster] = useState(null);
-  const [paySummary, setPaySummary] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const { data: meta } = useApiData("/api/staff/roles", { branches: [] });
+  const { data: staff } = useApiData("/api/staff", []);
+  const { data: email } = useApiData("/api/email/status", { configured: false });
+  const branch = chosenBranch ?? meta.branches[0] ?? null;
 
-  // Note
-  const [rosterNote, setRosterNote] = useState("");
+  const {
+    data: week,
+    error,
+    refetch,
+  } = useApiData(
+    branch ? `/api/roster/current?monday=${monday}&branch=${encodeURIComponent(branch)}` : null,
+    null,
+  );
 
-  // Send flow
-  const [confirmSend, setConfirmSend] = useState(false);
-  const [sendingEmail, setSendingEmail] = useState(false);
-  const [sendResult, setSendResult] = useState(null);
+  // While another week or branch loads, the previous one stays on screen; do not act on it.
+  const current = week && week.weekStartDate === monday && week.branch === branch ? week : null;
+  const roster = current?.exists ? current.roster : null;
+  const paySummary = current?.paySummary ?? null;
+  const dates = useMemo(() => weekDays(monday), [monday]);
+  const availability = current?.availability ?? {};
+  const holidays = current?.holidays ?? {};
 
-  // Shift modal state
-  // null | { mode:'add', date } | { mode:'edit', date, shiftId, staffId, staffName }
-  const [shiftModal, setShiftModal] = useState(null);
-  const [shiftForm, setShiftForm] = useState({
-    staffId: "",
-    startTime: "07:00",
-    endTime: "15:00",
-    breakMinutes: "30",
-    note: "",
-  });
-  const [shiftError, setShiftError] = useState("");
-  const [shiftLoading, setShiftLoading] = useState(false);
+  const shifts = useMemo(() => roster?.shifts ?? [], [roster]);
+  const shiftAt = useMemo(
+    () => new Map(shifts.map((shift) => [`${shift.staffId}|${shift.date}`, shift])),
+    [shifts],
+  );
 
-  const loadRoster = useCallback(async () => {
-    setLoading(true);
-    try {
-      const data = await apiGet(`/api/roster/current?monday=${mondayDate}`);
-      if (data.exists) {
-        setRoster(data.roster);
-        setPaySummary(data.paySummary);
-        setRosterNote(data.roster.note || "");
-      } else {
-        setRoster(null);
-        setPaySummary(null);
-        setRosterNote("");
-      }
-    } catch {
-      setRoster(null);
-    } finally {
-      setLoading(false);
+  // The branch's own team, then anyone else who has a shift on this roster (cover from another branch, former staff).
+  const rows = useMemo(() => {
+    const team = staff.filter((member) => member.branch === branch);
+    const listed = new Set(team.map((member) => member.id));
+    const others = new Map();
+    for (const shift of shifts) {
+      if (listed.has(shift.staffId) || others.has(shift.staffId)) continue;
+      const member = staff.find((entry) => entry.id === shift.staffId);
+      others.set(
+        shift.staffId,
+        member ?? { id: shift.staffId, name: shift.staffName, role: "former staff", former: true },
+      );
     }
-  }, [mondayDate]);
+    return [...team, ...others.values()];
+  }, [staff, shifts, branch]);
 
-  useEffect(() => {
-    loadRoster();
-  }, [loadRoster]);
+  const changedSinceSent =
+    roster?.status === "sent" && roster.sentAt && roster.updatedAt && roster.updatedAt > roster.sentAt;
 
-  async function createRoster() {
+  /** Run a change, report the outcome and reload the week. */
+  async function run(action, { success, onDone } = {}) {
+    setBusy(true);
     try {
-      const r = await apiPost("/api/roster", { weekStartDate: mondayDate });
-      setRoster({ ...r, shifts: [] });
-      setPaySummary({
-        totalShifts: 0,
-        totalHours: 0,
-        totalGross: 0,
-        totalOrdinaryPay: 0,
-        totalPenaltyPay: 0,
-        byStaff: [],
-      });
+      const result = await action();
+      if (success) toast.success(typeof success === "function" ? success(result) : success);
+      onDone?.(result);
+      refetch();
+      return result;
     } catch (err) {
-      alert(err.message);
+      toast.error(err.message);
+      return null;
+    } finally {
+      setBusy(false);
     }
   }
 
-  function openAddShift(date) {
-    setShiftForm({ staffId: "", startTime: "07:00", endTime: "15:00", breakMinutes: "30", note: "" });
-    setShiftError("");
-    setShiftModal({ mode: "add", date });
-  }
-
-  function openEditShift(shift, staffName) {
-    setShiftForm({
-      staffId: shift.staffId,
-      startTime: shift.pay?.startTime || shift.startTime || "07:00",
-      endTime: shift.pay?.endTime || shift.endTime || "15:00",
-      breakMinutes: String(shift.breakMinutes ?? 30),
-      note: shift.note || "",
+  const createRoster = (copyFrom) =>
+    run(() => apiPost("/api/roster", { weekStartDate: monday, branch, ...(copyFrom ? { copyFrom } : {}) }), {
+      success: (result) =>
+        copyFrom
+          ? `Copied ${result.roster.shifts.length} shift${result.roster.shifts.length === 1 ? "" : "s"} from last week.`
+          : "Roster started.",
     });
-    setShiftError("");
-    setShiftModal({ mode: "edit", date: shift.date, shiftId: shift.id, staffId: shift.staffId, staffName });
-  }
 
-  async function handleShiftSubmit(e) {
-    e.preventDefault();
-    if (!roster) return;
-    setShiftLoading(true);
-    setShiftError("");
-    try {
-      if (shiftModal.mode === "edit") {
-        await apiPut(`/api/roster/${roster.id}/shifts/${shiftModal.shiftId}`, {
-          startTime: shiftForm.startTime,
-          endTime: shiftForm.endTime,
-          breakMinutes: parseInt(shiftForm.breakMinutes || 0),
-          note: shiftForm.note,
-        });
-      } else {
-        await apiPost(`/api/roster/${roster.id}/shifts`, {
-          ...shiftForm,
-          date: shiftModal.date,
-          breakMinutes: parseInt(shiftForm.breakMinutes || 0),
-        });
-      }
-      setShiftModal(null);
-      await loadRoster();
-    } catch (err) {
-      setShiftError(err.message);
-    } finally {
-      setShiftLoading(false);
+  const confirmAction = {
+    publish: {
+      title: "Publish this roster?",
+      message: "Everyone rostered will be able to see their shifts in the staff portal straight away.",
+      label: "Publish",
+      perform: () => apiPost(`/api/roster/${roster.id}/publish`, {}),
+    },
+    send: {
+      title: roster?.status === "sent" ? "Email the roster again?" : "Email the roster to staff?",
+      message:
+        "Each person rostered this week receives an email listing their own shifts. The roster is published if it is not already.",
+      label: "Send emails",
+      perform: () => apiPost(`/api/roster/${roster.id}/send`, {}),
+    },
+    unpublish: {
+      title: "Take this roster back to draft?",
+      message: "Staff will no longer see it in their portal until you publish it again.",
+      label: "Back to draft",
+      perform: () => apiPost(`/api/roster/${roster.id}/unpublish`, {}),
+    },
+  }[confirming];
+
+  async function saveNote() {
+    if (noteDraft === null || !roster || noteDraft === (roster.note ?? "")) {
+      setNoteDraft(null);
+      return;
     }
+    await run(() => apiPut(`/api/roster/${roster.id}`, { note: noteDraft }), { success: "Note saved." });
+    setNoteDraft(null);
   }
 
-  async function handleDeleteShift(shiftId) {
-    if (!roster) return;
-    try {
-      await apiDelete(`/api/roster/${roster.id}/shifts/${shiftId}`);
-      await loadRoster();
-    } catch (err) {
-      alert(err.message);
-    }
+  function openNewShift(member, date) {
+    setShiftForm({ mode: "add", date, ...NEW_SHIFT, staffId: member?.id ?? "" });
   }
 
-  async function handleNoteBlur() {
-    if (!roster) return;
-    try {
-      await apiPut(`/api/roster/${roster.id}`, { note: rosterNote });
-    } catch {
-      // silent fail — non-critical
-    }
+  function openShift(shift) {
+    setShiftForm({
+      mode: "edit",
+      date: shift.date,
+      shiftId: shift.id,
+      staffId: shift.staffId,
+      staffName: shift.staffName,
+      startTime: shift.startTime,
+      endTime: shift.endTime,
+      breakMinutes: shift.breakMinutes ?? 0,
+      note: shift.note ?? "",
+    });
   }
 
-  async function handleSendRoster() {
-    if (!roster) return;
-    setSendingEmail(true);
-    setSendResult(null);
-    try {
-      // Backend auto-publishes draft before sending
-      const result = await apiPost(`/api/roster/${roster.id}/send`, {});
-      setSendResult({ ok: true, message: result.message });
-      await loadRoster();
-    } catch (err) {
-      setSendResult({ ok: false, message: err.message });
-    } finally {
-      setSendingEmail(false);
-      setConfirmSend(false);
-    }
+  async function saveShift(event) {
+    event.preventDefault();
+    const { mode, shiftId, date, staffId, startTime, endTime, breakMinutes, note } = shiftForm;
+    const result = await run(
+      () =>
+        mode === "edit"
+          ? apiPut(`/api/roster/${roster.id}/shifts/${shiftId}`, { startTime, endTime, breakMinutes, note })
+          : apiPost(`/api/roster/${roster.id}/shifts`, {
+              staffId,
+              date,
+              startTime,
+              endTime,
+              breakMinutes,
+              note,
+            }),
+      { success: mode === "edit" ? "Shift updated." : "Shift added." },
+    );
+    if (!result) return;
+    for (const warning of result.warnings ?? []) toast.error(warning);
+    setShiftForm(null);
   }
 
-  // Build grid: staff × days
-  const shiftsGrid = {};
-  for (const shift of roster?.shifts || []) {
-    const key = `${shift.staffId}-${shift.date}`;
-    shiftsGrid[key] = shift;
+  async function removeShift() {
+    const result = await run(() => apiDelete(`/api/roster/${roster.id}/shifts/${shiftForm.shiftId}`), {
+      success: "Shift removed.",
+    });
+    if (result) setShiftForm(null);
   }
 
-  const rosteredStaffCount = new Set((roster?.shifts || []).map((s) => s.staffId)).size;
-  const allStaff = staffList;
-
-  const hasUnsentChanges =
-    roster?.status === "sent" && roster?.updatedAt && roster?.sentAt && roster.updatedAt > roster.sentAt;
+  const formNote = shiftForm?.staffId ? availability[shiftForm.staffId]?.[shiftForm.date] : null;
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Roster Planner</h1>
-          <p className="text-sm text-gray-500 dark:text-slate-400">
-            Week of {mondayDate} — {weekDates[6]}
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        title="Roster"
+        subtitle="Plan each branch's week, see what it costs, and share it with the team."
+      >
+        {meta.branches.length > 1 && (
+          <SegmentedControl
+            label="Branch"
+            value={branch}
+            onChange={setChosenBranch}
+            options={meta.branches.map((code) => ({ value: code, label: code }))}
+          />
+        )}
+      </PageHeader>
 
-      {/* Week Navigation */}
-      <div className="flex items-center justify-between bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 px-4 py-3">
-        <button
-          onClick={() => setWeekOffset((w) => w - 1)}
-          className="p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg"
-        >
-          <ChevronLeft size={18} />
-        </button>
+      <div className="flex items-center justify-between bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 px-2 py-2">
+        <Button
+          variant="ghost"
+          icon={ChevronLeft}
+          onClick={() => setMonday(addDays(monday, -7))}
+          aria-label="Previous week"
+        />
         <div className="text-center">
-          <p className="font-semibold text-gray-900 dark:text-white">
-            {weekOffset === 0
-              ? "This Week"
-              : weekOffset === 1
-                ? "Next Week"
-                : weekOffset === -1
-                  ? "Last Week"
-                  : `Week of ${mondayDate}`}
-          </p>
+          <p className="font-semibold text-gray-900 dark:text-white">{weekLabel(monday, thisMonday)}</p>
           <p className="text-xs text-gray-500 dark:text-slate-400">
-            {fmt(mondayDate)} – {fmt(weekDates[6])}
+            {formatShortDate(monday)} – {formatDate(dates[6])}
+            {monday !== thisMonday && (
+              <button
+                type="button"
+                onClick={() => setMonday(thisMonday)}
+                className="ml-2 text-blue-600 dark:text-blue-400 hover:underline"
+              >
+                Back to this week
+              </button>
+            )}
           </p>
         </div>
-        <button
-          onClick={() => setWeekOffset((w) => w + 1)}
-          className="p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg"
-        >
-          <ChevronRight size={18} />
-        </button>
+        <Button
+          variant="ghost"
+          icon={ChevronRight}
+          onClick={() => setMonday(addDays(monday, 7))}
+          aria-label="Next week"
+        />
       </div>
 
-      {loading ? (
-        <div className="text-center py-16 text-gray-500 dark:text-slate-400">
-          <RefreshCw size={24} className="animate-spin mx-auto mb-2" /> Loading roster…
-        </div>
+      {error ? (
+        <ErrorNote message={error} onRetry={refetch} />
+      ) : !branch ? (
+        <EmptyState
+          icon={CalendarDays}
+          title="No branches yet"
+          message="Add a branch before building a roster."
+        />
+      ) : !current ? (
+        <Spinner label="Loading roster" />
       ) : !roster ? (
-        <div className="text-center py-16 bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700">
-          <Calendar size={40} className="mx-auto text-gray-300 dark:text-slate-600 mb-3" />
-          <p className="text-gray-500 dark:text-slate-400 mb-4">No roster created for this week yet.</p>
-          <button
-            onClick={createRoster}
-            className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700"
+        <Card>
+          <EmptyState
+            icon={CalendarDays}
+            title={`No roster for ${branch} this week`}
+            message={
+              current.canCopyPreviousWeek
+                ? "Start from last week's shifts and adjust, or begin with an empty week."
+                : "Start an empty roster and add shifts day by day."
+            }
           >
-            Create Roster for This Week
-          </button>
-        </div>
+            {canEdit && (
+              <div className="flex flex-wrap justify-center gap-2">
+                {current.canCopyPreviousWeek && (
+                  <Button icon={Copy} loading={busy} onClick={() => createRoster("previous-week")}>
+                    Copy last week
+                  </Button>
+                )}
+                <Button
+                  variant={current.canCopyPreviousWeek ? "secondary" : "primary"}
+                  icon={Plus}
+                  disabled={busy}
+                  onClick={() => createRoster()}
+                >
+                  Start empty roster
+                </Button>
+              </div>
+            )}
+          </EmptyState>
+        </Card>
       ) : (
         <>
-          {/* Pay Summary */}
-          {paySummary && (
-            <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-              {[
-                { label: "Total Shifts", value: paySummary.totalShifts, icon: Calendar, suffix: "" },
-                { label: "Total Hours", value: paySummary.totalHours, icon: Clock, suffix: "h" },
-                {
-                  label: "Ordinary Pay",
-                  value: formatCurrency(paySummary.totalOrdinaryPay),
-                  icon: DollarSign,
-                  suffix: "",
-                },
-                {
-                  label: "Penalty Pay",
-                  value: formatCurrency(paySummary.totalPenaltyPay),
-                  icon: Star,
-                  suffix: "",
-                },
-                {
-                  label: "Gross Payroll",
-                  value: formatCurrency(paySummary.totalGross),
-                  icon: DollarSign,
-                  suffix: "",
-                  highlight: true,
-                },
-              ].map((c) => (
-                <div
-                  key={c.label}
-                  className={`p-4 rounded-xl border shadow-sm ${c.highlight ? "bg-blue-600 text-white border-blue-600" : "bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700"}`}
-                >
-                  <p
-                    className={`text-xs uppercase font-medium ${c.highlight ? "text-blue-100" : "text-gray-500 dark:text-slate-400"}`}
-                  >
-                    {c.label}
-                  </p>
-                  <p
-                    className={`text-xl font-bold mt-1 ${c.highlight ? "text-white" : "text-gray-900 dark:text-white"}`}
-                  >
-                    {c.value}
-                    {c.suffix}
-                  </p>
-                </div>
-              ))}
-            </div>
-          )}
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+            <StatCard label="Shifts" value={paySummary.totalShifts} icon={CalendarDays} />
+            <StatCard label="Hours" value={`${paySummary.totalHours}h`} icon={Clock} />
+            <StatCard
+              label="Ordinary pay"
+              value={formatCurrency(paySummary.totalOrdinaryPay)}
+              icon={DollarSign}
+            />
+            <StatCard label="Penalty pay" value={formatCurrency(paySummary.totalPenaltyPay)} icon={Star} />
+            <StatCard
+              label="Gross wages"
+              value={formatCurrency(paySummary.totalGross)}
+              icon={DollarSign}
+              hint="Before super"
+            />
+          </div>
 
-          {/* Roster Status Banner */}
-          {roster.status === "draft" ? (
-            <div className="flex items-start gap-3 p-4 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 rounded-xl">
-              <AlertCircle size={18} className="text-amber-500 shrink-0 mt-0.5" />
-              <div>
-                <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">
-                  Draft — not yet sent to staff
-                </p>
-                <p className="text-xs text-amber-700 dark:text-amber-400 mt-0.5">
-                  Keep building this roster. When it's ready, use "Save &amp; Send to Staff" below to publish
-                  it and notify everyone at once.
-                </p>
-              </div>
-            </div>
-          ) : (
-            <div className="flex items-center gap-3 p-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-700 rounded-xl">
-              <Check size={16} className="text-green-500 shrink-0" />
-              <div className="flex-1">
-                <p className="text-sm font-semibold text-green-800 dark:text-green-300">
-                  Sent to staff
-                  {roster.sentAt && (
-                    <span className="font-normal text-green-600 dark:text-green-400 ml-2">
-                      on{" "}
-                      {new Date(roster.sentAt).toLocaleString("en-AU", {
-                        day: "numeric",
-                        month: "long",
-                        year: "numeric",
-                        hour: "numeric",
-                        minute: "2-digit",
-                        hour12: true,
-                      })}
-                    </span>
-                  )}
-                </p>
-              </div>
-            </div>
-          )}
+          <StatusBanner
+            roster={roster}
+            changedSinceSent={changedSinceSent}
+            canEdit={canEdit}
+            emailConfigured={email.configured}
+            hasShifts={shifts.length > 0}
+            onAction={setConfirming}
+          />
 
-          {/* Unsent changes warning */}
-          {hasUnsentChanges && (
-            <div className="flex items-start gap-3 p-4 bg-amber-50 dark:bg-amber-900/20 border border-amber-300 dark:border-amber-600 rounded-xl">
-              <AlertCircle size={18} className="text-amber-500 shrink-0 mt-0.5" />
-              <div>
-                <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">
-                  Roster updated since last send
-                </p>
-                <p className="text-xs text-amber-700 dark:text-amber-400 mt-0.5">
-                  Staff have not been notified of these changes. Use "Resend to Staff" below to send the
-                  updated schedule.
-                </p>
-              </div>
-            </div>
-          )}
-
-          {/* Grid: Staff × Days */}
-          <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 shadow-sm overflow-x-auto">
-            <table className="w-full text-sm border-collapse" style={{ minWidth: "900px" }}>
+          <Card padded={false} className="overflow-x-auto">
+            <table className="w-full text-sm border-collapse min-w-[920px]">
               <thead>
-                <tr>
-                  <th className="text-left py-3 px-4 font-medium text-gray-500 dark:text-slate-400 border-b border-gray-200 dark:border-slate-700 w-40">
-                    Staff
-                  </th>
-                  {DAYS.map((day, i) => {
-                    const dateStr = weekDates[i];
-                    const isWeekend = i >= 5;
-                    return (
-                      <th
-                        key={day}
-                        className={`py-3 px-2 text-center font-medium border-b border-gray-200 dark:border-slate-700 ${isWeekend ? "text-blue-600 dark:text-blue-400" : "text-gray-500 dark:text-slate-400"}`}
-                      >
-                        <div>{day.slice(0, 3)}</div>
-                        <div className="text-xs font-normal">{fmt(dateStr)}</div>
-                      </th>
-                    );
-                  })}
-                  <th className="py-3 px-3 text-right font-medium text-gray-500 dark:text-slate-400 border-b border-gray-200 dark:border-slate-700">
-                    Week Hrs
-                  </th>
+                <tr className="text-xs text-gray-500 dark:text-slate-400">
+                  <th className="text-left py-3 px-4 font-medium w-44">Team</th>
+                  {dates.map((date, index) => (
+                    <th
+                      key={date}
+                      className={classNames("py-3 px-2 text-center font-medium", dayColumn(index))}
+                    >
+                      <div>{formatDate(date, { weekday: "short" })}</div>
+                      <div className="font-normal">{formatShortDate(date)}</div>
+                      {holidays[date] && (
+                        <div
+                          className="font-medium text-red-600 dark:text-red-400 truncate"
+                          title={holidays[date]}
+                        >
+                          {holidays[date]}
+                        </div>
+                      )}
+                    </th>
+                  ))}
+                  <th className="py-3 px-3 text-right font-medium">Hours</th>
                 </tr>
               </thead>
               <tbody>
-                {allStaff.map((member) => {
-                  const memberPay = paySummary?.byStaff?.find((s) => s.staffId === member.id);
+                {rows.map((member) => {
+                  const line = paySummary.byStaff.find((entry) => entry.staffId === member.id);
                   return (
-                    <tr key={member.id} className="border-b border-gray-100 dark:border-slate-700/50">
-                      <td className="py-2 px-4">
+                    <tr key={member.id} className="border-t border-gray-100 dark:border-slate-700/60">
+                      <td className="py-2 px-4 align-top">
                         <p className="font-medium text-gray-900 dark:text-white text-xs">{member.name}</p>
                         <p className="text-xs text-gray-400 dark:text-slate-500 capitalize">
                           {member.role.replace("-", " ")}
+                          {!member.former && member.branch !== branch && ` · ${member.branch}`}
                         </p>
-                        <p className="text-xs text-gray-400 dark:text-slate-500">
-                          ${member.baseHourlyRate}/hr
-                        </p>
-                      </td>
-                      {weekDates.map((dateStr, di) => {
-                        const key = `${member.id}-${dateStr}`;
-                        const shift = shiftsGrid[key];
-                        const dayType = di >= 5 ? (di === 6 ? "sunday" : "saturday") : "weekday";
-                        return (
-                          <td
-                            key={dateStr}
-                            className={`py-1 px-1 align-top ${DAY_COLORS[dayType]}`}
-                            style={{ minWidth: "110px" }}
-                          >
-                            {shift ? (
-                              <div className="relative group rounded-lg border border-gray-200 dark:border-slate-600 p-1.5 bg-white dark:bg-slate-800 shadow-sm">
-                                <div className="flex justify-between items-start">
-                                  <div>
-                                    <p className="text-xs font-semibold text-gray-900 dark:text-white">
-                                      {shift.pay?.startTime}–{shift.pay?.endTime}
-                                    </p>
-                                    <p className="text-xs text-gray-500 dark:text-slate-400">
-                                      {shift.pay?.hoursWorked}h
-                                    </p>
-                                  </div>
-                                  <div className="opacity-0 group-hover:opacity-100 flex gap-0.5 transition-opacity">
-                                    <button
-                                      onClick={() => openEditShift(shift, member.name)}
-                                      className="p-0.5 text-blue-400 hover:text-blue-600"
-                                      title="Edit shift"
-                                    >
-                                      <Pencil size={11} />
-                                    </button>
-                                    <button
-                                      onClick={() => handleDeleteShift(shift.id)}
-                                      className="p-0.5 text-red-400 hover:text-red-600"
-                                      title="Delete shift"
-                                    >
-                                      <X size={12} />
-                                    </button>
-                                  </div>
-                                </div>
-                                {shift.pay?.penaltyLabel && (
-                                  <span
-                                    className={`text-xs px-1.5 py-0.5 rounded-full font-medium mt-1 inline-block ${PENALTY_PILL[shift.pay.penaltyLabel] || "bg-gray-100 text-gray-600"}`}
-                                  >
-                                    {shift.pay.multiplier}×
-                                  </span>
-                                )}
-                                {shift.isPublicHoliday && (
-                                  <p className="text-xs text-red-500 font-medium mt-0.5">
-                                    🎌 {shift.holidayName}
-                                  </p>
-                                )}
-                                {shift.note && (
-                                  <p
-                                    className="text-xs text-gray-400 dark:text-slate-500 italic mt-0.5 truncate"
-                                    title={shift.note}
-                                  >
-                                    {shift.note}
-                                  </p>
-                                )}
-                              </div>
-                            ) : (
-                              <button
-                                onClick={() => {
-                                  openAddShift(dateStr);
-                                  setShiftForm((f) => ({ ...f, staffId: member.id }));
-                                }}
-                                className="w-full h-12 border-2 border-dashed border-gray-200 dark:border-slate-700 rounded-lg text-gray-300 dark:text-slate-600 hover:border-blue-400 hover:text-blue-400 transition-colors flex items-center justify-center"
-                              >
-                                <Plus size={14} />
-                              </button>
-                            )}
-                          </td>
-                        );
-                      })}
-                      <td className="py-2 px-3 text-right">
-                        {memberPay ? (
-                          <p className="text-sm font-bold text-gray-900 dark:text-white">
-                            {memberPay.hours}h
+                        {member.baseHourlyRate !== undefined && (
+                          <p className="text-xs text-gray-400 dark:text-slate-500">
+                            {formatCurrency(member.baseHourlyRate)}/hr · {member.employmentType}
                           </p>
+                        )}
+                      </td>
+                      {dates.map((date, index) => (
+                        <td
+                          key={date}
+                          className={classNames("p-1 align-top min-w-[108px]", dayColumn(index))}
+                        >
+                          <DayCell
+                            shift={shiftAt.get(`${member.id}|${date}`)}
+                            note={availability[member.id]?.[date]}
+                            canEdit={canEdit && !member.former}
+                            label={`${member.name}, ${formatDate(date, { weekday: "long", day: "numeric", month: "long" })}`}
+                            onAdd={() => openNewShift(member, date)}
+                            onOpen={openShift}
+                          />
+                        </td>
+                      ))}
+                      <td className="py-2 px-3 text-right align-top font-semibold text-gray-900 dark:text-white tabular-nums">
+                        {line ? (
+                          `${line.hours}h`
                         ) : (
-                          <span className="text-xs text-gray-300 dark:text-slate-600">—</span>
+                          <span className="font-normal text-gray-300 dark:text-slate-600">—</span>
                         )}
                       </td>
                     </tr>
                   );
                 })}
-                {allStaff.length === 0 && (
+                {rows.length === 0 && (
                   <tr>
-                    <td colSpan={9} className="py-8 text-center text-gray-400 dark:text-slate-500">
-                      No staff found. Add staff members first.
+                    <td colSpan={9} className="py-10 text-center text-sm text-gray-400 dark:text-slate-500">
+                      Nobody is assigned to {branch} yet. Add staff on the Staff page.
                     </td>
                   </tr>
                 )}
               </tbody>
             </table>
-          </div>
+          </Card>
 
-          {/* Roster Actions Panel */}
-          <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 shadow-sm p-5 space-y-4">
-            <h3 className="font-semibold text-gray-900 dark:text-white text-sm">Roster Actions</h3>
+          <Card
+            title="Note to staff"
+            subtitle="Shown with the roster in the portal and included in the email."
+          >
+            <textarea
+              rows={2}
+              maxLength={400}
+              disabled={!canEdit}
+              value={noteDraft ?? roster.note ?? ""}
+              onChange={(event) => setNoteDraft(event.target.value)}
+              onBlur={saveNote}
+              placeholder="e.g. Please arrive ten minutes early on Monday for the team briefing."
+              className={classNames(inputClass, "resize-none")}
+              aria-label="Note to staff"
+            />
+          </Card>
 
-            {/* Manager note */}
-            <div>
-              <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
-                Note to Staff{" "}
-                <span className="text-gray-400 dark:text-slate-500 font-normal">
-                  (optional — included in the email)
-                </span>
-              </label>
-              {roster.status === "sent" ? (
-                roster.note ? (
-                  <p className="text-sm text-gray-700 dark:text-slate-300 bg-gray-50 dark:bg-slate-700/50 rounded-lg px-3 py-2 border border-gray-200 dark:border-slate-600">
-                    {roster.note}
-                  </p>
-                ) : (
-                  <p className="text-sm text-gray-400 dark:text-slate-500 italic">No note was added.</p>
-                )
-              ) : (
-                <textarea
-                  rows={2}
-                  value={rosterNote}
-                  onChange={(e) => setRosterNote(e.target.value)}
-                  onBlur={handleNoteBlur}
-                  placeholder="e.g. Please arrive 10 minutes early on Monday for the staff briefing."
-                  maxLength={400}
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white resize-none placeholder-gray-400 dark:placeholder-slate-500"
-                />
-              )}
-            </div>
-
-            {/* Send result feedback */}
-            {sendResult && (
-              <div
-                className={`flex items-center gap-2 p-3 rounded-lg text-sm ${sendResult.ok ? "bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400" : "bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400"}`}
-              >
-                {sendResult.ok ? <Check size={15} /> : <AlertCircle size={15} />}
-                {sendResult.message}
-              </div>
-            )}
-
-            {/* Action buttons */}
-            {roster.status !== "sent" || sendingEmail ? (
-              <div className="flex flex-col sm:flex-row gap-3">
-                {!confirmSend ? (
-                  <button
-                    onClick={() => setConfirmSend(true)}
-                    disabled={!roster.shifts?.length}
-                    className="flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 disabled:opacity-50 transition-colors"
-                  >
-                    <Send size={14} /> Save &amp; Send to Staff
-                  </button>
-                ) : (
-                  <div className="flex-1 flex flex-col gap-2 p-3 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-700 rounded-lg">
-                    <p className="text-sm font-semibold text-blue-800 dark:text-blue-300">
-                      Send roster to {rosteredStaffCount} staff member{rosteredStaffCount !== 1 ? "s" : ""}?
-                    </p>
-                    <p className="text-xs text-blue-700 dark:text-blue-400">
-                      Each person will receive an email with their shifts for the week of{" "}
-                      <strong>{mondayDate}</strong>. This cannot be undone.
-                    </p>
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() => setConfirmSend(false)}
-                        disabled={sendingEmail}
-                        className="px-3 py-1.5 border border-blue-300 dark:border-blue-600 text-blue-700 dark:text-blue-300 rounded-lg text-xs disabled:opacity-50"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        onClick={handleSendRoster}
-                        disabled={sendingEmail}
-                        className="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-xs font-semibold hover:bg-blue-700 disabled:opacity-75 flex items-center gap-1.5"
-                      >
-                        {sendingEmail ? (
-                          <>
-                            <RefreshCw size={12} className="animate-spin" /> Sending…
-                          </>
-                        ) : (
-                          <>
-                            <Send size={12} /> Yes, Send Now
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            ) : (
-              /* Resend option for already-sent rosters */
-              <div className="flex items-center gap-3">
-                <span className="text-sm text-gray-500 dark:text-slate-400">Need to make a correction?</span>
-                {!confirmSend ? (
-                  <button
-                    onClick={() => setConfirmSend(true)}
-                    className="flex items-center gap-2 px-4 py-2 border border-gray-300 dark:border-slate-600 text-gray-700 dark:text-slate-300 rounded-lg text-sm hover:bg-gray-50 dark:hover:bg-slate-700"
-                  >
-                    <Send size={14} /> Resend to Staff
-                  </button>
-                ) : (
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm text-gray-600 dark:text-slate-400">
-                      Resend the updated roster?
-                    </span>
-                    <button
-                      onClick={() => setConfirmSend(false)}
-                      className="px-3 py-1.5 border border-gray-300 dark:border-slate-600 text-gray-700 dark:text-slate-300 rounded-lg text-xs"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      onClick={handleSendRoster}
-                      className="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-xs font-semibold hover:bg-blue-700 flex items-center gap-1.5"
-                    >
-                      Yes, Resend
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Per-staff Pay Breakdown */}
-          {paySummary?.byStaff?.length > 0 && (
-            <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 shadow-sm p-4">
-              <h3 className="font-bold text-gray-900 dark:text-white mb-3">Pay Breakdown by Staff</h3>
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-gray-200 dark:border-slate-700">
-                      <th className="text-left py-2 px-3 font-medium text-gray-500 dark:text-slate-400">
-                        Name
-                      </th>
-                      <th className="text-left py-2 px-3 font-medium text-gray-500 dark:text-slate-400">
-                        Type
-                      </th>
-                      <th className="text-right py-2 px-3 font-medium text-gray-500 dark:text-slate-400">
-                        Shifts
-                      </th>
-                      <th className="text-right py-2 px-3 font-medium text-gray-500 dark:text-slate-400">
-                        Hours
-                      </th>
-                      <th className="text-right py-2 px-3 font-medium text-gray-500 dark:text-slate-400">
-                        Base Rate
-                      </th>
-                      <th className="text-right py-2 px-3 font-medium text-gray-500 dark:text-slate-400">
-                        Gross Pay
-                      </th>
+          {paySummary.byStaff.length > 0 && (
+            <Card
+              title="Wages by person"
+              subtitle="Award rates with weekend and public holiday penalties."
+              padded={false}
+            >
+              <Table>
+                <thead>
+                  <tr>
+                    <Th>Name</Th>
+                    <Th>Employment</Th>
+                    <Th align="right">Shifts</Th>
+                    <Th align="right">Hours</Th>
+                    <Th align="right">Base rate</Th>
+                    <Th align="right">Gross pay</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {paySummary.byStaff.map((line) => (
+                    <tr key={line.staffId} className={rowClass}>
+                      <Td className="font-medium text-gray-900 dark:text-white">{line.name}</Td>
+                      <Td className="capitalize">{line.employmentType}</Td>
+                      <Td align="right">{line.shifts}</Td>
+                      <Td align="right">{line.hours}h</Td>
+                      <Td align="right">{formatCurrency(line.baseHourlyRate)}/hr</Td>
+                      <Td align="right" className="font-semibold text-gray-900 dark:text-white">
+                        {formatCurrency(line.grossPay)}
+                      </Td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {paySummary.byStaff.map((s) => (
-                      <tr key={s.staffId} className="border-b border-gray-100 dark:border-slate-700/50">
-                        <td className="py-2 px-3 font-medium text-gray-900 dark:text-white">{s.name}</td>
-                        <td className="py-2 px-3 capitalize text-gray-500 dark:text-slate-400">
-                          {s.employmentType}
-                        </td>
-                        <td className="py-2 px-3 text-right text-gray-700 dark:text-slate-300">{s.shifts}</td>
-                        <td className="py-2 px-3 text-right text-gray-700 dark:text-slate-300">{s.hours}h</td>
-                        <td className="py-2 px-3 text-right text-gray-700 dark:text-slate-300">
-                          {formatCurrency(s.baseHourlyRate)}/hr
-                        </td>
-                        <td className="py-2 px-3 text-right font-bold text-green-600 dark:text-green-400">
-                          {formatCurrency(s.grossPay)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+                  ))}
+                </tbody>
+              </Table>
+            </Card>
           )}
         </>
       )}
 
-      {/* Add / Edit Shift Modal */}
-      {shiftModal && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-800 rounded-xl shadow-xl w-full max-w-md">
-            <div className="flex items-center justify-between p-5 border-b border-gray-200 dark:border-slate-700">
-              <div>
-                <h2 className="font-bold text-gray-900 dark:text-white">
-                  {shiftModal.mode === "edit" ? "Edit Shift" : "Add Shift"}
-                </h2>
-                <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">{shiftModal.date}</p>
-              </div>
-              <button
-                onClick={() => setShiftModal(null)}
-                className="p-1.5 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg"
+      <Modal
+        open={Boolean(shiftForm)}
+        size="sm"
+        title={shiftForm?.mode === "edit" ? "Edit shift" : "Add shift"}
+        onClose={() => setShiftForm(null)}
+      >
+        {shiftForm && (
+          <form onSubmit={saveShift} className="space-y-4">
+            <p className="text-sm text-gray-500 dark:text-slate-400 -mt-1">
+              {formatDate(shiftForm.date, { weekday: "long", day: "numeric", month: "long" })} · {branch}
+            </p>
+            {shiftForm.mode === "edit" ? (
+              <TextField label="Staff member" value={shiftForm.staffName} disabled readOnly />
+            ) : (
+              <SelectField
+                label="Staff member"
+                required
+                value={shiftForm.staffId}
+                onChange={(event) => setShiftForm({ ...shiftForm, staffId: event.target.value })}
               >
-                <X size={16} />
-              </button>
-            </div>
-            <form onSubmit={handleShiftSubmit} className="p-5 space-y-4">
-              {shiftError && (
-                <div className="flex items-center gap-2 p-3 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 rounded-lg text-sm">
-                  <AlertCircle size={14} /> {shiftError}
-                </div>
-              )}
-              <div>
-                <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
-                  Staff Member
-                </label>
-                {shiftModal.mode === "edit" ? (
-                  <div className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-600 bg-gray-50 dark:bg-slate-700/50 text-sm text-gray-700 dark:text-slate-300">
-                    {shiftModal.staffName}
-                    <span className="ml-2 text-xs text-gray-400 dark:text-slate-500">(cannot change)</span>
-                  </div>
-                ) : (
-                  <select
-                    required
-                    value={shiftForm.staffId}
-                    onChange={(e) => setShiftForm({ ...shiftForm, staffId: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white"
-                  >
-                    <option value="">Select staff…</option>
-                    {allStaff.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name} ({s.role.replace("-", " ")}, {s.employmentType})
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
-                    Start Time
-                  </label>
-                  <input
-                    type="time"
-                    required
-                    value={shiftForm.startTime}
-                    onChange={(e) => setShiftForm({ ...shiftForm, startTime: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
-                    End Time
-                  </label>
-                  <input
-                    type="time"
-                    required
-                    value={shiftForm.endTime}
-                    onChange={(e) => setShiftForm({ ...shiftForm, endTime: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
-                  Break (minutes)
-                </label>
-                <select
-                  value={shiftForm.breakMinutes}
-                  onChange={(e) => setShiftForm({ ...shiftForm, breakMinutes: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white"
-                >
-                  {[0, 10, 15, 20, 30, 45, 60].map((m) => (
-                    <option key={m} value={m}>
-                      {m === 0 ? "No break" : `${m} min`}
+                <option value="">Select staff…</option>
+                {[...staff]
+                  .sort(
+                    (a, b) =>
+                      Number(b.branch === branch) - Number(a.branch === branch) ||
+                      a.name.localeCompare(b.name),
+                  )
+                  .map((member) => (
+                    <option key={member.id} value={member.id}>
+                      {member.name} ({member.role.replace("-", " ")}
+                      {member.branch !== branch ? `, ${member.branch}` : ""})
                     </option>
                   ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
-                  Note (optional)
-                </label>
-                <input
-                  value={shiftForm.note}
-                  onChange={(e) => setShiftForm({ ...shiftForm, note: e.target.value })}
-                  placeholder="e.g. Opening shift, cover for sick leave…"
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white"
-                />
-              </div>
-              <div className="flex gap-3 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setShiftModal(null)}
-                  className="flex-1 py-2.5 border border-gray-300 dark:border-slate-600 text-gray-700 dark:text-slate-300 rounded-lg text-sm"
+              </SelectField>
+            )}
+            {formNote && (
+              <p
+                className={classNames(
+                  "flex items-center gap-2 text-xs rounded-lg px-3 py-2",
+                  AVAILABILITY_STYLES[formNote.kind],
+                )}
+              >
+                {CONFLICTS.has(formNote.kind) && <AlertTriangle size={14} className="shrink-0" />}
+                {formNote.label} on this day.
+              </p>
+            )}
+            <div className="grid grid-cols-2 gap-4">
+              <TextField
+                label="Start"
+                type="time"
+                required
+                value={shiftForm.startTime}
+                onChange={(event) => setShiftForm({ ...shiftForm, startTime: event.target.value })}
+              />
+              <TextField
+                label="Finish"
+                type="time"
+                required
+                value={shiftForm.endTime}
+                onChange={(event) => setShiftForm({ ...shiftForm, endTime: event.target.value })}
+              />
+            </div>
+            <SelectField
+              label="Unpaid break"
+              value={shiftForm.breakMinutes}
+              onChange={(event) => setShiftForm({ ...shiftForm, breakMinutes: Number(event.target.value) })}
+            >
+              {[...new Set([...BREAK_OPTIONS, shiftForm.breakMinutes])]
+                .sort((a, b) => a - b)
+                .map((minutes) => (
+                  <option key={minutes} value={minutes}>
+                    {minutes === 0 ? "No break" : `${minutes} minutes`}
+                  </option>
+                ))}
+            </SelectField>
+            <TextField
+              label="Note"
+              maxLength={200}
+              value={shiftForm.note}
+              onChange={(event) => setShiftForm({ ...shiftForm, note: event.target.value })}
+              placeholder="e.g. Opening, covering for leave"
+            />
+            <div className="flex items-center justify-between gap-2 pt-1">
+              {shiftForm.mode === "edit" ? (
+                <Button
+                  variant="ghost"
+                  icon={Trash2}
+                  className="text-red-600 dark:text-red-400"
+                  disabled={busy}
+                  onClick={removeShift}
                 >
+                  Remove
+                </Button>
+              ) : (
+                <span />
+              )}
+              <div className="flex gap-2">
+                <Button variant="secondary" onClick={() => setShiftForm(null)}>
                   Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={shiftLoading}
-                  className="flex-1 py-2.5 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 disabled:opacity-50 flex items-center justify-center gap-2"
-                >
-                  {shiftLoading ? (
-                    shiftModal.mode === "edit" ? (
-                      "Saving…"
-                    ) : (
-                      "Adding…"
-                    )
-                  ) : (
-                    <>
-                      <Check size={15} /> {shiftModal.mode === "edit" ? "Save Changes" : "Add Shift"}
-                    </>
-                  )}
-                </button>
+                </Button>
+                <Button type="submit" loading={busy}>
+                  {shiftForm.mode === "edit" ? "Save changes" : "Add shift"}
+                </Button>
               </div>
-            </form>
-          </div>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      <ConfirmDialog
+        open={Boolean(confirming)}
+        title={confirmAction?.title}
+        message={confirmAction?.message}
+        confirmLabel={confirmAction?.label}
+        busy={busy}
+        onCancel={() => setConfirming(null)}
+        onConfirm={async () => {
+          await run(confirmAction.perform, { success: (result) => result.message });
+          setConfirming(null);
+        }}
+      />
+    </div>
+  );
+}
+
+/** Where the roster stands, and the actions that move it on. */
+function StatusBanner({ roster, changedSinceSent, canEdit, emailConfigured, hasShifts, onAction }) {
+  const draft = roster.status === "draft";
+  const emailButton = (label, variant = "secondary") => (
+    <Button
+      size="sm"
+      variant={variant}
+      icon={Send}
+      disabled={!emailConfigured || !hasShifts}
+      title={emailConfigured ? undefined : "Add EMAIL_USER and EMAIL_PASS to backend/.env to send email."}
+      onClick={() => onAction("send")}
+    >
+      {label}
+    </Button>
+  );
+
+  return (
+    <div
+      className={classNames(
+        "flex flex-col sm:flex-row sm:items-center gap-3 p-4 rounded-xl border",
+        draft || changedSinceSent
+          ? "bg-amber-50 dark:bg-amber-900/20 border-amber-200 dark:border-amber-700"
+          : "bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-700",
+      )}
+    >
+      <div className="flex-1 min-w-0">
+        <p className="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white">
+          {draft ? (
+            <>
+              <Badge tone="yellow">Draft</Badge> Only managers can see this roster
+            </>
+          ) : roster.status === "sent" ? (
+            <>
+              <Badge tone="green">Published</Badge> Emailed to staff {formatDateTime(roster.sentAt)}
+            </>
+          ) : (
+            <>
+              <Badge tone="green">Published</Badge> Staff can see it in their portal
+            </>
+          )}
+        </p>
+        <p className="text-xs text-gray-600 dark:text-slate-400 mt-1">
+          {draft
+            ? "Publish it when it is ready. Emailing it is optional."
+            : changedSinceSent
+              ? "It has changed since it was emailed. The portal already shows the changes."
+              : "Changes you make from here show in the portal straight away."}
+          {!emailConfigured && " Email is not set up on this server."}
+        </p>
+      </div>
+      {canEdit && (
+        <div className="flex flex-wrap gap-2">
+          {draft ? (
+            <>
+              <Button size="sm" icon={Eye} disabled={!hasShifts} onClick={() => onAction("publish")}>
+                Publish
+              </Button>
+              {emailButton("Publish and email")}
+            </>
+          ) : (
+            <>
+              {emailButton(
+                roster.status === "sent" ? "Email again" : "Email to staff",
+                changedSinceSent ? "primary" : "secondary",
+              )}
+              <Button size="sm" variant="ghost" icon={EyeOff} onClick={() => onAction("unpublish")}>
+                Back to draft
+              </Button>
+            </>
+          )}
         </div>
       )}
     </div>
+  );
+}
+
+/** One person's day: their shift, or room to add one, with anything they have said about that day. */
+function DayCell({ shift, note, canEdit, label, onAdd, onOpen }) {
+  const hint = note && (
+    <span
+      className={classNames(
+        "block text-[10px] leading-tight rounded px-1 py-0.5 mt-1 truncate",
+        AVAILABILITY_STYLES[note.kind],
+      )}
+      title={note.label}
+    >
+      {note.label}
+    </span>
+  );
+
+  if (shift) {
+    const conflict = note && CONFLICTS.has(note.kind);
+    return (
+      <button
+        type="button"
+        disabled={!canEdit}
+        onClick={() => onOpen(shift)}
+        aria-label={`${label}, ${shift.startTime} to ${shift.endTime}${canEdit ? ". Edit shift" : ""}`}
+        className={classNames(
+          "w-full text-left rounded-lg border p-1.5 bg-white dark:bg-slate-800 shadow-sm transition-colors",
+          conflict ? "border-amber-400 dark:border-amber-500" : "border-gray-200 dark:border-slate-600",
+          canEdit && "hover:border-blue-400 dark:hover:border-blue-400",
+        )}
+      >
+        <span className="flex items-center justify-between gap-1">
+          <span className="text-xs font-semibold text-gray-900 dark:text-white tabular-nums">
+            {shift.startTime}–{shift.endTime}
+          </span>
+          {conflict && (
+            <AlertTriangle size={12} className="text-amber-500 shrink-0" aria-label="Availability conflict" />
+          )}
+        </span>
+        <span className="flex items-center gap-1.5 mt-0.5 text-xs text-gray-500 dark:text-slate-400">
+          {shift.pay ? `${shift.pay.hoursWorked}h` : ""}
+          {shift.pay && shift.pay.multiplier !== 1 && (
+            <span
+              className="px-1.5 rounded-full bg-purple-100 text-purple-700 dark:bg-purple-900/50 dark:text-purple-300 font-medium"
+              title={shift.pay.penaltyLabel}
+            >
+              {shift.pay.multiplier}×
+            </span>
+          )}
+        </span>
+        {shift.isPublicHoliday && (
+          <span className="block text-[10px] text-red-600 dark:text-red-400 font-medium truncate">
+            {shift.holidayName}
+          </span>
+        )}
+        {shift.note && (
+          <span className="block text-[10px] text-gray-400 dark:text-slate-500 italic truncate">
+            {shift.note}
+          </span>
+        )}
+        {conflict && hint}
+      </button>
+    );
+  }
+
+  if (!canEdit) return hint || null;
+  return (
+    <button
+      type="button"
+      onClick={onAdd}
+      aria-label={`Add shift: ${label}`}
+      className="w-full min-h-12 border-2 border-dashed border-gray-200 dark:border-slate-700 rounded-lg text-gray-300 dark:text-slate-600 hover:border-blue-400 hover:text-blue-500 transition-colors flex flex-col items-center justify-center px-1 py-1"
+    >
+      <Plus size={14} />
+      {hint}
+    </button>
   );
 }
