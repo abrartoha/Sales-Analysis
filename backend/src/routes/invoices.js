@@ -132,7 +132,7 @@ router.post("/", validate({ body: invoiceBody }), async (req, res) => {
   }
 
   const duplicate = await query(
-    "SELECT 1 FROM invoices WHERE lower(supplier) = lower($1) AND lower(invoice_number) = lower($2)",
+    "SELECT 1 FROM invoices WHERE lower(supplier) = lower($1) AND lower(invoice_number) = lower($2) AND status <> 'void'",
     [body.supplier, invoiceNumber],
   );
   if (duplicate.rows.length)

@@ -593,11 +593,16 @@ export async function syncSupplierInvoices(from, today) {
       const paid = paidOn <= today;
 
       await withTransaction(async (client) => {
+        // Skip invoices that already exist, including ones the owner has voided.
         const inserted = await client.query(
           `INSERT INTO invoices (invoice_number, supplier, description, category, subcategory, amount, gst_included,
                                  issue_date, due_date, status, paid_on)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-           ON CONFLICT (lower(supplier), lower(invoice_number)) DO NOTHING RETURNING id, amount`,
+           SELECT $1::text, $2::text, $3::text, $4::text, $5::text, $6::numeric, $7::boolean, $8::date, $9::date,
+                  $10::text, $11::date
+           WHERE NOT EXISTS (
+             SELECT 1 FROM invoices WHERE lower(supplier) = lower($2::text) AND lower(invoice_number) = lower($1::text)
+           )
+           RETURNING id, amount`,
           [
             invoiceNumber,
             supplier.name,
