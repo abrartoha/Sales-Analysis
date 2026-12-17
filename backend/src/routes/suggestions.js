@@ -1,179 +1,148 @@
-// Suggestions API — routes for AI Agent suggestions (PostgreSQL)
+/**
+ * AI Insights: detected triggers and the recommendations written for them.
+ *
+ *   GET  /api/suggestions               pending recommendations
+ *   GET  /api/suggestions/stats         counts, last scan time, engine mode
+ *   GET  /api/suggestions/history       everything, newest first (?limit=&offset=)
+ *   GET  /api/suggestions/triggers      recent trigger feed
+ *   POST /api/suggestions/run           scan now
+ *   POST /api/suggestions/:id/approve
+ *   POST /api/suggestions/:id/reject    { feedback? }
+ */
 import { Router } from "express";
-import { requireAuth } from "../middleware/auth.js";
+import { z } from "zod";
+import { aiStatus } from "../ai/anthropicClient.js";
+import { getLastScanAt, runAllChecks } from "../ai/patternEngine.js";
 import { query } from "../db/pool.js";
-import { runAllChecks, getLastScanAt } from "../ai/patternEngine.js";
+import { requireAuth } from "../middleware/auth.js";
+import { idParams, optionalText, validate } from "../middleware/validate.js";
+import { refreshAlerts } from "../services/alertService.js";
+import { notFound } from "../utils/httpError.js";
 
 const router = Router();
 router.use(requireAuth);
 
-// GET /api/suggestions — pending, non-expired suggestions
+function mapSuggestion(row) {
+  return {
+    id: row.id,
+    triggerId: row.trigger_id,
+    suggestionType: row.suggestion_type,
+    title: row.title,
+    description: row.description,
+    actionItems: row.action_items ?? [],
+    reasoning: row.reasoning,
+    expectedImpact: row.expected_impact,
+    status: row.status,
+    generatedBy: row.generated_by,
+    rejectionFeedback: row.rejection_feedback,
+    approvedAt: row.approved_at,
+    rejectedAt: row.rejected_at,
+    expiresAt: row.expires_at,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function mapTrigger(row) {
+  return {
+    id: row.id,
+    triggerType: row.trigger_type,
+    severity: row.severity,
+    title: row.title,
+    details: row.details,
+    resolved: row.resolved,
+    detectedAt: row.detected_at,
+  };
+}
+
 router.get("/", async (_req, res) => {
-  try {
-    const { rows } = await query(
-      `SELECT id, trigger_id, suggestion_type, title, description, action_items,
-              reasoning, expected_impact, status, expires_at, created_at
-       FROM ai_suggestions
-       WHERE status = 'pending' AND expires_at > NOW()
-       ORDER BY created_at DESC
-       LIMIT 20`
-    );
-    // Normalize for frontend (camelCase)
-    const suggestions = rows.map(normalizeRow);
-    res.json(suggestions);
-  } catch (err) {
-    console.error("[Suggestions] GET / error:", err.message);
-    res.status(500).json({ error: "Failed to fetch suggestions" });
-  }
+  const { rows } = await query(
+    `SELECT * FROM ai_suggestions
+     WHERE status = 'pending' AND expires_at > NOW()
+     ORDER BY created_at DESC LIMIT 20`,
+  );
+  res.json(rows.map(mapSuggestion));
 });
 
-// GET /api/suggestions/stats — summary counts + last scan time
 router.get("/stats", async (_req, res) => {
-  try {
-    const { rows } = await query(`
-      SELECT
-        COUNT(*) FILTER (WHERE status = 'pending' AND expires_at > NOW()) AS pending,
-        COUNT(*) FILTER (WHERE status = 'approved') AS approved,
-        COUNT(*) FILTER (WHERE status = 'rejected') AS rejected,
-        COUNT(*) FILTER (WHERE status = 'pending' AND expires_at <= NOW()) AS expired,
-        COUNT(*) AS total
-      FROM ai_suggestions
-    `);
-    const r = rows[0];
-    res.json({
-      pending: Number(r.pending),
-      approved: Number(r.approved),
-      rejected: Number(r.rejected),
-      expired: Number(r.expired),
-      total: Number(r.total),
-      lastScanAt: getLastScanAt(),
-    });
-  } catch (err) {
-    console.error("[Suggestions] GET /stats error:", err.message);
-    res.status(500).json({ error: "Failed to fetch stats" });
-  }
+  const { rows } = await query(`
+    SELECT COUNT(*) FILTER (WHERE status = 'pending' AND expires_at > NOW())::int AS pending,
+           COUNT(*) FILTER (WHERE status = 'approved')::int AS approved,
+           COUNT(*) FILTER (WHERE status = 'rejected')::int AS rejected,
+           COUNT(*) FILTER (WHERE status = 'expired' OR (status = 'pending' AND expires_at <= NOW()))::int AS expired,
+           COUNT(*)::int AS total,
+           MAX(created_at) AS latest
+    FROM ai_suggestions`);
+  const stats = rows[0];
+  res.json({
+    pending: stats.pending,
+    approved: stats.approved,
+    rejected: stats.rejected,
+    expired: stats.expired,
+    total: stats.total,
+    // The in-memory scan time is lost on restart; fall back to the newest suggestion.
+    lastScanAt: getLastScanAt() ?? stats.latest,
+    engine: aiStatus(),
+  });
 });
 
-// GET /api/suggestions/history — paginated past suggestions
-router.get("/history", async (req, res) => {
-  try {
-    const limit = Math.min(parseInt(req.query.limit) || 20, 100);
-    const offset = parseInt(req.query.offset) || 0;
+router.get(
+  "/history",
+  validate({
+    query: z.object({
+      limit: z.coerce.number().int().min(1).max(100).default(20),
+      offset: z.coerce.number().int().min(0).default(0),
+    }),
+  }),
+  async (req, res) => {
+    const { limit, offset } = req.valid.query;
+    const [list, count] = await Promise.all([
+      query("SELECT * FROM ai_suggestions ORDER BY created_at DESC LIMIT $1 OFFSET $2", [limit, offset]),
+      query("SELECT COUNT(*)::int AS count FROM ai_suggestions"),
+    ]);
+    res.json({ suggestions: list.rows.map(mapSuggestion), total: count.rows[0].count, limit, offset });
+  },
+);
 
-    const { rows } = await query(
-      `SELECT * FROM ai_suggestions ORDER BY created_at DESC LIMIT $1 OFFSET $2`,
-      [limit, offset]
-    );
-    const { rows: countRows } = await query("SELECT COUNT(*) FROM ai_suggestions");
-
-    res.json({
-      suggestions: rows.map(normalizeRow),
-      total: Number(countRows[0].count),
-      limit,
-      offset,
-    });
-  } catch (err) {
-    console.error("[Suggestions] GET /history error:", err.message);
-    res.status(500).json({ error: "Failed to fetch history" });
-  }
-});
-
-// GET /api/suggestions/triggers — recent trigger feed
 router.get("/triggers", async (_req, res) => {
-  try {
-    const { rows } = await query(
-      `SELECT id, trigger_type, severity, title, details, resolved, detected_at
-       FROM ai_triggers
-       ORDER BY detected_at DESC
-       LIMIT 50`
-    );
-    const triggers = rows.map((r) => ({
-      id: r.id,
-      triggerType: r.trigger_type,
-      severity: r.severity,
-      title: r.title,
-      details: r.details,
-      resolved: r.resolved,
-      detectedAt: r.detected_at,
-    }));
-    res.json(triggers);
-  } catch (err) {
-    console.error("[Suggestions] GET /triggers error:", err.message);
-    res.status(500).json({ error: "Failed to fetch triggers" });
-  }
+  const { rows } = await query("SELECT * FROM ai_triggers ORDER BY detected_at DESC LIMIT 50");
+  res.json(rows.map(mapTrigger));
 });
 
-// POST /api/suggestions/run — manually trigger a scan
 router.post("/run", async (_req, res) => {
-  try {
-    const results = await runAllChecks();
-    res.json({
-      message: "Scan complete",
-      triggersFound: results.triggers.length,
-      suggestionsGenerated: results.suggestions.length,
-      triggers: results.triggers,
-      suggestions: results.suggestions,
-    });
-  } catch (err) {
-    console.error("[Suggestions] Manual scan failed:", err.message);
-    res.status(500).json({ error: "Scan failed: " + err.message });
-  }
+  const results = await runAllChecks();
+  await refreshAlerts();
+  res.json({
+    message: "Scan complete",
+    triggersFound: results.triggers.length,
+    suggestionsGenerated: results.suggestions.length,
+    triggers: results.triggers,
+    suggestions: results.suggestions.map(mapSuggestion),
+  });
 });
 
-// POST /api/suggestions/:id/approve — approve a suggestion
-router.post("/:id/approve", async (req, res) => {
-  try {
-    const { id } = req.params;
-    const { rows } = await query(
-      `UPDATE ai_suggestions SET status = 'approved', approved_at = NOW()
-       WHERE id = $1 AND status = 'pending' RETURNING *`,
-      [id]
-    );
-    if (rows.length === 0) return res.status(404).json({ error: "Suggestion not found or not pending" });
-    res.json(normalizeRow(rows[0]));
-  } catch (err) {
-    console.error("[Suggestions] POST /approve error:", err.message);
-    res.status(500).json({ error: "Failed to approve" });
-  }
+router.post("/:id/approve", validate({ params: idParams }), async (req, res) => {
+  const { rows } = await query(
+    `UPDATE ai_suggestions SET status = 'approved', approved_at = NOW()
+     WHERE id = $1 AND status = 'pending' RETURNING *`,
+    [req.valid.params.id],
+  );
+  if (!rows.length) throw notFound("Suggestion not found or no longer pending.");
+  res.json(mapSuggestion(rows[0]));
 });
 
-// POST /api/suggestions/:id/reject — reject with optional feedback
-router.post("/:id/reject", async (req, res) => {
-  try {
-    const { id } = req.params;
-    const { feedback } = req.body || {};
+router.post(
+  "/:id/reject",
+  validate({ params: idParams, body: z.object({ feedback: optionalText(1000) }) }),
+  async (req, res) => {
     const { rows } = await query(
       `UPDATE ai_suggestions SET status = 'rejected', rejected_at = NOW(), rejection_feedback = $2
        WHERE id = $1 AND status = 'pending' RETURNING *`,
-      [id, feedback || null]
+      [req.valid.params.id, req.valid.body.feedback],
     );
-    if (rows.length === 0) return res.status(404).json({ error: "Suggestion not found or not pending" });
-    res.json(normalizeRow(rows[0]));
-  } catch (err) {
-    console.error("[Suggestions] POST /reject error:", err.message);
-    res.status(500).json({ error: "Failed to reject" });
-  }
-});
-
-// Normalize PostgreSQL snake_case rows to camelCase for frontend
-function normalizeRow(r) {
-  return {
-    id: r.id,
-    triggerId: r.trigger_id,
-    suggestionType: r.suggestion_type,
-    title: r.title,
-    description: r.description,
-    actionItems: r.action_items,
-    reasoning: r.reasoning,
-    expectedImpact: r.expected_impact,
-    status: r.status,
-    rejectionFeedback: r.rejection_feedback,
-    approvedAt: r.approved_at,
-    rejectedAt: r.rejected_at,
-    expiresAt: r.expires_at,
-    createdAt: r.created_at,
-    updatedAt: r.updated_at,
-  };
-}
+    if (!rows.length) throw notFound("Suggestion not found or no longer pending.");
+    res.json(mapSuggestion(rows[0]));
+  },
+);
 
 export default router;
