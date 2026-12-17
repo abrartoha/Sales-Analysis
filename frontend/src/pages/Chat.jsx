@@ -16,7 +16,11 @@ const SUGGESTIONS = [
 
 export default function Chat() {
   const [messages, setMessages] = useState([
-    { role: "assistant", content: "G'day! I'm your InsightBrew assistant. Ask me anything about your sales, inventory, staff, roster, or finances — I'll pull the real data for you." },
+    {
+      role: "assistant",
+      content:
+        "G'day! I'm your InsightBrew assistant. Ask me anything about your sales, inventory, staff, roster, or finances — I'll pull the real data for you.",
+    },
   ]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -25,7 +29,9 @@ export default function Chat() {
   const processedRef = useRef(null);
   const location = useLocation();
 
-  useEffect(() => { inputRef.current?.focus(); }, []);
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -102,21 +108,28 @@ export default function Chat() {
         {messages.map((msg, i) => (
           <div key={i} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
             <div className={`flex items-start max-w-[85%] ${msg.role === "user" ? "flex-row-reverse" : ""}`}>
-              <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
-                msg.role === "user" ? "bg-blue-600 ml-2" : "bg-gradient-to-br from-blue-500 to-purple-600 mr-2"
-              }`}>
-                {msg.role === "user"
-                  ? <User size={16} className="text-white" />
-                  : <Sparkles size={16} className="text-white" />
-                }
+              <div
+                className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
+                  msg.role === "user"
+                    ? "bg-blue-600 ml-2"
+                    : "bg-gradient-to-br from-blue-500 to-purple-600 mr-2"
+                }`}
+              >
+                {msg.role === "user" ? (
+                  <User size={16} className="text-white" />
+                ) : (
+                  <Sparkles size={16} className="text-white" />
+                )}
               </div>
-              <div className={`px-4 py-3 rounded-2xl text-sm ${
-                msg.role === "user"
-                  ? "bg-blue-600 text-white rounded-br-md"
-                  : msg.isError
-                    ? "bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 rounded-bl-md border border-red-200 dark:border-red-800"
-                    : "bg-gray-100 dark:bg-slate-700 text-gray-800 dark:text-slate-200 rounded-bl-md"
-              }`}>
+              <div
+                className={`px-4 py-3 rounded-2xl text-sm ${
+                  msg.role === "user"
+                    ? "bg-blue-600 text-white rounded-br-md"
+                    : msg.isError
+                      ? "bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 rounded-bl-md border border-red-200 dark:border-red-800"
+                      : "bg-gray-100 dark:bg-slate-700 text-gray-800 dark:text-slate-200 rounded-bl-md"
+                }`}
+              >
                 {msg.isError && <AlertCircle size={14} className="inline mr-1 -mt-0.5" />}
                 <MessageContent content={msg.content} />
                 {msg.toolsUsed && msg.toolsUsed.length > 0 && (
@@ -140,9 +153,18 @@ export default function Chat() {
               <div className="bg-gray-100 dark:bg-slate-700 px-4 py-3 rounded-2xl rounded-bl-md">
                 <div className="flex items-center gap-2">
                   <div className="flex space-x-1">
-                    <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: "0ms" }} />
-                    <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: "150ms" }} />
-                    <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: "300ms" }} />
+                    <div
+                      className="w-2 h-2 bg-gray-400 rounded-full animate-bounce"
+                      style={{ animationDelay: "0ms" }}
+                    />
+                    <div
+                      className="w-2 h-2 bg-gray-400 rounded-full animate-bounce"
+                      style={{ animationDelay: "150ms" }}
+                    />
+                    <div
+                      className="w-2 h-2 bg-gray-400 rounded-full animate-bounce"
+                      style={{ animationDelay: "300ms" }}
+                    />
                   </div>
                   <span className="text-xs text-gray-400 dark:text-slate-500">Checking your data…</span>
                 </div>
@@ -157,8 +179,11 @@ export default function Chat() {
       {messages.length <= 2 && !loading && (
         <div className="flex flex-wrap gap-2 mt-3">
           {SUGGESTIONS.map((s, i) => (
-            <button key={i} onClick={() => handleSend(s)}
-              className="px-3 py-1.5 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-full text-xs text-gray-700 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-slate-700 hover:border-blue-300 transition-colors">
+            <button
+              key={i}
+              onClick={() => handleSend(s)}
+              className="px-3 py-1.5 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-full text-xs text-gray-700 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-slate-700 hover:border-blue-300 transition-colors"
+            >
               {s}
             </button>
           ))}
@@ -202,11 +227,19 @@ function MessageContent({ content }) {
         // Bullet points
         if (line.match(/^[-•*]\s/)) {
           const text = line.replace(/^[-•*]\s/, "");
-          return <p key={i} className="pl-3 before:content-['•'] before:mr-2 before:text-gray-400">{formatBold(text)}</p>;
+          return (
+            <p key={i} className="pl-3 before:content-['•'] before:mr-2 before:text-gray-400">
+              {formatBold(text)}
+            </p>
+          );
         }
         // Numbered list
         if (line.match(/^\d+\.\s/)) {
-          return <p key={i} className="pl-3">{formatBold(line)}</p>;
+          return (
+            <p key={i} className="pl-3">
+              {formatBold(line)}
+            </p>
+          );
         }
         // Empty line
         if (!line.trim()) return <div key={i} className="h-1" />;
@@ -220,6 +253,12 @@ function MessageContent({ content }) {
 function formatBold(text) {
   const parts = text.split(/\*\*(.*?)\*\*/g);
   return parts.map((part, i) =>
-    i % 2 === 1 ? <strong key={i} className="font-semibold">{part}</strong> : part
+    i % 2 === 1 ? (
+      <strong key={i} className="font-semibold">
+        {part}
+      </strong>
+    ) : (
+      part
+    ),
   );
 }

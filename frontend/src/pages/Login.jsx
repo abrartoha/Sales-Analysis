@@ -65,9 +65,7 @@ export default function Login() {
           <form onSubmit={handleSubmit} className="space-y-4">
             {mode === "register" && (
               <div>
-                <label className="block text-sm font-medium text-slate-300 mb-1.5">
-                  Full Name
-                </label>
+                <label className="block text-sm font-medium text-slate-300 mb-1.5">Full Name</label>
                 <input
                   type="text"
                   value={name}
@@ -81,9 +79,7 @@ export default function Login() {
             )}
 
             <div>
-              <label className="block text-sm font-medium text-slate-300 mb-1.5">
-                Email address
-              </label>
+              <label className="block text-sm font-medium text-slate-300 mb-1.5">Email address</label>
               <input
                 type="email"
                 value={email}
@@ -96,9 +92,7 @@ export default function Login() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-slate-300 mb-1.5">
-                Password
-              </label>
+              <label className="block text-sm font-medium text-slate-300 mb-1.5">Password</label>
               <div className="relative">
                 <input
                   type={showPassword ? "text" : "password"}
@@ -129,8 +123,10 @@ export default function Login() {
                   <Loader size={16} className="animate-spin" />
                   {mode === "login" ? "Signing in..." : "Creating account..."}
                 </>
+              ) : mode === "login" ? (
+                "Sign In"
               ) : (
-                mode === "login" ? "Sign In" : "Create Account"
+                "Create Account"
               )}
             </button>
           </form>
@@ -140,7 +136,10 @@ export default function Login() {
               <>
                 Don&apos;t have an account?{" "}
                 <button
-                  onClick={() => { setMode("register"); setError(""); }}
+                  onClick={() => {
+                    setMode("register");
+                    setError("");
+                  }}
                   className="text-blue-400 hover:text-blue-300 font-medium"
                 >
                   Sign up
@@ -150,7 +149,10 @@ export default function Login() {
               <>
                 Already have an account?{" "}
                 <button
-                  onClick={() => { setMode("login"); setError(""); }}
+                  onClick={() => {
+                    setMode("login");
+                    setError("");
+                  }}
                   className="text-blue-400 hover:text-blue-300 font-medium"
                 >
                   Sign in

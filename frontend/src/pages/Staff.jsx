@@ -1,8 +1,23 @@
 import { useState } from "react";
 import {
-  Users, Plus, Edit2, Trash2, Phone, Mail, Search,
-  Briefcase, ChevronDown, ChevronUp, X, Check, AlertCircle,
-  Eye, EyeOff, UserX, Clock, DollarSign,
+  Users,
+  Plus,
+  Edit2,
+  Trash2,
+  Phone,
+  Mail,
+  Search,
+  Briefcase,
+  ChevronDown,
+  ChevronUp,
+  X,
+  Check,
+  AlertCircle,
+  Eye,
+  EyeOff,
+  UserX,
+  Clock,
+  DollarSign,
 } from "lucide-react";
 import { useApiData } from "../hooks/useApiData";
 import { apiPost, apiPut, apiDelete, apiGet } from "../api/client";
@@ -13,10 +28,19 @@ const EMP_TYPES = ["casual", "part-time", "full-time"];
 const BRANCHES = ["CBD", "Fitzroy", "South Yarra"];
 
 const EMPTY_FORM = {
-  name: "", email: "", phone: "", role: "barista",
-  employmentType: "casual", baseHourlyRate: "", startDate: "",
-  tfnLastFour: "", emergencyContactName: "", emergencyContactPhone: "",
-  notes: "", branch: "CBD", password: "",
+  name: "",
+  email: "",
+  phone: "",
+  role: "barista",
+  employmentType: "casual",
+  baseHourlyRate: "",
+  startDate: "",
+  tfnLastFour: "",
+  emergencyContactName: "",
+  emergencyContactPhone: "",
+  notes: "",
+  branch: "CBD",
+  password: "",
 };
 
 const EMP_COLORS = {
@@ -45,10 +69,11 @@ export default function Staff() {
 
   const filtered = staff
     .filter((s) => filterEmp === "All" || s.employmentType === filterEmp)
-    .filter((s) =>
-      s.name.toLowerCase().includes(search.toLowerCase()) ||
-      s.email.toLowerCase().includes(search.toLowerCase()) ||
-      s.role.toLowerCase().includes(search.toLowerCase())
+    .filter(
+      (s) =>
+        s.name.toLowerCase().includes(search.toLowerCase()) ||
+        s.email.toLowerCase().includes(search.toLowerCase()) ||
+        s.role.toLowerCase().includes(search.toLowerCase()),
     );
 
   function openAdd() {
@@ -116,7 +141,10 @@ export default function Staff() {
   }
 
   async function loadPaySummary(id) {
-    if (expandedId === id) { setExpandedId(null); return; }
+    if (expandedId === id) {
+      setExpandedId(null);
+      return;
+    }
     setExpandedId(id);
     if (payData[id]) return;
     try {
@@ -131,19 +159,28 @@ export default function Staff() {
   }
 
   async function toggleInactive() {
-    if (showInactive) { setShowInactive(false); return; }
+    if (showInactive) {
+      setShowInactive(false);
+      return;
+    }
     setShowInactive(true);
     setInactiveLoading(true);
     try {
       const data = await apiGet("/api/staff/inactive");
       setInactiveStaff(data);
-    } catch { setInactiveStaff([]); }
-    finally { setInactiveLoading(false); }
+    } catch {
+      setInactiveStaff([]);
+    } finally {
+      setInactiveLoading(false);
+    }
   }
 
-  const totalPayroll = staff.reduce((s, m) => s + m.baseHourlyRate * (
-    m.employmentType === "full-time" ? 38 : m.employmentType === "part-time" ? 25 : 20
-  ), 0);
+  const totalPayroll = staff.reduce(
+    (s, m) =>
+      s +
+      m.baseHourlyRate * (m.employmentType === "full-time" ? 38 : m.employmentType === "part-time" ? 25 : 20),
+    0,
+  );
 
   return (
     <div className="space-y-6">
@@ -156,14 +193,20 @@ export default function Staff() {
           </p>
         </div>
         <div className="flex gap-2">
-          <button onClick={toggleInactive}
+          <button
+            onClick={toggleInactive}
             className={`flex items-center px-3 py-2 border rounded-lg text-sm transition-colors ${
-              showInactive ? "border-red-300 dark:border-red-700 text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20" : "border-gray-300 dark:border-slate-600 text-gray-700 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700"
-            }`}>
+              showInactive
+                ? "border-red-300 dark:border-red-700 text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20"
+                : "border-gray-300 dark:border-slate-600 text-gray-700 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700"
+            }`}
+          >
             <UserX size={16} className="mr-1.5" /> {showInactive ? "Hide Past Staff" : "Past Staff"}
           </button>
-          <button onClick={openAdd}
-            className="flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 transition-colors">
+          <button
+            onClick={openAdd}
+            className="flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 transition-colors"
+          >
             <Plus size={16} className="mr-2" /> Add Staff Member
           </button>
         </div>
@@ -176,14 +219,19 @@ export default function Staff() {
             <h2 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2">
               <UserX size={16} className="text-red-500" /> Past Staff Members
             </h2>
-            <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">Deactivated staff and their work history</p>
+            <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">
+              Deactivated staff and their work history
+            </p>
           </div>
           <div className="px-5 py-3 border-b border-gray-200 dark:border-slate-700">
             <div className="relative">
               <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-              <input value={inactiveSearch} onChange={(e) => setInactiveSearch(e.target.value)}
+              <input
+                value={inactiveSearch}
+                onChange={(e) => setInactiveSearch(e.target.value)}
                 placeholder="Search past staff by name, email, or phone…"
-                className="w-full pl-9 pr-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-gray-800 dark:text-white" />
+                className="w-full pl-9 pr-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-gray-800 dark:text-white"
+              />
             </div>
           </div>
           {inactiveLoading ? (
@@ -195,44 +243,71 @@ export default function Staff() {
             </div>
           ) : (
             <div className="divide-y divide-gray-100 dark:divide-slate-700">
-              {inactiveStaff.filter((s) => {
-                if (!inactiveSearch) return true;
-                const term = inactiveSearch.toLowerCase();
-                return s.name?.toLowerCase().includes(term) || s.email?.toLowerCase().includes(term) || s.phone?.toLowerCase().includes(term);
-              }).map((s) => (
-                <div key={s.id} className="px-5 py-4">
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-                    <div className="flex-1 min-w-0">
-                      <p className="font-semibold text-gray-900 dark:text-white">{s.name}</p>
-                      <p className="text-xs text-gray-500 dark:text-slate-400 flex items-center gap-1"><Mail size={10} /> {s.email}</p>
-                      <div className="flex flex-wrap gap-2 mt-1">
-                        <span className={`px-2 py-0.5 rounded text-xs font-medium capitalize ${EMP_COLORS[s.employmentType] || ""}`}>{s.employmentType}</span>
-                        <span className="text-xs text-gray-500 dark:text-slate-400 capitalize">{s.role?.replace("-", " ")}</span>
-                        <span className="text-xs text-gray-400 dark:text-slate-500">{s.branch}</span>
+              {inactiveStaff
+                .filter((s) => {
+                  if (!inactiveSearch) return true;
+                  const term = inactiveSearch.toLowerCase();
+                  return (
+                    s.name?.toLowerCase().includes(term) ||
+                    s.email?.toLowerCase().includes(term) ||
+                    s.phone?.toLowerCase().includes(term)
+                  );
+                })
+                .map((s) => (
+                  <div key={s.id} className="px-5 py-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                      <div className="flex-1 min-w-0">
+                        <p className="font-semibold text-gray-900 dark:text-white">{s.name}</p>
+                        <p className="text-xs text-gray-500 dark:text-slate-400 flex items-center gap-1">
+                          <Mail size={10} /> {s.email}
+                        </p>
+                        <div className="flex flex-wrap gap-2 mt-1">
+                          <span
+                            className={`px-2 py-0.5 rounded text-xs font-medium capitalize ${EMP_COLORS[s.employmentType] || ""}`}
+                          >
+                            {s.employmentType}
+                          </span>
+                          <span className="text-xs text-gray-500 dark:text-slate-400 capitalize">
+                            {s.role?.replace("-", " ")}
+                          </span>
+                          <span className="text-xs text-gray-400 dark:text-slate-500">{s.branch}</span>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-3 gap-4 text-center">
+                        <div>
+                          <p className="text-xs text-gray-500 dark:text-slate-400">Shifts</p>
+                          <p className="text-lg font-bold text-gray-900 dark:text-white">{s.totalShifts}</p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-gray-500 dark:text-slate-400 flex items-center justify-center gap-0.5">
+                            <Clock size={10} /> Hours
+                          </p>
+                          <p className="text-lg font-bold text-gray-900 dark:text-white">{s.totalHours}h</p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-gray-500 dark:text-slate-400 flex items-center justify-center gap-0.5">
+                            <DollarSign size={10} /> Est. Pay
+                          </p>
+                          <p className="text-lg font-bold text-green-600">{formatCurrency(s.estimatedPay)}</p>
+                        </div>
                       </div>
                     </div>
-                    <div className="grid grid-cols-3 gap-4 text-center">
-                      <div>
-                        <p className="text-xs text-gray-500 dark:text-slate-400">Shifts</p>
-                        <p className="text-lg font-bold text-gray-900 dark:text-white">{s.totalShifts}</p>
-                      </div>
-                      <div>
-                        <p className="text-xs text-gray-500 dark:text-slate-400 flex items-center justify-center gap-0.5"><Clock size={10} /> Hours</p>
-                        <p className="text-lg font-bold text-gray-900 dark:text-white">{s.totalHours}h</p>
-                      </div>
-                      <div>
-                        <p className="text-xs text-gray-500 dark:text-slate-400 flex items-center justify-center gap-0.5"><DollarSign size={10} /> Est. Pay</p>
-                        <p className="text-lg font-bold text-green-600">{formatCurrency(s.estimatedPay)}</p>
-                      </div>
+                    <div className="mt-2 flex flex-wrap gap-3 text-xs text-gray-400 dark:text-slate-500">
+                      <span>Rate: {formatCurrency(s.baseHourlyRate)}/hr</span>
+                      {s.startDate && <span>Started: {s.startDate}</span>}
+                      {s.deactivatedAt && (
+                        <span>
+                          Deactivated:{" "}
+                          {new Date(s.deactivatedAt).toLocaleDateString("en-AU", {
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                          })}
+                        </span>
+                      )}
                     </div>
                   </div>
-                  <div className="mt-2 flex flex-wrap gap-3 text-xs text-gray-400 dark:text-slate-500">
-                    <span>Rate: {formatCurrency(s.baseHourlyRate)}/hr</span>
-                    {s.startDate && <span>Started: {s.startDate}</span>}
-                    {s.deactivatedAt && <span>Deactivated: {new Date(s.deactivatedAt).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" })}</span>}
-                  </div>
-                </div>
-              ))}
+                ))}
             </div>
           )}
         </div>
@@ -242,11 +317,29 @@ export default function Staff() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
           { label: "Total Staff", value: staff.length, icon: Users, color: "text-blue-600" },
-          { label: "Full-Time", value: staff.filter((s) => s.employmentType === "full-time").length, icon: Briefcase, color: "text-green-600" },
-          { label: "Part-Time", value: staff.filter((s) => s.employmentType === "part-time").length, icon: Briefcase, color: "text-purple-600" },
-          { label: "Casual", value: staff.filter((s) => s.employmentType === "casual").length, icon: Briefcase, color: "text-amber-600" },
+          {
+            label: "Full-Time",
+            value: staff.filter((s) => s.employmentType === "full-time").length,
+            icon: Briefcase,
+            color: "text-green-600",
+          },
+          {
+            label: "Part-Time",
+            value: staff.filter((s) => s.employmentType === "part-time").length,
+            icon: Briefcase,
+            color: "text-purple-600",
+          },
+          {
+            label: "Casual",
+            value: staff.filter((s) => s.employmentType === "casual").length,
+            icon: Briefcase,
+            color: "text-amber-600",
+          },
         ].map((card) => (
-          <div key={card.label} className="bg-white dark:bg-slate-800 p-4 rounded-xl border border-gray-200 dark:border-slate-700 shadow-sm">
+          <div
+            key={card.label}
+            className="bg-white dark:bg-slate-800 p-4 rounded-xl border border-gray-200 dark:border-slate-700 shadow-sm"
+          >
             <div className="flex items-center justify-between">
               <p className="text-xs text-gray-500 dark:text-slate-400 uppercase font-medium">{card.label}</p>
               <card.icon size={18} className={card.color} />
@@ -271,7 +364,9 @@ export default function Staff() {
               key={t}
               onClick={() => setFilterEmp(t)}
               className={`px-3 py-1.5 text-xs font-medium rounded-md capitalize transition-colors ${
-                filterEmp === t ? "bg-white dark:bg-slate-600 text-gray-900 dark:text-white shadow-sm" : "text-gray-600 dark:text-slate-400"
+                filterEmp === t
+                  ? "bg-white dark:bg-slate-600 text-gray-900 dark:text-white shadow-sm"
+                  : "text-gray-600 dark:text-slate-400"
               }`}
             >
               {t}
@@ -289,7 +384,9 @@ export default function Staff() {
         <div className="text-center py-12">
           <Users size={40} className="mx-auto text-gray-300 dark:text-slate-600 mb-3" />
           <p className="text-gray-500 dark:text-slate-400">
-            {staff.length === 0 ? "No staff added yet. Click 'Add Staff Member' to get started." : "No staff match your search."}
+            {staff.length === 0
+              ? "No staff added yet. Click 'Add Staff Member' to get started."
+              : "No staff match your search."}
           </p>
         </div>
       ) : (
@@ -301,10 +398,18 @@ export default function Staff() {
                   <th className="text-left py-3 px-4 font-medium text-gray-500 dark:text-slate-400">Name</th>
                   <th className="text-left py-3 px-4 font-medium text-gray-500 dark:text-slate-400">Role</th>
                   <th className="text-left py-3 px-4 font-medium text-gray-500 dark:text-slate-400">Type</th>
-                  <th className="text-left py-3 px-4 font-medium text-gray-500 dark:text-slate-400">Branch</th>
-                  <th className="text-right py-3 px-4 font-medium text-gray-500 dark:text-slate-400">Base Rate</th>
-                  <th className="text-left py-3 px-4 font-medium text-gray-500 dark:text-slate-400">Started</th>
-                  <th className="text-center py-3 px-4 font-medium text-gray-500 dark:text-slate-400">Actions</th>
+                  <th className="text-left py-3 px-4 font-medium text-gray-500 dark:text-slate-400">
+                    Branch
+                  </th>
+                  <th className="text-right py-3 px-4 font-medium text-gray-500 dark:text-slate-400">
+                    Base Rate
+                  </th>
+                  <th className="text-left py-3 px-4 font-medium text-gray-500 dark:text-slate-400">
+                    Started
+                  </th>
+                  <th className="text-center py-3 px-4 font-medium text-gray-500 dark:text-slate-400">
+                    Actions
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -331,7 +436,9 @@ export default function Staff() {
                         {member.role.replace("-", " ")}
                       </td>
                       <td className="py-3 px-4">
-                        <span className={`px-2 py-1 rounded text-xs font-medium capitalize ${EMP_COLORS[member.employmentType]}`}>
+                        <span
+                          className={`px-2 py-1 rounded text-xs font-medium capitalize ${EMP_COLORS[member.employmentType]}`}
+                        >
                           {member.employmentType}
                         </span>
                       </td>
@@ -379,19 +486,29 @@ export default function Staff() {
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                               <div>
                                 <p className="text-xs text-gray-500 dark:text-slate-400">Total Shifts</p>
-                                <p className="font-bold text-gray-900 dark:text-white">{payData[member.id].summary.totalShifts}</p>
+                                <p className="font-bold text-gray-900 dark:text-white">
+                                  {payData[member.id].summary.totalShifts}
+                                </p>
                               </div>
                               <div>
                                 <p className="text-xs text-gray-500 dark:text-slate-400">Total Hours</p>
-                                <p className="font-bold text-gray-900 dark:text-white">{payData[member.id].summary.totalHours}h</p>
+                                <p className="font-bold text-gray-900 dark:text-white">
+                                  {payData[member.id].summary.totalHours}h
+                                </p>
                               </div>
                               <div>
                                 <p className="text-xs text-gray-500 dark:text-slate-400">Ordinary Pay</p>
-                                <p className="font-bold text-gray-900 dark:text-white">{formatCurrency(payData[member.id].summary.totalOrdinaryPay)}</p>
+                                <p className="font-bold text-gray-900 dark:text-white">
+                                  {formatCurrency(payData[member.id].summary.totalOrdinaryPay)}
+                                </p>
                               </div>
                               <div>
-                                <p className="text-xs text-gray-500 dark:text-slate-400">Gross (incl. penalties)</p>
-                                <p className="font-bold text-green-600">{formatCurrency(payData[member.id].summary.totalGross)}</p>
+                                <p className="text-xs text-gray-500 dark:text-slate-400">
+                                  Gross (incl. penalties)
+                                </p>
+                                <p className="font-bold text-green-600">
+                                  {formatCurrency(payData[member.id].summary.totalGross)}
+                                </p>
                               </div>
                             </div>
                           )}
@@ -415,7 +532,10 @@ export default function Staff() {
               <h2 className="text-lg font-bold text-gray-900 dark:text-white">
                 {editingId ? "Edit Staff Member" : "Add Staff Member"}
               </h2>
-              <button onClick={() => setShowForm(false)} className="p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg">
+              <button
+                onClick={() => setShowForm(false)}
+                className="p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg"
+              >
                 <X size={18} />
               </button>
             </div>
@@ -428,86 +548,167 @@ export default function Staff() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">Full Name *</label>
-                  <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white" />
+                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                    Full Name *
+                  </label>
+                  <input
+                    required
+                    value={form.name}
+                    onChange={(e) => setForm({ ...form, name: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white"
+                  />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">Email *</label>
-                  <input required type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })}
+                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                    Email *
+                  </label>
+                  <input
+                    required
+                    type="email"
+                    value={form.email}
+                    onChange={(e) => setForm({ ...form, email: e.target.value })}
                     disabled={!!editingId}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white disabled:opacity-50" />
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white disabled:opacity-50"
+                  />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">Phone (AU format)</label>
-                  <input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                    Phone (AU format)
+                  </label>
+                  <input
+                    value={form.phone}
+                    onChange={(e) => setForm({ ...form, phone: e.target.value })}
                     placeholder="0412 345 678"
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white" />
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white"
+                  />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">Role *</label>
-                  <select required value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white capitalize">
-                    {ROLES.map((r) => <option key={r} value={r}>{r.replace("-", " ")}</option>)}
+                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                    Role *
+                  </label>
+                  <select
+                    required
+                    value={form.role}
+                    onChange={(e) => setForm({ ...form, role: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white capitalize"
+                  >
+                    {ROLES.map((r) => (
+                      <option key={r} value={r}>
+                        {r.replace("-", " ")}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">Employment Type *</label>
-                  <select required value={form.employmentType} onChange={(e) => setForm({ ...form, employmentType: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white capitalize">
-                    {EMP_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                    Employment Type *
+                  </label>
+                  <select
+                    required
+                    value={form.employmentType}
+                    onChange={(e) => setForm({ ...form, employmentType: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white capitalize"
+                  >
+                    {EMP_TYPES.map((t) => (
+                      <option key={t} value={t}>
+                        {t}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
                     Base Hourly Rate (AUD) * <span className="text-gray-400">(min. $23.23)</span>
                   </label>
-                  <input required type="number" step="0.01" min="23.23" value={form.baseHourlyRate}
+                  <input
+                    required
+                    type="number"
+                    step="0.01"
+                    min="23.23"
+                    value={form.baseHourlyRate}
                     onChange={(e) => setForm({ ...form, baseHourlyRate: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white" />
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white"
+                  />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">Branch</label>
-                  <select value={form.branch} onChange={(e) => setForm({ ...form, branch: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white">
-                    {BRANCHES.map((b) => <option key={b} value={b}>{b}</option>)}
+                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                    Branch
+                  </label>
+                  <select
+                    value={form.branch}
+                    onChange={(e) => setForm({ ...form, branch: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white"
+                  >
+                    {BRANCHES.map((b) => (
+                      <option key={b} value={b}>
+                        {b}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">Start Date</label>
-                  <input type="date" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white" />
+                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                    Start Date
+                  </label>
+                  <input
+                    type="date"
+                    value={form.startDate}
+                    onChange={(e) => setForm({ ...form, startDate: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white"
+                  />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">TFN (last 4 digits only)</label>
-                  <input maxLength={4} value={form.tfnLastFour} onChange={(e) => setForm({ ...form, tfnLastFour: e.target.value.replace(/\D/g, "") })}
+                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                    TFN (last 4 digits only)
+                  </label>
+                  <input
+                    maxLength={4}
+                    value={form.tfnLastFour}
+                    onChange={(e) => setForm({ ...form, tfnLastFour: e.target.value.replace(/\D/g, "") })}
                     placeholder="e.g. 1234"
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white" />
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white"
+                  />
                 </div>
               </div>
 
               <div className="border-t border-gray-200 dark:border-slate-700 pt-4">
-                <p className="text-xs font-medium text-gray-700 dark:text-slate-300 mb-3">Emergency Contact</p>
+                <p className="text-xs font-medium text-gray-700 dark:text-slate-300 mb-3">
+                  Emergency Contact
+                </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <input placeholder="Name" value={form.emergencyContactName}
+                  <input
+                    placeholder="Name"
+                    value={form.emergencyContactName}
                     onChange={(e) => setForm({ ...form, emergencyContactName: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white" />
-                  <input placeholder="Phone" value={form.emergencyContactPhone}
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white"
+                  />
+                  <input
+                    placeholder="Phone"
+                    value={form.emergencyContactPhone}
                     onChange={(e) => setForm({ ...form, emergencyContactPhone: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white" />
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white"
+                  />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">Notes</label>
-                <textarea rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                  Notes
+                </label>
+                <textarea
+                  rows={2}
+                  value={form.notes}
+                  onChange={(e) => setForm({ ...form, notes: e.target.value })}
                   placeholder="Any notes about this staff member…"
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white resize-none" />
+                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white resize-none"
+                />
               </div>
 
               {/* Portal Password */}
               <div className="border-t border-gray-200 dark:border-slate-700 pt-4">
-                <p className="text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">Staff Portal Password</p>
+                <p className="text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                  Staff Portal Password
+                </p>
                 <p className="text-xs text-gray-400 dark:text-slate-500 mb-3">
                   {editingId
                     ? "Leave blank to keep existing password. Enter a new one to change it."
@@ -518,7 +719,9 @@ export default function Staff() {
                     type={showPw ? "text" : "password"}
                     value={form.password}
                     onChange={(e) => setForm({ ...form, password: e.target.value })}
-                    placeholder={editingId ? "New password (min. 8 chars)" : "Set portal password (min. 8 chars)"}
+                    placeholder={
+                      editingId ? "New password (min. 8 chars)" : "Set portal password (min. 8 chars)"
+                    }
                     minLength={form.password ? 8 : undefined}
                     className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white pr-10"
                   />
@@ -533,13 +736,25 @@ export default function Staff() {
               </div>
 
               <div className="flex gap-3 pt-2">
-                <button type="button" onClick={() => setShowForm(false)}
-                  className="flex-1 py-2.5 border border-gray-300 dark:border-slate-600 text-gray-700 dark:text-slate-300 rounded-lg text-sm hover:bg-gray-50 dark:hover:bg-slate-700">
+                <button
+                  type="button"
+                  onClick={() => setShowForm(false)}
+                  className="flex-1 py-2.5 border border-gray-300 dark:border-slate-600 text-gray-700 dark:text-slate-300 rounded-lg text-sm hover:bg-gray-50 dark:hover:bg-slate-700"
+                >
                   Cancel
                 </button>
-                <button type="submit" disabled={formLoading}
-                  className="flex-1 py-2.5 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 disabled:opacity-50 flex items-center justify-center gap-2">
-                  {formLoading ? "Saving…" : <><Check size={16} /> {editingId ? "Save Changes" : "Add Staff Member"}</>}
+                <button
+                  type="submit"
+                  disabled={formLoading}
+                  className="flex-1 py-2.5 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 disabled:opacity-50 flex items-center justify-center gap-2"
+                >
+                  {formLoading ? (
+                    "Saving…"
+                  ) : (
+                    <>
+                      <Check size={16} /> {editingId ? "Save Changes" : "Add Staff Member"}
+                    </>
+                  )}
                 </button>
               </div>
             </form>
@@ -553,15 +768,20 @@ export default function Staff() {
           <div className="bg-white dark:bg-slate-800 rounded-xl shadow-xl p-6 max-w-sm w-full">
             <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-2">Deactivate Staff Member?</h3>
             <p className="text-sm text-gray-600 dark:text-slate-400 mb-6">
-              This staff member will be marked inactive and removed from future roster selections. Their records are preserved.
+              This staff member will be marked inactive and removed from future roster selections. Their
+              records are preserved.
             </p>
             <div className="flex gap-3">
-              <button onClick={() => setDeleteId(null)}
-                className="flex-1 py-2 border border-gray-300 dark:border-slate-600 rounded-lg text-sm text-gray-700 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700">
+              <button
+                onClick={() => setDeleteId(null)}
+                className="flex-1 py-2 border border-gray-300 dark:border-slate-600 rounded-lg text-sm text-gray-700 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700"
+              >
                 Cancel
               </button>
-              <button onClick={() => handleDelete(deleteId)}
-                className="flex-1 py-2 bg-red-600 text-white rounded-lg text-sm hover:bg-red-700">
+              <button
+                onClick={() => handleDelete(deleteId)}
+                className="flex-1 py-2 bg-red-600 text-white rounded-lg text-sm hover:bg-red-700"
+              >
                 Deactivate
               </button>
             </div>

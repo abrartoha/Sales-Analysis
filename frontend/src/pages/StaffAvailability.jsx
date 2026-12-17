@@ -1,7 +1,16 @@
 import { useState, useEffect, useCallback } from "react";
 import {
-  CalendarDays, CheckCircle, XCircle, Clock, AlertCircle,
-  Plus, Trash2, RefreshCw, ChevronDown, ChevronUp, X,
+  CalendarDays,
+  CheckCircle,
+  XCircle,
+  Clock,
+  AlertCircle,
+  Plus,
+  Trash2,
+  RefreshCw,
+  ChevronDown,
+  ChevronUp,
+  X,
 } from "lucide-react";
 import { staffGet, staffPost, staffDelete } from "../api/staffClient";
 
@@ -32,13 +41,17 @@ function addDays(dateStr, n) {
 
 function formatDate(str) {
   return new Date(str + "T12:00:00").toLocaleDateString("en-AU", {
-    weekday: "short", day: "numeric", month: "short", year: "numeric",
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
   });
 }
 
 function formatDateShort(str) {
   return new Date(str + "T12:00:00").toLocaleDateString("en-AU", {
-    day: "numeric", month: "short",
+    day: "numeric",
+    month: "short",
   });
 }
 
@@ -50,7 +63,9 @@ function buildMonth(year, month) {
   const days = [];
   for (let i = 0; i < startDow; i++) days.push(null);
   for (let d = 1; d <= last.getDate(); d++) {
-    const y = year, m = String(month + 1).padStart(2, "0"), dd = String(d).padStart(2, "0");
+    const y = year,
+      m = String(month + 1).padStart(2, "0"),
+      dd = String(d).padStart(2, "0");
     days.push(`${y}-${m}-${dd}`);
   }
   while (days.length % 7 !== 0) days.push(null);
@@ -58,7 +73,20 @@ function buildMonth(year, month) {
 }
 
 const DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
 
 export default function StaffAvailability() {
   const [submissions, setSubmissions] = useState([]);
@@ -92,7 +120,9 @@ export default function StaffAvailability() {
     }
   }, []);
 
-  useEffect(() => { loadSubmissions(); }, [loadSubmissions]);
+  useEffect(() => {
+    loadSubmissions();
+  }, [loadSubmissions]);
 
   function resetForm() {
     setMode("range");
@@ -116,9 +146,7 @@ export default function StaffAvailability() {
   }
 
   function toggleDate(d) {
-    setSelectedDates((prev) =>
-      prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d]
-    );
+    setSelectedDates((prev) => (prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d]));
   }
 
   async function handleSubmit(e) {
@@ -202,12 +230,16 @@ export default function StaffAvailability() {
   const today = todayStr();
 
   function prevMonth() {
-    if (calMonth === 0) { setCalYear((y) => y - 1); setCalMonth(11); }
-    else setCalMonth((m) => m - 1);
+    if (calMonth === 0) {
+      setCalYear((y) => y - 1);
+      setCalMonth(11);
+    } else setCalMonth((m) => m - 1);
   }
   function nextMonth() {
-    if (calMonth === 11) { setCalYear((y) => y + 1); setCalMonth(0); }
-    else setCalMonth((m) => m + 1);
+    if (calMonth === 11) {
+      setCalYear((y) => y + 1);
+      setCalMonth(0);
+    } else setCalMonth((m) => m + 1);
   }
 
   return (
@@ -280,7 +312,10 @@ export default function StaffAvailability() {
                   <button
                     key={value}
                     type="button"
-                    onClick={() => { setMode(value); setFormError(""); }}
+                    onClick={() => {
+                      setMode(value);
+                      setFormError("");
+                    }}
                     className={`flex-1 py-1.5 text-sm font-medium rounded-md transition-colors ${
                       mode === value
                         ? "bg-white text-gray-900 shadow-sm"
@@ -360,7 +395,9 @@ export default function StaffAvailability() {
                 {/* Day headers */}
                 <div className="grid grid-cols-7 mb-1">
                   {DOW.map((d) => (
-                    <div key={d} className="text-center text-xs font-medium text-gray-400 py-1">{d}</div>
+                    <div key={d} className="text-center text-xs font-medium text-gray-400 py-1">
+                      {d}
+                    </div>
                   ))}
                 </div>
 
@@ -433,7 +470,9 @@ export default function StaffAvailability() {
                 >
                   <option value="">Unavailable (no specific reason)</option>
                   {Object.entries(REASON_LABELS).map(([k, v]) => (
-                    <option key={k} value={k}>{v}</option>
+                    <option key={k} value={k}>
+                      {v}
+                    </option>
                   ))}
                 </select>
               </div>
@@ -492,11 +531,14 @@ export default function StaffAvailability() {
           <ul className="divide-y divide-gray-100">
             {active.map((s) => (
               <li key={s.id} className="flex items-start gap-3 px-5 py-4">
-                <div className={`mt-0.5 rounded-full p-1.5 shrink-0 ${s.type === "available" ? "bg-green-100" : "bg-red-100"}`}>
-                  {s.type === "available"
-                    ? <CheckCircle size={14} className="text-green-600" />
-                    : <XCircle size={14} className="text-red-500" />
-                  }
+                <div
+                  className={`mt-0.5 rounded-full p-1.5 shrink-0 ${s.type === "available" ? "bg-green-100" : "bg-red-100"}`}
+                >
+                  {s.type === "available" ? (
+                    <CheckCircle size={14} className="text-green-600" />
+                  ) : (
+                    <XCircle size={14} className="text-red-500" />
+                  )}
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
@@ -508,7 +550,9 @@ export default function StaffAvailability() {
                         {REASON_LABELS[s.reason] || s.reason}
                       </span>
                     )}
-                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium capitalize ${STATUS_STYLES[s.status]}`}>
+                    <span
+                      className={`text-xs px-2 py-0.5 rounded-full font-medium capitalize ${STATUS_STYLES[s.status]}`}
+                    >
                       {s.status}
                     </span>
                   </div>
@@ -521,7 +565,11 @@ export default function StaffAvailability() {
                   <p className="text-xs text-gray-300 mt-1 flex items-center gap-1">
                     <Clock size={10} />
                     {new Date(s.submittedAt).toLocaleString("en-AU", {
-                      day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true,
+                      day: "numeric",
+                      month: "short",
+                      hour: "numeric",
+                      minute: "2-digit",
+                      hour12: true,
                     })}
                   </p>
                 </div>

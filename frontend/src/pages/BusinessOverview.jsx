@@ -1,11 +1,44 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import {
-  DollarSign, TrendingUp, TrendingDown, PieChart, BarChart3,
-  Plus, Edit2, Trash2, X, Check, AlertCircle, ChevronDown, ChevronRight,
-  Search, Filter, Calendar, Info, RefreshCw, ArrowUpRight, ArrowDownRight,
-  Receipt, Wallet, Building2, Zap, Wrench, Shield, FileText, Megaphone,
-  Briefcase, Monitor, Landmark, Sparkles, Car, AlertTriangle, Truck,
-  Package, Coffee, Users, HelpCircle,
+  DollarSign,
+  TrendingUp,
+  TrendingDown,
+  PieChart,
+  BarChart3,
+  Plus,
+  Edit2,
+  Trash2,
+  X,
+  Check,
+  AlertCircle,
+  ChevronDown,
+  ChevronRight,
+  Search,
+  Filter,
+  Calendar,
+  Info,
+  RefreshCw,
+  ArrowUpRight,
+  ArrowDownRight,
+  Receipt,
+  Wallet,
+  Building2,
+  Zap,
+  Wrench,
+  Shield,
+  FileText,
+  Megaphone,
+  Briefcase,
+  Monitor,
+  Landmark,
+  Sparkles,
+  Car,
+  AlertTriangle,
+  Truck,
+  Package,
+  Coffee,
+  Users,
+  HelpCircle,
 } from "lucide-react";
 import { useApiData } from "../hooks/useApiData";
 import { apiGet, apiPost, apiPut, apiDelete } from "../api/client";
@@ -13,15 +46,30 @@ import { formatCurrency } from "../utils/helpers";
 
 /* ───────────── Icon map for expense categories ───────────── */
 const CATEGORY_ICONS = {
-  "sales-revenue": Coffee, "delivery-platform": Truck, catering: Building2,
-  "gift-cards-vouchers": Receipt, "loyalty-program": Sparkles, "other-income": Wallet,
-  "labour-costs": Users, cogs: Package, "packaging-consumables": Package,
-  "rent-occupancy": Building2, utilities: Zap, "equipment-maintenance": Wrench,
-  insurance: Shield, "licensing-registration": FileText, "compliance-regulatory": FileText,
-  "marketing-advertising": Megaphone, "professional-services": Briefcase,
-  "technology-software": Monitor, "banking-finance": Landmark, "cleaning-hygiene": Sparkles,
-  depreciation: TrendingDown, "vehicle-delivery": Car,
-  "emergency-contingency": AlertTriangle, "supply-chain": Truck,
+  "sales-revenue": Coffee,
+  "delivery-platform": Truck,
+  catering: Building2,
+  "gift-cards-vouchers": Receipt,
+  "loyalty-program": Sparkles,
+  "other-income": Wallet,
+  "labour-costs": Users,
+  cogs: Package,
+  "packaging-consumables": Package,
+  "rent-occupancy": Building2,
+  utilities: Zap,
+  "equipment-maintenance": Wrench,
+  insurance: Shield,
+  "licensing-registration": FileText,
+  "compliance-regulatory": FileText,
+  "marketing-advertising": Megaphone,
+  "professional-services": Briefcase,
+  "technology-software": Monitor,
+  "banking-finance": Landmark,
+  "cleaning-hygiene": Sparkles,
+  depreciation: TrendingDown,
+  "vehicle-delivery": Car,
+  "emergency-contingency": AlertTriangle,
+  "supply-chain": Truck,
 };
 
 const TABS = [
@@ -78,9 +126,15 @@ export default function BusinessOverview() {
 
   // Form
   const [form, setForm] = useState({
-    category: "", subcategory: "", amount: "", date: todayStr(),
-    frequency: "one-time", description: "", notes: "",
-    gstIncluded: true, taxDeductible: true,
+    category: "",
+    subcategory: "",
+    amount: "",
+    date: todayStr(),
+    frequency: "one-time",
+    description: "",
+    notes: "",
+    gstIncluded: true,
+    taxDeductible: true,
   });
   const [formError, setFormError] = useState("");
   const [formLoading, setFormLoading] = useState(false);
@@ -110,7 +164,9 @@ export default function BusinessOverview() {
     }
   }, [dateFrom, dateTo]);
 
-  useEffect(() => { fetchAll(); }, [fetchAll]);
+  useEffect(() => {
+    fetchAll();
+  }, [fetchAll]);
 
   /* ───────────── Derived data ───────────── */
   const incomeEntries = useMemo(() => entries.filter((e) => e.type === "income"), [entries]);
@@ -123,11 +179,12 @@ export default function BusinessOverview() {
     if (filterCategory) result = result.filter((e) => e.category === filterCategory);
     if (searchTerm) {
       const term = searchTerm.toLowerCase();
-      result = result.filter((e) =>
-        e.description?.toLowerCase().includes(term) ||
-        e.category.toLowerCase().includes(term) ||
-        e.subcategory.toLowerCase().includes(term) ||
-        e.notes?.toLowerCase().includes(term)
+      result = result.filter(
+        (e) =>
+          e.description?.toLowerCase().includes(term) ||
+          e.category.toLowerCase().includes(term) ||
+          e.subcategory.toLowerCase().includes(term) ||
+          e.notes?.toLowerCase().includes(term),
       );
     }
     return result;
@@ -165,9 +222,15 @@ export default function BusinessOverview() {
     setModalType(type);
     setEditingEntry(null);
     setForm({
-      category: "", subcategory: "", amount: "", date: todayStr(),
-      frequency: "one-time", description: "", notes: "",
-      gstIncluded: true, taxDeductible: true,
+      category: "",
+      subcategory: "",
+      amount: "",
+      date: todayStr(),
+      frequency: "one-time",
+      description: "",
+      notes: "",
+      gstIncluded: true,
+      taxDeductible: true,
     });
     setFormError("");
     setShowModal(true);
@@ -195,9 +258,18 @@ export default function BusinessOverview() {
     e.preventDefault();
     setFormError("");
     const amount = parseFloat(form.amount);
-    if (isNaN(amount) || amount < 0) { setFormError("Enter a valid amount."); return; }
-    if (!form.category) { setFormError("Select a category."); return; }
-    if (!form.subcategory) { setFormError("Select a subcategory."); return; }
+    if (isNaN(amount) || amount < 0) {
+      setFormError("Enter a valid amount.");
+      return;
+    }
+    if (!form.category) {
+      setFormError("Select a category.");
+      return;
+    }
+    if (!form.subcategory) {
+      setFormError("Select a subcategory.");
+      return;
+    }
 
     setFormLoading(true);
     try {
@@ -246,8 +318,9 @@ export default function BusinessOverview() {
     });
   }
 
-  const selectedCatData = (modalType === "income" ? categories.income : categories.expense)
-    .find((c) => c.key === form.category);
+  const selectedCatData = (modalType === "income" ? categories.income : categories.expense).find(
+    (c) => c.key === form.category,
+  );
 
   /* ════════════════════════ RENDER ════════════════════════ */
 
@@ -270,12 +343,16 @@ export default function BusinessOverview() {
           </p>
         </div>
         <div className="flex gap-2">
-          <button onClick={() => openAdd("income")}
-            className="flex items-center gap-2 px-3 py-2 bg-green-600 text-white rounded-lg text-sm hover:bg-green-700 transition-colors">
+          <button
+            onClick={() => openAdd("income")}
+            className="flex items-center gap-2 px-3 py-2 bg-green-600 text-white rounded-lg text-sm hover:bg-green-700 transition-colors"
+          >
             <Plus size={15} /> Add Income
           </button>
-          <button onClick={() => openAdd("expense")}
-            className="flex items-center gap-2 px-3 py-2 bg-red-600 text-white rounded-lg text-sm hover:bg-red-700 transition-colors">
+          <button
+            onClick={() => openAdd("expense")}
+            className="flex items-center gap-2 px-3 py-2 bg-red-600 text-white rounded-lg text-sm hover:bg-red-700 transition-colors"
+          >
             <Plus size={15} /> Add Expense
           </button>
         </div>
@@ -285,27 +362,51 @@ export default function BusinessOverview() {
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex items-center gap-2">
           <Calendar size={14} className="text-gray-400" />
-          <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)}
-            className="px-2 py-1.5 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-gray-800 dark:text-white" />
+          <input
+            type="date"
+            value={dateFrom}
+            onChange={(e) => setDateFrom(e.target.value)}
+            className="px-2 py-1.5 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-gray-800 dark:text-white"
+          />
           <span className="text-gray-400 text-sm">to</span>
-          <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)}
-            className="px-2 py-1.5 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-gray-800 dark:text-white" />
+          <input
+            type="date"
+            value={dateTo}
+            onChange={(e) => setDateTo(e.target.value)}
+            className="px-2 py-1.5 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-gray-800 dark:text-white"
+          />
         </div>
         <div className="flex gap-1">
           {[
-            { label: "This Month", fn: () => { setDateFrom(monthStart()); setDateTo(monthEnd()); } },
-            { label: "Last 3 Months", fn: () => {
-              const d = new Date(); d.setMonth(d.getMonth() - 3);
-              setDateFrom(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`);
-              setDateTo(monthEnd());
-            }},
-            { label: "This Year", fn: () => {
-              setDateFrom(`${new Date().getFullYear()}-01-01`);
-              setDateTo(monthEnd());
-            }},
+            {
+              label: "This Month",
+              fn: () => {
+                setDateFrom(monthStart());
+                setDateTo(monthEnd());
+              },
+            },
+            {
+              label: "Last 3 Months",
+              fn: () => {
+                const d = new Date();
+                d.setMonth(d.getMonth() - 3);
+                setDateFrom(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`);
+                setDateTo(monthEnd());
+              },
+            },
+            {
+              label: "This Year",
+              fn: () => {
+                setDateFrom(`${new Date().getFullYear()}-01-01`);
+                setDateTo(monthEnd());
+              },
+            },
           ].map((q) => (
-            <button key={q.label} onClick={q.fn}
-              className="px-2.5 py-1 text-xs bg-gray-100 dark:bg-slate-700 text-gray-600 dark:text-slate-300 rounded-md hover:bg-gray-200 dark:hover:bg-slate-600 transition-colors">
+            <button
+              key={q.label}
+              onClick={q.fn}
+              className="px-2.5 py-1 text-xs bg-gray-100 dark:bg-slate-700 text-gray-600 dark:text-slate-300 rounded-md hover:bg-gray-200 dark:hover:bg-slate-600 transition-colors"
+            >
               {q.label}
             </button>
           ))}
@@ -317,9 +418,12 @@ export default function BusinessOverview() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <SummaryCard label="Total Income" value={summary.totalIncome} icon={TrendingUp} color="green" />
           <SummaryCard label="Total Expenses" value={summary.totalExpenses} icon={TrendingDown} color="red" />
-          <SummaryCard label="Net Profit" value={summary.netProfit}
+          <SummaryCard
+            label="Net Profit"
+            value={summary.netProfit}
             icon={summary.netProfit >= 0 ? ArrowUpRight : ArrowDownRight}
-            color={summary.netProfit >= 0 ? "green" : "red"} />
+            color={summary.netProfit >= 0 ? "green" : "red"}
+          />
           <SummaryCard label="Entries" value={summary.entryCount.total} icon={Receipt} color="blue" raw />
         </div>
       )}
@@ -327,10 +431,19 @@ export default function BusinessOverview() {
       {/* Tabs */}
       <div className="flex bg-gray-100 dark:bg-slate-700 rounded-lg p-1 overflow-x-auto">
         {TABS.map((t) => (
-          <button key={t.key} onClick={() => { setTab(t.key); setFilterCategory(""); setSearchTerm(""); }}
+          <button
+            key={t.key}
+            onClick={() => {
+              setTab(t.key);
+              setFilterCategory("");
+              setSearchTerm("");
+            }}
             className={`flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-md transition-colors whitespace-nowrap ${
-              tab === t.key ? "bg-white dark:bg-slate-600 text-gray-900 dark:text-white shadow-sm" : "text-gray-500 dark:text-slate-400"
-            }`}>
+              tab === t.key
+                ? "bg-white dark:bg-slate-600 text-gray-900 dark:text-white shadow-sm"
+                : "text-gray-500 dark:text-slate-400"
+            }`}
+          >
             <t.icon size={15} />
             {t.label}
           </button>
@@ -369,7 +482,10 @@ export default function BusinessOverview() {
               <h2 className="text-lg font-bold text-gray-900 dark:text-white">
                 {editingEntry ? "Edit" : "Add"} {modalType === "income" ? "Income" : "Expense"} Entry
               </h2>
-              <button onClick={() => setShowModal(false)} className="p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg">
+              <button
+                onClick={() => setShowModal(false)}
+                className="p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg"
+              >
                 <X size={18} className="text-gray-500" />
               </button>
             </div>
@@ -386,12 +502,17 @@ export default function BusinessOverview() {
                 <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
                   Category *
                 </label>
-                <select value={form.category} required
+                <select
+                  value={form.category}
+                  required
                   onChange={(e) => setForm({ ...form, category: e.target.value, subcategory: "" })}
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white">
+                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white"
+                >
                   <option value="">Select a category…</option>
                   {(modalType === "income" ? categories.income : categories.expense).map((c) => (
-                    <option key={c.key} value={c.key}>{c.label}</option>
+                    <option key={c.key} value={c.key}>
+                      {c.label}
+                    </option>
                   ))}
                 </select>
                 {selectedCatData && (
@@ -408,12 +529,17 @@ export default function BusinessOverview() {
                   <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
                     Subcategory *
                   </label>
-                  <select value={form.subcategory} required
+                  <select
+                    value={form.subcategory}
+                    required
                     onChange={(e) => setForm({ ...form, subcategory: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white">
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white"
+                  >
                     <option value="">Select…</option>
                     {selectedCatData.subcategories.map((s) => (
-                      <option key={s.key} value={s.key}>{s.label}</option>
+                      <option key={s.key} value={s.key}>
+                        {s.label}
+                      </option>
                     ))}
                   </select>
                   {form.subcategory && (
@@ -428,26 +554,49 @@ export default function BusinessOverview() {
               {/* Amount + Date */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">Amount (AUD) *</label>
-                  <input type="number" step="0.01" min="0" required value={form.amount}
+                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                    Amount (AUD) *
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    required
+                    value={form.amount}
                     onChange={(e) => setForm({ ...form, amount: e.target.value })}
                     placeholder="0.00"
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white" />
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white"
+                  />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">Date *</label>
-                  <input type="date" required value={form.date}
+                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                    Date *
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={form.date}
                     onChange={(e) => setForm({ ...form, date: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white" />
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white"
+                  />
                 </div>
               </div>
 
               {/* Frequency */}
               <div>
-                <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">Frequency</label>
-                <select value={form.frequency} onChange={(e) => setForm({ ...form, frequency: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white">
-                  {FREQUENCIES.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
+                <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                  Frequency
+                </label>
+                <select
+                  value={form.frequency}
+                  onChange={(e) => setForm({ ...form, frequency: e.target.value })}
+                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white"
+                >
+                  {FREQUENCIES.map((f) => (
+                    <option key={f.value} value={f.value}>
+                      {f.label}
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -456,24 +605,33 @@ export default function BusinessOverview() {
                 <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
                   Description <span className="text-gray-400 font-normal">(optional)</span>
                 </label>
-                <input value={form.description} maxLength={500}
+                <input
+                  value={form.description}
+                  maxLength={500}
                   onChange={(e) => setForm({ ...form, description: e.target.value })}
                   placeholder="Brief description of this entry…"
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white" />
+                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white"
+                />
               </div>
 
               {/* GST + Tax Deductible */}
               <div className="flex gap-6">
                 <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-slate-300 cursor-pointer">
-                  <input type="checkbox" checked={form.gstIncluded}
+                  <input
+                    type="checkbox"
+                    checked={form.gstIncluded}
                     onChange={(e) => setForm({ ...form, gstIncluded: e.target.checked })}
-                    className="rounded border-gray-300 dark:border-slate-600" />
+                    className="rounded border-gray-300 dark:border-slate-600"
+                  />
                   GST included
                 </label>
                 <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-slate-300 cursor-pointer">
-                  <input type="checkbox" checked={form.taxDeductible}
+                  <input
+                    type="checkbox"
+                    checked={form.taxDeductible}
                     onChange={(e) => setForm({ ...form, taxDeductible: e.target.checked })}
-                    className="rounded border-gray-300 dark:border-slate-600" />
+                    className="rounded border-gray-300 dark:border-slate-600"
+                  />
                   Tax deductible
                 </label>
               </div>
@@ -483,20 +641,30 @@ export default function BusinessOverview() {
                 <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
                   Notes <span className="text-gray-400 font-normal">(optional)</span>
                 </label>
-                <textarea rows={2} value={form.notes} maxLength={1000}
+                <textarea
+                  rows={2}
+                  value={form.notes}
+                  maxLength={1000}
                   onChange={(e) => setForm({ ...form, notes: e.target.value })}
                   placeholder="Any additional notes…"
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white resize-none" />
+                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white resize-none"
+                />
               </div>
 
               {/* Actions */}
               <div className="flex gap-3 pt-2">
-                <button type="button" onClick={() => setShowModal(false)}
-                  className="flex-1 py-2.5 border border-gray-300 dark:border-slate-600 text-gray-700 dark:text-slate-300 rounded-lg text-sm hover:bg-gray-50 dark:hover:bg-slate-700">
+                <button
+                  type="button"
+                  onClick={() => setShowModal(false)}
+                  className="flex-1 py-2.5 border border-gray-300 dark:border-slate-600 text-gray-700 dark:text-slate-300 rounded-lg text-sm hover:bg-gray-50 dark:hover:bg-slate-700"
+                >
                   Cancel
                 </button>
-                <button type="submit" disabled={formLoading}
-                  className="flex-1 py-2.5 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 disabled:opacity-50 flex items-center justify-center gap-2">
+                <button
+                  type="submit"
+                  disabled={formLoading}
+                  className="flex-1 py-2.5 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 disabled:opacity-50 flex items-center justify-center gap-2"
+                >
                   {formLoading ? <RefreshCw size={14} className="animate-spin" /> : <Check size={15} />}
                   {formLoading ? "Saving…" : editingEntry ? "Save Changes" : "Add Entry"}
                 </button>
@@ -515,12 +683,16 @@ export default function BusinessOverview() {
               This entry will be removed from your financial records.
             </p>
             <div className="flex gap-3">
-              <button onClick={() => setDeleteId(null)}
-                className="flex-1 py-2 border border-gray-300 dark:border-slate-600 rounded-lg text-sm text-gray-700 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700">
+              <button
+                onClick={() => setDeleteId(null)}
+                className="flex-1 py-2 border border-gray-300 dark:border-slate-600 rounded-lg text-sm text-gray-700 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700"
+              >
                 Cancel
               </button>
-              <button onClick={() => handleDelete(deleteId)}
-                className="flex-1 py-2 bg-red-600 text-white rounded-lg text-sm hover:bg-red-700">
+              <button
+                onClick={() => handleDelete(deleteId)}
+                className="flex-1 py-2 bg-red-600 text-white rounded-lg text-sm hover:bg-red-700"
+              >
                 Delete
               </button>
             </div>
@@ -547,7 +719,9 @@ function SummaryCard({ label, value, icon: Icon, color, raw }) {
           <Icon size={16} />
         </div>
       </div>
-      <p className={`text-xl font-bold ${color === "red" && !raw ? "text-red-600" : color === "green" && !raw ? "text-green-600" : "text-gray-900 dark:text-white"}`}>
+      <p
+        className={`text-xl font-bold ${color === "red" && !raw ? "text-red-600" : color === "green" && !raw ? "text-green-600" : "text-gray-900 dark:text-white"}`}
+      >
         {raw ? value : formatCurrency(value)}
       </p>
     </div>
@@ -557,9 +731,22 @@ function SummaryCard({ label, value, icon: Icon, color, raw }) {
 /* ════════════════════ ENTRIES TAB ════════════════════ */
 
 function EntriesTab({
-  type, entries, grouped, activeCats, expandedCats, toggleCat,
-  getCatLabel, getSubLabel, openAdd, openEdit, setDeleteId,
-  filterCategory, setFilterCategory, searchTerm, setSearchTerm, summary,
+  type,
+  entries,
+  grouped,
+  activeCats,
+  expandedCats,
+  toggleCat,
+  getCatLabel,
+  getSubLabel,
+  openAdd,
+  openEdit,
+  setDeleteId,
+  filterCategory,
+  setFilterCategory,
+  searchTerm,
+  setSearchTerm,
+  summary,
 }) {
   const isIncome = type === "income";
   const byCategory = isIncome ? summary?.incomeByCategory : summary?.expenseByCategory;
@@ -571,15 +758,23 @@ function EntriesTab({
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-          <input value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}
+          <input
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Search entries…"
-            className="w-full pl-9 pr-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-gray-800 dark:text-white" />
+            className="w-full pl-9 pr-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-gray-800 dark:text-white"
+          />
         </div>
-        <select value={filterCategory} onChange={(e) => setFilterCategory(e.target.value)}
-          className="px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-gray-800 dark:text-white">
+        <select
+          value={filterCategory}
+          onChange={(e) => setFilterCategory(e.target.value)}
+          className="px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-gray-800 dark:text-white"
+        >
           <option value="">All Categories</option>
           {activeCats.map((c) => (
-            <option key={c.key} value={c.key}>{c.label}</option>
+            <option key={c.key} value={c.key}>
+              {c.label}
+            </option>
           ))}
         </select>
       </div>
@@ -594,16 +789,23 @@ function EntriesTab({
               const CatIcon = CATEGORY_ICONS[catKey] || Receipt;
               const pct = totalAmount > 0 ? ((data.total / totalAmount) * 100).toFixed(1) : 0;
               return (
-                <button key={catKey} onClick={() => setFilterCategory(filterCategory === catKey ? "" : catKey)}
+                <button
+                  key={catKey}
+                  onClick={() => setFilterCategory(filterCategory === catKey ? "" : catKey)}
                   className={`text-left p-3 rounded-xl border transition-colors ${
                     filterCategory === catKey
                       ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20"
                       : "border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-gray-50 dark:hover:bg-slate-700/50"
-                  }`}>
+                  }`}
+                >
                   <CatIcon size={16} className={`mb-1.5 ${isIncome ? "text-green-500" : "text-red-500"}`} />
                   <p className="text-xs text-gray-500 dark:text-slate-400 truncate">{getCatLabel(catKey)}</p>
-                  <p className="text-sm font-bold text-gray-900 dark:text-white">{formatCurrency(data.total)}</p>
-                  <p className="text-xs text-gray-400 dark:text-slate-500">{pct}% · {data.count} entries</p>
+                  <p className="text-sm font-bold text-gray-900 dark:text-white">
+                    {formatCurrency(data.total)}
+                  </p>
+                  <p className="text-xs text-gray-400 dark:text-slate-500">
+                    {pct}% · {data.count} entries
+                  </p>
                 </button>
               );
             })}
@@ -617,8 +819,7 @@ function EntriesTab({
           <p className="text-gray-500 dark:text-slate-400 text-sm">
             No {isIncome ? "income" : "expense"} entries for this period.
           </p>
-          <button onClick={openAdd}
-            className="mt-3 text-sm text-blue-600 hover:text-blue-700 font-medium">
+          <button onClick={openAdd} className="mt-3 text-sm text-blue-600 hover:text-blue-700 font-medium">
             + Add your first {isIncome ? "income" : "expense"} entry
           </button>
         </div>
@@ -632,18 +833,29 @@ function EntriesTab({
               const isExpanded = expandedCats.has(catKey);
 
               return (
-                <div key={catKey} className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 shadow-sm overflow-hidden">
-                  <button onClick={() => toggleCat(catKey)}
-                    className="w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-50 dark:hover:bg-slate-700/50 transition-colors text-left">
+                <div
+                  key={catKey}
+                  className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 shadow-sm overflow-hidden"
+                >
+                  <button
+                    onClick={() => toggleCat(catKey)}
+                    className="w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-50 dark:hover:bg-slate-700/50 transition-colors text-left"
+                  >
                     <CatIcon size={18} className={isIncome ? "text-green-500" : "text-red-500"} />
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold text-gray-900 dark:text-white">{getCatLabel(catKey)}</p>
+                      <p className="text-sm font-semibold text-gray-900 dark:text-white">
+                        {getCatLabel(catKey)}
+                      </p>
                       <p className="text-xs text-gray-400 dark:text-slate-500">{catEntries.length} entries</p>
                     </div>
                     <p className={`text-sm font-bold ${isIncome ? "text-green-600" : "text-red-600"}`}>
                       {formatCurrency(catTotal)}
                     </p>
-                    {isExpanded ? <ChevronDown size={16} className="text-gray-400" /> : <ChevronRight size={16} className="text-gray-400" />}
+                    {isExpanded ? (
+                      <ChevronDown size={16} className="text-gray-400" />
+                    ) : (
+                      <ChevronRight size={16} className="text-gray-400" />
+                    )}
                   </button>
 
                   {isExpanded && (
@@ -651,20 +863,35 @@ function EntriesTab({
                       <table className="w-full text-sm">
                         <thead>
                           <tr className="bg-gray-50 dark:bg-slate-700/50">
-                            <th className="text-left py-2 px-4 text-xs font-medium text-gray-500 dark:text-slate-400">Subcategory</th>
-                            <th className="text-left py-2 px-4 text-xs font-medium text-gray-500 dark:text-slate-400 hidden sm:table-cell">Description</th>
-                            <th className="text-left py-2 px-4 text-xs font-medium text-gray-500 dark:text-slate-400">Date</th>
-                            <th className="text-right py-2 px-4 text-xs font-medium text-gray-500 dark:text-slate-400">Amount</th>
-                            <th className="text-center py-2 px-4 text-xs font-medium text-gray-500 dark:text-slate-400 w-20">Actions</th>
+                            <th className="text-left py-2 px-4 text-xs font-medium text-gray-500 dark:text-slate-400">
+                              Subcategory
+                            </th>
+                            <th className="text-left py-2 px-4 text-xs font-medium text-gray-500 dark:text-slate-400 hidden sm:table-cell">
+                              Description
+                            </th>
+                            <th className="text-left py-2 px-4 text-xs font-medium text-gray-500 dark:text-slate-400">
+                              Date
+                            </th>
+                            <th className="text-right py-2 px-4 text-xs font-medium text-gray-500 dark:text-slate-400">
+                              Amount
+                            </th>
+                            <th className="text-center py-2 px-4 text-xs font-medium text-gray-500 dark:text-slate-400 w-20">
+                              Actions
+                            </th>
                           </tr>
                         </thead>
                         <tbody>
                           {catEntries
                             .sort((a, b) => b.date.localeCompare(a.date))
                             .map((entry) => (
-                              <tr key={entry.id} className="border-t border-gray-50 dark:border-slate-700/50 hover:bg-gray-50 dark:hover:bg-slate-700/30">
+                              <tr
+                                key={entry.id}
+                                className="border-t border-gray-50 dark:border-slate-700/50 hover:bg-gray-50 dark:hover:bg-slate-700/30"
+                              >
                                 <td className="py-2.5 px-4">
-                                  <p className="text-gray-800 dark:text-slate-200">{getSubLabel(catKey, entry.subcategory)}</p>
+                                  <p className="text-gray-800 dark:text-slate-200">
+                                    {getSubLabel(catKey, entry.subcategory)}
+                                  </p>
                                   {entry.frequency !== "one-time" && (
                                     <span className="text-[10px] px-1.5 py-0.5 bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded capitalize">
                                       {entry.frequency}
@@ -675,19 +902,28 @@ function EntriesTab({
                                   {entry.description || "—"}
                                 </td>
                                 <td className="py-2.5 px-4 text-gray-500 dark:text-slate-400 whitespace-nowrap">
-                                  {new Date(entry.date + "T12:00:00").toLocaleDateString("en-AU", { day: "numeric", month: "short" })}
+                                  {new Date(entry.date + "T12:00:00").toLocaleDateString("en-AU", {
+                                    day: "numeric",
+                                    month: "short",
+                                  })}
                                 </td>
                                 <td className="py-2.5 px-4 text-right font-medium text-gray-900 dark:text-white">
                                   {formatCurrency(entry.amount)}
                                 </td>
                                 <td className="py-2.5 px-4 text-center">
                                   <div className="flex items-center justify-center gap-1">
-                                    <button onClick={() => openEdit(entry)} title="Edit"
-                                      className="p-1 text-gray-400 hover:text-blue-600 rounded">
+                                    <button
+                                      onClick={() => openEdit(entry)}
+                                      title="Edit"
+                                      className="p-1 text-gray-400 hover:text-blue-600 rounded"
+                                    >
                                       <Edit2 size={14} />
                                     </button>
-                                    <button onClick={() => setDeleteId(entry.id)} title="Delete"
-                                      className="p-1 text-gray-400 hover:text-red-500 rounded">
+                                    <button
+                                      onClick={() => setDeleteId(entry.id)}
+                                      title="Delete"
+                                      className="p-1 text-gray-400 hover:text-red-500 rounded"
+                                    >
                                       <Trash2 size={14} />
                                     </button>
                                   </div>
@@ -743,12 +979,41 @@ function OverviewTab({ summary, categories }) {
             <BarChart3 size={16} className="text-blue-500" /> Key Financial Ratios
           </h3>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-            <RatioCard label="Gross Margin" value={ratios.grossMargin} suffix="%" good={ratios.grossMargin > 0} />
+            <RatioCard
+              label="Gross Margin"
+              value={ratios.grossMargin}
+              suffix="%"
+              good={ratios.grossMargin > 0}
+            />
             <RatioCard label="Net Margin" value={ratios.netMargin} suffix="%" good={ratios.netMargin > 0} />
-            <RatioCard label="Labour Cost" value={ratios.labourPercent} suffix="%" target="30–35%" warning={ratios.labourPercent > 35} />
-            <RatioCard label="COGS" value={ratios.cogsPercent} suffix="%" target="25–35%" warning={ratios.cogsPercent > 35} />
-            <RatioCard label="Rent" value={ratios.rentPercent} suffix="%" target="10–15%" warning={ratios.rentPercent > 15} />
-            <RatioCard label="Prime Cost" value={ratios.primeCost} suffix="%" target="< 65%" warning={ratios.primeCost > 65} />
+            <RatioCard
+              label="Labour Cost"
+              value={ratios.labourPercent}
+              suffix="%"
+              target="30–35%"
+              warning={ratios.labourPercent > 35}
+            />
+            <RatioCard
+              label="COGS"
+              value={ratios.cogsPercent}
+              suffix="%"
+              target="25–35%"
+              warning={ratios.cogsPercent > 35}
+            />
+            <RatioCard
+              label="Rent"
+              value={ratios.rentPercent}
+              suffix="%"
+              target="10–15%"
+              warning={ratios.rentPercent > 15}
+            />
+            <RatioCard
+              label="Prime Cost"
+              value={ratios.primeCost}
+              suffix="%"
+              target="< 65%"
+              warning={ratios.primeCost > 65}
+            />
           </div>
         </div>
       )}
@@ -770,13 +1035,17 @@ function OverviewTab({ summary, categories }) {
               incomeRows.map((row) => (
                 <div key={row.key} className="flex justify-between py-1">
                   <span className="text-sm text-gray-700 dark:text-slate-300">{row.label}</span>
-                  <span className="text-sm font-medium text-gray-900 dark:text-white">{formatCurrency(row.total)}</span>
+                  <span className="text-sm font-medium text-gray-900 dark:text-white">
+                    {formatCurrency(row.total)}
+                  </span>
                 </div>
               ))
             )}
             <div className="flex justify-between pt-2 mt-2 border-t border-green-200 dark:border-green-800">
               <span className="text-sm font-bold text-green-700 dark:text-green-400">Total Income</span>
-              <span className="text-sm font-bold text-green-700 dark:text-green-400">{formatCurrency(totalIncome)}</span>
+              <span className="text-sm font-bold text-green-700 dark:text-green-400">
+                {formatCurrency(totalIncome)}
+              </span>
             </div>
           </div>
 
@@ -789,23 +1058,33 @@ function OverviewTab({ summary, categories }) {
               expenseRows.map((row) => (
                 <div key={row.key} className="flex justify-between py-1">
                   <span className="text-sm text-gray-700 dark:text-slate-300">{row.label}</span>
-                  <span className="text-sm font-medium text-gray-900 dark:text-white">{formatCurrency(row.total)}</span>
+                  <span className="text-sm font-medium text-gray-900 dark:text-white">
+                    {formatCurrency(row.total)}
+                  </span>
                 </div>
               ))
             )}
             <div className="flex justify-between pt-2 mt-2 border-t border-red-200 dark:border-red-800">
               <span className="text-sm font-bold text-red-700 dark:text-red-400">Total Expenses</span>
-              <span className="text-sm font-bold text-red-700 dark:text-red-400">{formatCurrency(totalExpenses)}</span>
+              <span className="text-sm font-bold text-red-700 dark:text-red-400">
+                {formatCurrency(totalExpenses)}
+              </span>
             </div>
           </div>
 
           {/* Net Profit */}
-          <div className={`px-5 py-4 ${isProfit ? "bg-green-50 dark:bg-green-900/20" : "bg-red-50 dark:bg-red-900/20"}`}>
+          <div
+            className={`px-5 py-4 ${isProfit ? "bg-green-50 dark:bg-green-900/20" : "bg-red-50 dark:bg-red-900/20"}`}
+          >
             <div className="flex justify-between items-center">
-              <span className={`text-base font-bold ${isProfit ? "text-green-700 dark:text-green-400" : "text-red-700 dark:text-red-400"}`}>
+              <span
+                className={`text-base font-bold ${isProfit ? "text-green-700 dark:text-green-400" : "text-red-700 dark:text-red-400"}`}
+              >
                 {isProfit ? "Net Profit" : "Net Loss"}
               </span>
-              <span className={`text-lg font-bold ${isProfit ? "text-green-700 dark:text-green-400" : "text-red-700 dark:text-red-400"}`}>
+              <span
+                className={`text-lg font-bold ${isProfit ? "text-green-700 dark:text-green-400" : "text-red-700 dark:text-red-400"}`}
+              >
                 {formatCurrency(Math.abs(netProfit))}
               </span>
             </div>
@@ -823,7 +1102,9 @@ function OverviewTab({ summary, categories }) {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="p-3 rounded-lg bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800">
               <p className="text-xs text-green-600 dark:text-green-400 font-medium">GST Collected (1A)</p>
-              <p className="text-lg font-bold text-green-700 dark:text-green-300">{formatCurrency(gst.collected)}</p>
+              <p className="text-lg font-bold text-green-700 dark:text-green-300">
+                {formatCurrency(gst.collected)}
+              </p>
               <p className="text-[10px] text-green-500">1/11th of GST-inclusive income</p>
             </div>
             <div className="p-3 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
@@ -831,13 +1112,21 @@ function OverviewTab({ summary, categories }) {
               <p className="text-lg font-bold text-red-700 dark:text-red-300">{formatCurrency(gst.paid)}</p>
               <p className="text-[10px] text-red-500">1/11th of GST-inclusive expenses</p>
             </div>
-            <div className={`p-3 rounded-lg border ${gst.owing >= 0
-              ? "bg-amber-50 dark:bg-amber-900/20 border-amber-200 dark:border-amber-800"
-              : "bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800"}`}>
-              <p className={`text-xs font-medium ${gst.owing >= 0 ? "text-amber-600 dark:text-amber-400" : "text-blue-600 dark:text-blue-400"}`}>
+            <div
+              className={`p-3 rounded-lg border ${
+                gst.owing >= 0
+                  ? "bg-amber-50 dark:bg-amber-900/20 border-amber-200 dark:border-amber-800"
+                  : "bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800"
+              }`}
+            >
+              <p
+                className={`text-xs font-medium ${gst.owing >= 0 ? "text-amber-600 dark:text-amber-400" : "text-blue-600 dark:text-blue-400"}`}
+              >
                 {gst.owing >= 0 ? "GST Owing to ATO" : "GST Refund Due"}
               </p>
-              <p className={`text-lg font-bold ${gst.owing >= 0 ? "text-amber-700 dark:text-amber-300" : "text-blue-700 dark:text-blue-300"}`}>
+              <p
+                className={`text-lg font-bold ${gst.owing >= 0 ? "text-amber-700 dark:text-amber-300" : "text-blue-700 dark:text-blue-300"}`}
+              >
                 {formatCurrency(Math.abs(gst.owing))}
               </p>
               <p className={`text-[10px] ${gst.owing >= 0 ? "text-amber-500" : "text-blue-500"}`}>
@@ -854,14 +1143,30 @@ function OverviewTab({ summary, categories }) {
           <Info size={15} /> Australian Cafe Industry Benchmarks
         </h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-blue-700 dark:text-blue-400">
-          <p>• <strong>Labour costs:</strong> 30–35% of revenue</p>
-          <p>• <strong>COGS:</strong> 25–35% of revenue</p>
-          <p>• <strong>Rent:</strong> 10–15% of revenue</p>
-          <p>• <strong>Prime cost</strong> (Labour + COGS): under 65%</p>
-          <p>• <strong>Net profit margin:</strong> 5–15% is healthy</p>
-          <p>• <strong>GST:</strong> Lodge BAS quarterly (or monthly if turnover $20M+)</p>
-          <p>• <strong>Super:</strong> Due quarterly — 28 days after quarter ends</p>
-          <p>• <strong>Emergency fund:</strong> Set aside 2–5% of revenue</p>
+          <p>
+            • <strong>Labour costs:</strong> 30–35% of revenue
+          </p>
+          <p>
+            • <strong>COGS:</strong> 25–35% of revenue
+          </p>
+          <p>
+            • <strong>Rent:</strong> 10–15% of revenue
+          </p>
+          <p>
+            • <strong>Prime cost</strong> (Labour + COGS): under 65%
+          </p>
+          <p>
+            • <strong>Net profit margin:</strong> 5–15% is healthy
+          </p>
+          <p>
+            • <strong>GST:</strong> Lodge BAS quarterly (or monthly if turnover $20M+)
+          </p>
+          <p>
+            • <strong>Super:</strong> Due quarterly — 28 days after quarter ends
+          </p>
+          <p>
+            • <strong>Emergency fund:</strong> Set aside 2–5% of revenue
+          </p>
         </div>
       </div>
     </div>
@@ -871,11 +1176,20 @@ function OverviewTab({ summary, categories }) {
 /* ════════════════════ RATIO CARD ════════════════════ */
 
 function RatioCard({ label, value, suffix, target, good, warning }) {
-  const color = warning ? "text-amber-600" : good === false ? "text-red-600" : good ? "text-green-600" : "text-gray-900 dark:text-white";
+  const color = warning
+    ? "text-amber-600"
+    : good === false
+      ? "text-red-600"
+      : good
+        ? "text-green-600"
+        : "text-gray-900 dark:text-white";
   return (
     <div className="text-center">
       <p className="text-xs text-gray-500 dark:text-slate-400 mb-1">{label}</p>
-      <p className={`text-lg font-bold ${color}`}>{value}{suffix}</p>
+      <p className={`text-lg font-bold ${color}`}>
+        {value}
+        {suffix}
+      </p>
       {target && <p className="text-[10px] text-gray-400 dark:text-slate-500">Target: {target}</p>}
     </div>
   );

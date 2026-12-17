@@ -13,7 +13,7 @@ const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"
 
 const DEFAULT_AVAIL = () =>
   Object.fromEntries(
-    DAYS.map((d) => [d, { available: false, preferredStart: "07:00", preferredEnd: "15:00", notes: "" }])
+    DAYS.map((d) => [d, { available: false, preferredStart: "07:00", preferredEnd: "15:00", notes: "" }]),
   );
 
 export default function AvailabilityForm() {
@@ -35,8 +35,14 @@ export default function AvailabilityForm() {
 
     fetch(`/api/availability/form?token=${encodeURIComponent(token)}`)
       .then((res) => {
-        if (res.status === 410) return res.json().then((d) => { throw { expired: true, message: d.error }; });
-        if (!res.ok) return res.json().then((d) => { throw new Error(d.error || "Failed to load form."); });
+        if (res.status === 410)
+          return res.json().then((d) => {
+            throw { expired: true, message: d.error };
+          });
+        if (!res.ok)
+          return res.json().then((d) => {
+            throw new Error(d.error || "Failed to load form.");
+          });
         return res.json();
       })
       .then((data) => {
@@ -104,13 +110,18 @@ export default function AvailabilityForm() {
     return (
       <PageShell>
         <div className="text-center py-12">
-          <AlertCircle size={40} className={`mx-auto mb-3 ${state === "expired" ? "text-amber-500" : "text-red-500"}`} />
+          <AlertCircle
+            size={40}
+            className={`mx-auto mb-3 ${state === "expired" ? "text-amber-500" : "text-red-500"}`}
+          />
           <h2 className="text-xl font-bold text-white mb-2">
             {state === "expired" ? "Link Expired" : "Invalid Link"}
           </h2>
           <p className="text-slate-400 text-sm max-w-sm mx-auto">{errorMsg}</p>
           {state === "expired" && (
-            <p className="text-slate-500 text-xs mt-3">Ask your manager to resend the availability request.</p>
+            <p className="text-slate-500 text-xs mt-3">
+              Ask your manager to resend the availability request.
+            </p>
           )}
         </div>
       </PageShell>
@@ -127,8 +138,9 @@ export default function AvailabilityForm() {
           </div>
           <h2 className="text-xl font-bold text-white mb-2">Availability Submitted!</h2>
           <p className="text-slate-400 text-sm max-w-sm mx-auto">
-            Your availability for the week of <strong className="text-white">{formInfo?.requestedWeek}</strong> has been recorded.
-            Your manager will be in touch with your roster.
+            Your availability for the week of{" "}
+            <strong className="text-white">{formInfo?.requestedWeek}</strong> has been recorded. Your manager
+            will be in touch with your roster.
           </p>
           <p className="text-slate-500 text-xs mt-4">You can close this tab.</p>
         </div>
@@ -147,8 +159,7 @@ export default function AvailabilityForm() {
           <h2 className="text-xl font-bold text-white">Hi {formInfo?.staffName}!</h2>
           <p className="text-slate-400 text-sm mt-1">
             Please submit your availability for the week of{" "}
-            <span className="text-blue-400 font-semibold">{formInfo?.requestedWeek}</span>
-            {" "}to{" "}
+            <span className="text-blue-400 font-semibold">{formInfo?.requestedWeek}</span> to{" "}
             <span className="text-blue-400 font-semibold">{formInfo?.weekEndDate}</span>.
           </p>
         </div>
@@ -162,7 +173,9 @@ export default function AvailabilityForm() {
         {/* Summary bar */}
         <div className="flex items-center justify-between bg-slate-800 rounded-xl px-4 py-3 mb-4 border border-slate-700">
           <span className="text-sm text-slate-400">Days available this week:</span>
-          <span className={`text-lg font-bold ${availableCount >= 3 ? "text-green-400" : availableCount > 0 ? "text-amber-400" : "text-red-400"}`}>
+          <span
+            className={`text-lg font-bold ${availableCount >= 3 ? "text-green-400" : availableCount > 0 ? "text-amber-400" : "text-red-400"}`}
+          >
             {availableCount} / 7
           </span>
         </div>
@@ -185,12 +198,20 @@ export default function AvailabilityForm() {
                 {/* Day header toggle */}
                 <label className="flex items-center justify-between px-4 py-3 cursor-pointer">
                   <div className="flex items-center gap-3">
-                    <div className={`w-5 h-5 rounded border-2 flex items-center justify-center transition-colors ${avail.available ? "bg-green-500 border-green-500" : "border-slate-600"}`}>
+                    <div
+                      className={`w-5 h-5 rounded border-2 flex items-center justify-center transition-colors ${avail.available ? "bg-green-500 border-green-500" : "border-slate-600"}`}
+                    >
                       {avail.available && <Check size={12} className="text-white" />}
                     </div>
                     <div>
-                      <span className={`font-semibold ${isWeekend ? "text-blue-300" : "text-white"}`}>{day}</span>
-                      {isWeekend && <span className="ml-2 text-xs bg-blue-900/50 text-blue-400 px-1.5 py-0.5 rounded">Weekend</span>}
+                      <span className={`font-semibold ${isWeekend ? "text-blue-300" : "text-white"}`}>
+                        {day}
+                      </span>
+                      {isWeekend && (
+                        <span className="ml-2 text-xs bg-blue-900/50 text-blue-400 px-1.5 py-0.5 rounded">
+                          Weekend
+                        </span>
+                      )}
                     </div>
                   </div>
                   <input
@@ -199,7 +220,9 @@ export default function AvailabilityForm() {
                     checked={avail.available}
                     onChange={(e) => setDay(day, "available", e.target.checked)}
                   />
-                  <span className={`text-xs font-medium ${avail.available ? "text-green-400" : "text-slate-500"}`}>
+                  <span
+                    className={`text-xs font-medium ${avail.available ? "text-green-400" : "text-slate-500"}`}
+                  >
                     {avail.available ? "Available ✓" : "Not available"}
                   </span>
                 </label>
@@ -255,13 +278,20 @@ export default function AvailabilityForm() {
               className="w-full py-3.5 bg-blue-600 text-white rounded-xl font-semibold text-sm hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
             >
               {submitting ? (
-                <><div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> Submitting…</>
+                <>
+                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />{" "}
+                  Submitting…
+                </>
               ) : (
-                <><Check size={16} /> Submit Availability</>
+                <>
+                  <Check size={16} /> Submit Availability
+                </>
               )}
             </button>
             {availableCount === 0 && (
-              <p className="text-center text-xs text-amber-400 mt-2">Please mark at least one day as available before submitting.</p>
+              <p className="text-center text-xs text-amber-400 mt-2">
+                Please mark at least one day as available before submitting.
+              </p>
             )}
           </div>
 
@@ -289,9 +319,7 @@ function PageShell({ children }) {
       </header>
 
       {/* Body */}
-      <main className="flex-1 px-4 py-8 max-w-lg mx-auto w-full">
-        {children}
-      </main>
+      <main className="flex-1 px-4 py-8 max-w-lg mx-auto w-full">{children}</main>
 
       {/* Footer */}
       <footer className="text-center py-4 text-xs text-slate-600 border-t border-slate-800">

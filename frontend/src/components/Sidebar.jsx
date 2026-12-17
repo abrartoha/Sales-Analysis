@@ -137,9 +137,7 @@ export default function Sidebar() {
                   onClick={handleNavClick}
                   className={({ isActive }) =>
                     `flex items-center p-3 rounded-lg cursor-pointer transition-colors ${
-                      isActive
-                        ? "bg-blue-600 text-white"
-                        : "hover:bg-slate-800 text-slate-300"
+                      isActive ? "bg-blue-600 text-white" : "hover:bg-slate-800 text-slate-300"
                     }`
                   }
                 >

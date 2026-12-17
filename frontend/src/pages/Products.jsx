@@ -1,13 +1,5 @@
 import { useState } from "react";
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-} from "recharts";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { Search, Download, Star } from "lucide-react";
 import { useApiData } from "../hooks/useApiData";
 import { formatCurrency, exportToCSV } from "../utils/helpers";
@@ -86,7 +78,14 @@ export default function Products() {
             <BarChart data={chartData} layout="vertical">
               <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#E5E7EB" />
               <XAxis type="number" tickFormatter={(v) => `$${v / 1000}k`} axisLine={false} tickLine={false} />
-              <YAxis dataKey="name" type="category" axisLine={false} tickLine={false} width={100} tick={{ fontSize: 11 }} />
+              <YAxis
+                dataKey="name"
+                type="category"
+                axisLine={false}
+                tickLine={false}
+                width={100}
+                tick={{ fontSize: 11 }}
+              />
               <Tooltip formatter={(v) => formatCurrency(v)} />
               <Bar dataKey="revenue" fill="#3B82F6" radius={[0, 4, 4, 0]} name="Revenue" />
               <Bar dataKey="profit" fill="#10B981" radius={[0, 4, 4, 0]} name="Profit" />
@@ -101,39 +100,60 @@ export default function Products() {
             <thead>
               <tr className="bg-gray-50 dark:bg-slate-700 border-b border-gray-200 dark:border-slate-600">
                 <th className="text-left py-3 px-4 font-medium text-gray-500 dark:text-slate-400">Product</th>
-                <th className="text-left py-3 px-4 font-medium text-gray-500 dark:text-slate-400">Category</th>
+                <th className="text-left py-3 px-4 font-medium text-gray-500 dark:text-slate-400">
+                  Category
+                </th>
                 <th className="text-right py-3 px-4 font-medium text-gray-500 dark:text-slate-400">Price</th>
                 <th className="text-right py-3 px-4 font-medium text-gray-500 dark:text-slate-400">Cost</th>
                 <th className="text-right py-3 px-4 font-medium text-gray-500 dark:text-slate-400">Margin</th>
                 <th className="text-right py-3 px-4 font-medium text-gray-500 dark:text-slate-400">Sold</th>
-                <th className="text-right py-3 px-4 font-medium text-gray-500 dark:text-slate-400">Revenue</th>
-                <th className="text-center py-3 px-4 font-medium text-gray-500 dark:text-slate-400">Rating</th>
+                <th className="text-right py-3 px-4 font-medium text-gray-500 dark:text-slate-400">
+                  Revenue
+                </th>
+                <th className="text-center py-3 px-4 font-medium text-gray-500 dark:text-slate-400">
+                  Rating
+                </th>
                 <th className="text-center py-3 px-4 font-medium text-gray-500 dark:text-slate-400">Trend</th>
               </tr>
             </thead>
             <tbody>
               {filtered.map((p) => (
-                <tr key={p.id} className="border-b border-gray-100 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700/50">
+                <tr
+                  key={p.id}
+                  className="border-b border-gray-100 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700/50"
+                >
                   <td className="py-3 px-4 font-medium text-gray-900 dark:text-white">{p.name}</td>
                   <td className="py-3 px-4">
-                    <span className="px-2 py-1 bg-gray-100 dark:bg-slate-700 rounded text-xs text-gray-600 dark:text-slate-300">{p.category}</span>
+                    <span className="px-2 py-1 bg-gray-100 dark:bg-slate-700 rounded text-xs text-gray-600 dark:text-slate-300">
+                      {p.category}
+                    </span>
                   </td>
-                  <td className="py-3 px-4 text-right text-gray-700 dark:text-slate-300">{formatCurrency(p.price)}</td>
-                  <td className="py-3 px-4 text-right text-gray-700 dark:text-slate-300">{formatCurrency(p.cost)}</td>
+                  <td className="py-3 px-4 text-right text-gray-700 dark:text-slate-300">
+                    {formatCurrency(p.price)}
+                  </td>
+                  <td className="py-3 px-4 text-right text-gray-700 dark:text-slate-300">
+                    {formatCurrency(p.cost)}
+                  </td>
                   <td className="py-3 px-4 text-right">
-                    <span className={`font-medium ${(p.price - p.cost) / p.price > 0.65 ? "text-green-600" : "text-yellow-600"}`}>
+                    <span
+                      className={`font-medium ${(p.price - p.cost) / p.price > 0.65 ? "text-green-600" : "text-yellow-600"}`}
+                    >
                       {(((p.price - p.cost) / p.price) * 100).toFixed(0)}%
                     </span>
                   </td>
                   <td className="py-3 px-4 text-right text-gray-700 dark:text-slate-300">{p.sold}</td>
-                  <td className="py-3 px-4 text-right font-medium text-gray-900 dark:text-white">{formatCurrency(p.price * p.sold)}</td>
+                  <td className="py-3 px-4 text-right font-medium text-gray-900 dark:text-white">
+                    {formatCurrency(p.price * p.sold)}
+                  </td>
                   <td className="py-3 px-4 text-center">
                     <span className="flex items-center justify-center text-yellow-500">
                       <Star size={14} className="mr-1 fill-current" /> {p.rating}
                     </span>
                   </td>
                   <td className="py-3 px-4 text-center">
-                    <span className={`text-xs font-bold px-2 py-1 rounded ${p.trend === "up" ? "bg-green-100 text-green-700" : p.trend === "down" ? "bg-red-100 text-red-700" : "bg-gray-100 text-gray-600"}`}>
+                    <span
+                      className={`text-xs font-bold px-2 py-1 rounded ${p.trend === "up" ? "bg-green-100 text-green-700" : p.trend === "down" ? "bg-red-100 text-red-700" : "bg-gray-100 text-gray-600"}`}
+                    >
                       {p.trend === "up" ? "↑ Up" : p.trend === "down" ? "↓ Down" : "→ Stable"}
                     </span>
                   </td>

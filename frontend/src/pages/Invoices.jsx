@@ -17,9 +17,10 @@ export default function Invoices() {
 
   const filtered = invoices
     .filter((inv) => filter === "all" || inv.status === filter)
-    .filter((inv) =>
-      inv.supplier.toLowerCase().includes(search.toLowerCase()) ||
-      inv.id.toLowerCase().includes(search.toLowerCase()),
+    .filter(
+      (inv) =>
+        inv.supplier.toLowerCase().includes(search.toLowerCase()) ||
+        inv.id.toLowerCase().includes(search.toLowerCase()),
     );
 
   const totalPending = invoices.filter((i) => i.status === "pending").reduce((sum, i) => sum + i.amount, 0);
@@ -67,16 +68,34 @@ export default function Invoices() {
         <div className="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-gray-200 dark:border-slate-700">
           <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-4">Create New Invoice</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {[["Supplier", "text", "Supplier name"], ["Amount", "number", "0.00"], ["Items", "text", "Item description"], ["Due Date", "date", ""]].map(([label, type, placeholder]) => (
+            {[
+              ["Supplier", "text", "Supplier name"],
+              ["Amount", "number", "0.00"],
+              ["Items", "text", "Item description"],
+              ["Due Date", "date", ""],
+            ].map(([label, type, placeholder]) => (
               <div key={label}>
-                <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{label}</label>
-                <input type={type} placeholder={placeholder} className="w-full px-3 py-2 border border-gray-200 dark:border-slate-700 rounded-lg text-sm bg-white dark:bg-slate-700 text-gray-800 dark:text-white" />
+                <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+                  {label}
+                </label>
+                <input
+                  type={type}
+                  placeholder={placeholder}
+                  className="w-full px-3 py-2 border border-gray-200 dark:border-slate-700 rounded-lg text-sm bg-white dark:bg-slate-700 text-gray-800 dark:text-white"
+                />
               </div>
             ))}
           </div>
           <div className="mt-4 flex gap-3">
-            <button className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700">Save Invoice</button>
-            <button onClick={() => setShowCreate(false)} className="px-4 py-2 bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-slate-300 rounded-lg text-sm">Cancel</button>
+            <button className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700">
+              Save Invoice
+            </button>
+            <button
+              onClick={() => setShowCreate(false)}
+              className="px-4 py-2 bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-slate-300 rounded-lg text-sm"
+            >
+              Cancel
+            </button>
           </div>
         </div>
       )}
@@ -111,20 +130,34 @@ export default function Invoices() {
             <thead>
               <tr className="bg-gray-50 dark:bg-slate-700 border-b border-gray-200 dark:border-slate-600">
                 {["Invoice", "Supplier", "Items", "Date", "Amount", "Status"].map((h, i) => (
-                  <th key={h} className={`py-3 px-4 font-medium text-gray-500 ${i >= 4 ? "text-right" : "text-left"} ${h === "Status" ? "text-center" : ""}`}>{h}</th>
+                  <th
+                    key={h}
+                    className={`py-3 px-4 font-medium text-gray-500 ${i >= 4 ? "text-right" : "text-left"} ${h === "Status" ? "text-center" : ""}`}
+                  >
+                    {h}
+                  </th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {filtered.map((inv) => (
-                <tr key={inv.id} className="border-b border-gray-100 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700/50">
+                <tr
+                  key={inv.id}
+                  className="border-b border-gray-100 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700/50"
+                >
                   <td className="py-3 px-4 font-medium text-gray-900 dark:text-white">{inv.id}</td>
                   <td className="py-3 px-4 text-gray-700 dark:text-slate-300">{inv.supplier}</td>
                   <td className="py-3 px-4 text-gray-500 dark:text-slate-400 text-xs">{inv.items}</td>
                   <td className="py-3 px-4 text-gray-500 dark:text-slate-400">{inv.date}</td>
-                  <td className="py-3 px-4 text-right font-medium text-gray-900 dark:text-white">{formatCurrency(inv.amount)}</td>
+                  <td className="py-3 px-4 text-right font-medium text-gray-900 dark:text-white">
+                    {formatCurrency(inv.amount)}
+                  </td>
                   <td className="py-3 px-4 text-center">
-                    <span className={`px-2 py-1 rounded text-xs font-medium capitalize ${statusStyles[inv.status]}`}>{inv.status}</span>
+                    <span
+                      className={`px-2 py-1 rounded text-xs font-medium capitalize ${statusStyles[inv.status]}`}
+                    >
+                      {inv.status}
+                    </span>
                   </td>
                 </tr>
               ))}

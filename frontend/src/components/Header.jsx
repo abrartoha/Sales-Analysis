@@ -5,17 +5,16 @@ import { useAuth } from "../context/AuthContext";
 import { Search, Bell, Moon, Sun, Menu, X } from "lucide-react";
 
 export default function Header() {
-  const {
-    darkMode,
-    toggleDarkMode,
-    notifications,
-    markAlertRead,
-    markAllRead,
-    toggleMobileSidebar,
-  } = useApp();
+  const { darkMode, toggleDarkMode, notifications, markAlertRead, markAllRead, toggleMobileSidebar } =
+    useApp();
   const { user } = useAuth();
   const initials = user?.name
-    ? user.name.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase()
+    ? user.name
+        .split(" ")
+        .map((w) => w[0])
+        .slice(0, 2)
+        .join("")
+        .toUpperCase()
     : "?";
   const [showNotifications, setShowNotifications] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
@@ -75,7 +74,10 @@ export default function Header() {
       {/* Mobile search toggle */}
       <div className="sm:hidden relative flex-1" ref={mobileSearchRef}>
         {mobileSearchOpen ? (
-          <form onSubmit={handleSearch} className="flex items-center bg-gray-100 dark:bg-slate-700 rounded-lg px-3 py-2 w-full">
+          <form
+            onSubmit={handleSearch}
+            className="flex items-center bg-gray-100 dark:bg-slate-700 rounded-lg px-3 py-2 w-full"
+          >
             <Search size={15} className="text-gray-500 dark:text-slate-400 mr-2 shrink-0" />
             <input
               autoFocus

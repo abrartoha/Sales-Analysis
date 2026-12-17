@@ -18,10 +18,7 @@ export default function StaffPortal() {
     <div className="flex h-screen bg-gray-50 dark:bg-slate-900 font-sans">
       {/* Mobile backdrop */}
       {mobileOpen && (
-        <div
-          className="fixed inset-0 bg-black/50 z-40 md:hidden"
-          onClick={() => setMobileOpen(false)}
-        />
+        <div className="fixed inset-0 bg-black/50 z-40 md:hidden" onClick={() => setMobileOpen(false)} />
       )}
 
       {/* Sidebar */}

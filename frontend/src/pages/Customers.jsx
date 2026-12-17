@@ -1,6 +1,23 @@
 import { useState, useEffect } from "react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
-import { Users, Search, Crown, User, UserMinus, Download, Mail, Plus, X, Check, AlertCircle, Edit2, Trash2, RefreshCw, DollarSign, HelpCircle } from "lucide-react";
+import {
+  Users,
+  Search,
+  Crown,
+  User,
+  UserMinus,
+  Download,
+  Mail,
+  Plus,
+  X,
+  Check,
+  AlertCircle,
+  Edit2,
+  Trash2,
+  RefreshCw,
+  DollarSign,
+  HelpCircle,
+} from "lucide-react";
 import { useApiData } from "../hooks/useApiData";
 import { apiPost, apiPut, apiDelete } from "../api/client";
 import { formatCurrency, exportToCSV } from "../utils/helpers";
@@ -47,66 +64,125 @@ export default function Customers() {
 
   const filtered = customers
     .filter((c) => segment === "All" || c.segment === segment)
-    .filter((c) =>
-      c.name.toLowerCase().includes(search.toLowerCase()) ||
-      c.email.toLowerCase().includes(search.toLowerCase())
+    .filter(
+      (c) =>
+        c.name.toLowerCase().includes(search.toLowerCase()) ||
+        c.email.toLowerCase().includes(search.toLowerCase()),
     );
 
   const totalCLV = customers.reduce((sum, c) => sum + c.totalSpent, 0);
-  const avgVisits = customers.length ? Math.round(customers.reduce((sum, c) => sum + c.visits, 0) / customers.length) : 0;
+  const avgVisits = customers.length
+    ? Math.round(customers.reduce((sum, c) => sum + c.visits, 0) / customers.length)
+    : 0;
 
-  const refetchAll = () => { refetch(); refetchStats(); };
+  const refetchAll = () => {
+    refetch();
+    refetchStats();
+  };
 
   function toggleSelect(id) {
-    setSelectedIds((prev) => { const next = new Set(prev); next.has(id) ? next.delete(id) : next.add(id); return next; });
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
   }
   function toggleSelectAll() {
     setSelectedIds(selectedIds.size === filtered.length ? new Set() : new Set(filtered.map((c) => c.id)));
   }
-  const selectedRecipients = customers.filter((c) => selectedIds.has(c.id) && c.email).map((c) => ({ name: c.name, email: c.email }));
+  const selectedRecipients = customers
+    .filter((c) => selectedIds.has(c.id) && c.email)
+    .map((c) => ({ name: c.name, email: c.email }));
   const allFilteredSelected = filtered.length > 0 && filtered.every((c) => selectedIds.has(c.id));
 
-  function openAdd() { setForm(EMPTY_FORM); setEditingId(null); setFormError(""); setShowForm(true); }
-  function openEdit(c) {
-    setForm({ name: c.name, email: c.email, phone: c.phone, segment: c.segment, favorite: c.favorite, notes: c.notes });
-    setEditingId(c.id); setFormError(""); setShowForm(true);
+  function openAdd() {
+    setForm(EMPTY_FORM);
+    setEditingId(null);
+    setFormError("");
+    setShowForm(true);
   }
-  function openVisit(c) { setVisitCustomer(c); setVisitAmount(""); setVisitDate(new Date().toISOString().slice(0, 10)); setVisitNotes(""); setShowVisit(true); }
+  function openEdit(c) {
+    setForm({
+      name: c.name,
+      email: c.email,
+      phone: c.phone,
+      segment: c.segment,
+      favorite: c.favorite,
+      notes: c.notes,
+    });
+    setEditingId(c.id);
+    setFormError("");
+    setShowForm(true);
+  }
+  function openVisit(c) {
+    setVisitCustomer(c);
+    setVisitAmount("");
+    setVisitDate(new Date().toISOString().slice(0, 10));
+    setVisitNotes("");
+    setShowVisit(true);
+  }
 
   async function handleSubmit(e) {
     e.preventDefault();
-    if (!form.name.trim()) { setFormError("Name is required."); return; }
-    setFormLoading(true); setFormError("");
+    if (!form.name.trim()) {
+      setFormError("Name is required.");
+      return;
+    }
+    setFormLoading(true);
+    setFormError("");
     try {
-      if (editingId) { await apiPut(`/api/customers/${editingId}`, form); }
-      else { await apiPost("/api/customers", form); }
-      setShowForm(false); refetchAll();
+      if (editingId) {
+        await apiPut(`/api/customers/${editingId}`, form);
+      } else {
+        await apiPost("/api/customers", form);
+      }
+      setShowForm(false);
+      refetchAll();
       if (editingId && selectedCustomer?.id === editingId) {
         setSelectedCustomer({ ...selectedCustomer, ...form });
       }
-    } catch (err) { setFormError(err.message); }
-    finally { setFormLoading(false); }
+    } catch (err) {
+      setFormError(err.message);
+    } finally {
+      setFormLoading(false);
+    }
   }
 
   async function handleDelete(id) {
-    try { await apiDelete(`/api/customers/${id}`); setDeleteId(null); refetchAll(); if (selectedCustomer?.id === id) setSelectedCustomer(null); }
-    catch (err) { alert(err.message); }
+    try {
+      await apiDelete(`/api/customers/${id}`);
+      setDeleteId(null);
+      refetchAll();
+      if (selectedCustomer?.id === id) setSelectedCustomer(null);
+    } catch (err) {
+      alert(err.message);
+    }
   }
 
   async function handleVisit(e) {
     e.preventDefault();
     setVisitLoading(true);
     try {
-      const updated = await apiPost(`/api/customers/${visitCustomer.id}/visit`, { amount: parseFloat(visitAmount) || 0, date: visitDate, notes: visitNotes });
-      setShowVisit(false); refetchAll();
+      const updated = await apiPost(`/api/customers/${visitCustomer.id}/visit`, {
+        amount: parseFloat(visitAmount) || 0,
+        date: visitDate,
+        notes: visitNotes,
+      });
+      setShowVisit(false);
+      refetchAll();
       setSelectedCustomer(updated);
-    } catch (err) { alert(err.message); }
-    finally { setVisitLoading(false); }
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      setVisitLoading(false);
+    }
   }
 
   return (
     <div className="space-y-6">
-      {showCompose && <ComposeMessageModal recipients={selectedRecipients} onClose={() => setShowCompose(false)} />}
+      {showCompose && (
+        <ComposeMessageModal recipients={selectedRecipients} onClose={() => setShowCompose(false)} />
+      )}
 
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -116,17 +192,28 @@ export default function Customers() {
         </div>
         <div className="flex gap-2 flex-wrap">
           {selectedIds.size > 0 && (
-            <button onClick={() => setShowCompose(true)}
-              className="flex items-center px-3 py-2 bg-green-600 text-white rounded-lg text-sm hover:bg-green-700">
+            <button
+              onClick={() => setShowCompose(true)}
+              className="flex items-center px-3 py-2 bg-green-600 text-white rounded-lg text-sm hover:bg-green-700"
+            >
               <Mail size={15} className="mr-1.5" /> Message ({selectedIds.size})
             </button>
           )}
-          <button onClick={() => exportToCSV(customers.map(({ notes, ...rest }) => rest), "customers-report")}
-            className="flex items-center px-3 py-2 border border-gray-300 dark:border-slate-600 text-gray-700 dark:text-slate-300 rounded-lg text-sm hover:bg-gray-50 dark:hover:bg-slate-700">
+          <button
+            onClick={() =>
+              exportToCSV(
+                customers.map(({ notes, ...rest }) => rest),
+                "customers-report",
+              )
+            }
+            className="flex items-center px-3 py-2 border border-gray-300 dark:border-slate-600 text-gray-700 dark:text-slate-300 rounded-lg text-sm hover:bg-gray-50 dark:hover:bg-slate-700"
+          >
             <Download size={15} className="mr-1.5" /> Export
           </button>
-          <button onClick={openAdd}
-            className="flex items-center px-3 py-2 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700">
+          <button
+            onClick={openAdd}
+            className="flex items-center px-3 py-2 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700"
+          >
             <Plus size={15} className="mr-1.5" /> Add Customer
           </button>
         </div>
@@ -135,10 +222,33 @@ export default function Customers() {
       {/* Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { label: "Total Customers", value: customers.length, sub: stats.newThisMonth > 0 ? `+${stats.newThisMonth} this month` : "No new this month", tip: "The total number of active customers in your system. Customers you've added and haven't removed." },
-          { label: "VIP Customers", value: customers.filter((c) => c.segment === "VIP").length, sub: customers.length > 0 ? `${Math.round((customers.filter((c) => c.segment === "VIP").reduce((s, c) => s + c.totalSpent, 0) / Math.max(totalCLV, 1)) * 100)}% of revenue` : "—", tip: "Customers with 50+ visits or $1,000+ total spend. These are your most valuable regulars. The percentage shows how much of your total revenue comes from VIPs." },
-          { label: "Avg Visits/Customer", value: avgVisits, sub: "All time average", tip: "Total visits across all customers divided by the number of customers. Shows how often your customers come back on average." },
-          { label: "Total CLV", value: formatCurrency(totalCLV), sub: "Lifetime value", tip: "Customer Lifetime Value — the total amount all your customers have spent at your cafe combined. Higher CLV means stronger customer loyalty." },
+          {
+            label: "Total Customers",
+            value: customers.length,
+            sub: stats.newThisMonth > 0 ? `+${stats.newThisMonth} this month` : "No new this month",
+            tip: "The total number of active customers in your system. Customers you've added and haven't removed.",
+          },
+          {
+            label: "VIP Customers",
+            value: customers.filter((c) => c.segment === "VIP").length,
+            sub:
+              customers.length > 0
+                ? `${Math.round((customers.filter((c) => c.segment === "VIP").reduce((s, c) => s + c.totalSpent, 0) / Math.max(totalCLV, 1)) * 100)}% of revenue`
+                : "—",
+            tip: "Customers with 50+ visits or $1,000+ total spend. These are your most valuable regulars. The percentage shows how much of your total revenue comes from VIPs.",
+          },
+          {
+            label: "Avg Visits/Customer",
+            value: avgVisits,
+            sub: "All time average",
+            tip: "Total visits across all customers divided by the number of customers. Shows how often your customers come back on average.",
+          },
+          {
+            label: "Total CLV",
+            value: formatCurrency(totalCLV),
+            sub: "Lifetime value",
+            tip: "Customer Lifetime Value — the total amount all your customers have spent at your cafe combined. Higher CLV means stronger customer loyalty.",
+          },
         ].map((item, i) => (
           <StatCardWithTip key={i} {...item} />
         ))}
@@ -168,20 +278,29 @@ export default function Customers() {
       <div className="flex flex-col sm:flex-row flex-wrap gap-3">
         <div className="flex items-center bg-white dark:bg-slate-800 rounded-lg px-3 py-2 border border-gray-200 dark:border-slate-700 w-full sm:w-auto">
           <Search size={16} className="text-gray-400 mr-2 shrink-0" />
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search customers by name or email…"
-            className="bg-transparent border-none outline-none text-sm flex-1 min-w-0 text-gray-800 dark:text-white" />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search customers by name or email…"
+            className="bg-transparent border-none outline-none text-sm flex-1 min-w-0 text-gray-800 dark:text-white"
+          />
         </div>
         <div className="flex bg-gray-100 dark:bg-slate-700 rounded-lg p-1 overflow-x-auto">
           {SEGMENTS.map((s) => (
-            <button key={s} onClick={() => setSegment(s)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${segment === s ? "bg-white dark:bg-slate-600 text-gray-900 dark:text-white shadow-sm" : "text-gray-600 dark:text-slate-400"}`}>
+            <button
+              key={s}
+              onClick={() => setSegment(s)}
+              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${segment === s ? "bg-white dark:bg-slate-600 text-gray-900 dark:text-white shadow-sm" : "text-gray-600 dark:text-slate-400"}`}
+            >
               {s}
             </button>
           ))}
         </div>
         {filtered.length > 0 && (
-          <button onClick={toggleSelectAll}
-            className="px-3 py-1.5 text-xs font-medium rounded-lg border border-gray-200 dark:border-slate-600 text-gray-600 dark:text-slate-400 hover:bg-gray-50 dark:hover:bg-slate-700">
+          <button
+            onClick={toggleSelectAll}
+            className="px-3 py-1.5 text-xs font-medium rounded-lg border border-gray-200 dark:border-slate-600 text-gray-600 dark:text-slate-400 hover:bg-gray-50 dark:hover:bg-slate-700"
+          >
             {allFilteredSelected ? "Deselect All" : "Select All"}
           </button>
         )}
@@ -191,9 +310,21 @@ export default function Customers() {
       {selectedIds.size > 0 && (
         <div className="flex items-center gap-3 px-4 py-3 bg-green-50 dark:bg-green-900/20 rounded-lg border border-green-200 dark:border-green-800 text-sm text-green-700 dark:text-green-400">
           <Mail size={16} />
-          <span><strong>{selectedIds.size}</strong> customer{selectedIds.size !== 1 ? "s" : ""} selected</span>
-          <button onClick={() => setShowCompose(true)} className="ml-auto px-3 py-1 bg-green-600 text-white rounded-lg text-xs font-medium hover:bg-green-700">Send Promotion</button>
-          <button onClick={() => setSelectedIds(new Set())} className="text-green-600 hover:text-green-800 text-xs underline">Clear</button>
+          <span>
+            <strong>{selectedIds.size}</strong> customer{selectedIds.size !== 1 ? "s" : ""} selected
+          </span>
+          <button
+            onClick={() => setShowCompose(true)}
+            className="ml-auto px-3 py-1 bg-green-600 text-white rounded-lg text-xs font-medium hover:bg-green-700"
+          >
+            Send Promotion
+          </button>
+          <button
+            onClick={() => setSelectedIds(new Set())}
+            className="text-green-600 hover:text-green-800 text-xs underline"
+          >
+            Clear
+          </button>
         </div>
       )}
 
@@ -203,9 +334,18 @@ export default function Customers() {
           {filtered.length === 0 ? (
             <div className="text-center py-16">
               <Users size={40} className="mx-auto text-gray-300 dark:text-slate-600 mb-3" />
-              <p className="text-gray-500 dark:text-slate-400 text-sm">{customers.length === 0 ? "No customers yet. Add your first customer to get started." : "No customers match your filters."}</p>
+              <p className="text-gray-500 dark:text-slate-400 text-sm">
+                {customers.length === 0
+                  ? "No customers yet. Add your first customer to get started."
+                  : "No customers match your filters."}
+              </p>
               {customers.length === 0 && (
-                <button onClick={openAdd} className="mt-3 text-sm text-blue-600 hover:text-blue-700 font-medium">+ Add your first customer</button>
+                <button
+                  onClick={openAdd}
+                  className="mt-3 text-sm text-blue-600 hover:text-blue-700 font-medium"
+                >
+                  + Add your first customer
+                </button>
               )}
             </div>
           ) : (
@@ -214,38 +354,89 @@ export default function Customers() {
                 <thead>
                   <tr className="bg-gray-50 dark:bg-slate-700 border-b border-gray-200 dark:border-slate-600">
                     <th className="py-3 px-4 w-8">
-                      <input type="checkbox" checked={allFilteredSelected} onChange={toggleSelectAll} className="rounded border-gray-300 text-blue-600" />
+                      <input
+                        type="checkbox"
+                        checked={allFilteredSelected}
+                        onChange={toggleSelectAll}
+                        className="rounded border-gray-300 text-blue-600"
+                      />
                     </th>
-                    <th className="text-left py-3 px-4 font-medium text-gray-500 dark:text-slate-400">Customer</th>
-                    <th className="text-center py-3 px-4 font-medium text-gray-500 dark:text-slate-400">Segment</th>
-                    <th className="text-right py-3 px-4 font-medium text-gray-500 dark:text-slate-400">Visits</th>
-                    <th className="text-right py-3 px-4 font-medium text-gray-500 dark:text-slate-400">Total Spent</th>
-                    <th className="text-left py-3 px-4 font-medium text-gray-500 dark:text-slate-400 hidden md:table-cell">Favorite</th>
-                    <th className="text-center py-3 px-4 font-medium text-gray-500 dark:text-slate-400 w-24">Actions</th>
+                    <th className="text-left py-3 px-4 font-medium text-gray-500 dark:text-slate-400">
+                      Customer
+                    </th>
+                    <th className="text-center py-3 px-4 font-medium text-gray-500 dark:text-slate-400">
+                      Segment
+                    </th>
+                    <th className="text-right py-3 px-4 font-medium text-gray-500 dark:text-slate-400">
+                      Visits
+                    </th>
+                    <th className="text-right py-3 px-4 font-medium text-gray-500 dark:text-slate-400">
+                      Total Spent
+                    </th>
+                    <th className="text-left py-3 px-4 font-medium text-gray-500 dark:text-slate-400 hidden md:table-cell">
+                      Favorite
+                    </th>
+                    <th className="text-center py-3 px-4 font-medium text-gray-500 dark:text-slate-400 w-24">
+                      Actions
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {filtered.map((c) => (
-                    <tr key={c.id} onClick={() => setSelectedCustomer(c)}
-                      className={`border-b border-gray-100 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700/50 cursor-pointer ${selectedCustomer?.id === c.id ? "bg-blue-50 dark:bg-blue-900/20" : ""} ${selectedIds.has(c.id) ? "bg-green-50/40 dark:bg-green-900/10" : ""}`}>
+                    <tr
+                      key={c.id}
+                      onClick={() => setSelectedCustomer(c)}
+                      className={`border-b border-gray-100 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700/50 cursor-pointer ${selectedCustomer?.id === c.id ? "bg-blue-50 dark:bg-blue-900/20" : ""} ${selectedIds.has(c.id) ? "bg-green-50/40 dark:bg-green-900/10" : ""}`}
+                    >
                       <td className="py-3 px-4" onClick={(e) => e.stopPropagation()}>
-                        <input type="checkbox" checked={selectedIds.has(c.id)} onChange={() => toggleSelect(c.id)} className="rounded border-gray-300 text-blue-600" />
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.has(c.id)}
+                          onChange={() => toggleSelect(c.id)}
+                          className="rounded border-gray-300 text-blue-600"
+                        />
                       </td>
                       <td className="py-3 px-4">
                         <p className="font-medium text-gray-900 dark:text-white">{c.name}</p>
                         <p className="text-xs text-gray-500">{c.email || "No email"}</p>
                       </td>
                       <td className="py-3 px-4 text-center">
-                        <span className={`px-2 py-1 rounded text-xs font-medium ${segmentColors[c.segment]?.bg}`}>{c.segment}</span>
+                        <span
+                          className={`px-2 py-1 rounded text-xs font-medium ${segmentColors[c.segment]?.bg}`}
+                        >
+                          {c.segment}
+                        </span>
                       </td>
                       <td className="py-3 px-4 text-right text-gray-700 dark:text-slate-300">{c.visits}</td>
-                      <td className="py-3 px-4 text-right font-medium text-gray-900 dark:text-white">{formatCurrency(c.totalSpent)}</td>
-                      <td className="py-3 px-4 text-gray-700 dark:text-slate-300 hidden md:table-cell">{c.favorite || "—"}</td>
+                      <td className="py-3 px-4 text-right font-medium text-gray-900 dark:text-white">
+                        {formatCurrency(c.totalSpent)}
+                      </td>
+                      <td className="py-3 px-4 text-gray-700 dark:text-slate-300 hidden md:table-cell">
+                        {c.favorite || "—"}
+                      </td>
                       <td className="py-3 px-4" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-center gap-1">
-                          <button onClick={() => openVisit(c)} title="Record Visit" className="p-1.5 text-green-500 hover:bg-green-50 dark:hover:bg-green-900/20 rounded"><DollarSign size={14} /></button>
-                          <button onClick={() => openEdit(c)} title="Edit" className="p-1.5 text-gray-400 hover:text-blue-600 rounded"><Edit2 size={14} /></button>
-                          <button onClick={() => setDeleteId(c.id)} title="Delete" className="p-1.5 text-gray-400 hover:text-red-500 rounded"><Trash2 size={14} /></button>
+                          <button
+                            onClick={() => openVisit(c)}
+                            title="Record Visit"
+                            className="p-1.5 text-green-500 hover:bg-green-50 dark:hover:bg-green-900/20 rounded"
+                          >
+                            <DollarSign size={14} />
+                          </button>
+                          <button
+                            onClick={() => openEdit(c)}
+                            title="Edit"
+                            className="p-1.5 text-gray-400 hover:text-blue-600 rounded"
+                          >
+                            <Edit2 size={14} />
+                          </button>
+                          <button
+                            onClick={() => setDeleteId(c.id)}
+                            title="Delete"
+                            className="p-1.5 text-gray-400 hover:text-red-500 rounded"
+                          >
+                            <Trash2 size={14} />
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -266,7 +457,11 @@ export default function Customers() {
                 </div>
                 <div className="ml-3">
                   <h3 className="font-bold text-gray-900 dark:text-white">{selectedCustomer.name}</h3>
-                  <span className={`px-2 py-0.5 rounded text-xs font-medium ${segmentColors[selectedCustomer.segment]?.bg}`}>{selectedCustomer.segment}</span>
+                  <span
+                    className={`px-2 py-0.5 rounded text-xs font-medium ${segmentColors[selectedCustomer.segment]?.bg}`}
+                  >
+                    {selectedCustomer.segment}
+                  </span>
                 </div>
               </div>
               <div className="space-y-3 text-sm">
@@ -281,7 +476,11 @@ export default function Customers() {
                 ].map(([label, value]) => (
                   <div key={label} className="flex justify-between">
                     <span className="text-gray-500">{label}</span>
-                    <span className={`text-gray-800 dark:text-white ${label === "CLV" ? "font-bold text-green-600" : ""}`}>{value}</span>
+                    <span
+                      className={`text-gray-800 dark:text-white ${label === "CLV" ? "font-bold text-green-600" : ""}`}
+                    >
+                      {value}
+                    </span>
                   </div>
                 ))}
                 {selectedCustomer.notes && (
@@ -292,13 +491,20 @@ export default function Customers() {
                 )}
               </div>
               <div className="flex gap-2 mt-4">
-                <button onClick={() => openVisit(selectedCustomer)}
-                  className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 bg-green-600 text-white rounded-lg text-sm hover:bg-green-700">
+                <button
+                  onClick={() => openVisit(selectedCustomer)}
+                  className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 bg-green-600 text-white rounded-lg text-sm hover:bg-green-700"
+                >
                   <DollarSign size={14} /> Record Visit
                 </button>
                 {selectedCustomer.email && (
-                  <button onClick={() => { setSelectedIds(new Set([selectedCustomer.id])); setShowCompose(true); }}
-                    className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 border border-gray-300 dark:border-slate-600 text-gray-700 dark:text-slate-300 rounded-lg text-sm hover:bg-gray-50 dark:hover:bg-slate-700">
+                  <button
+                    onClick={() => {
+                      setSelectedIds(new Set([selectedCustomer.id]));
+                      setShowCompose(true);
+                    }}
+                    className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 border border-gray-300 dark:border-slate-600 text-gray-700 dark:text-slate-300 rounded-lg text-sm hover:bg-gray-50 dark:hover:bg-slate-700"
+                  >
                     <Mail size={14} /> Message
                   </button>
                 )}
@@ -318,8 +524,15 @@ export default function Customers() {
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <div className="bg-white dark:bg-slate-800 rounded-xl shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between p-5 border-b border-gray-200 dark:border-slate-700">
-              <h2 className="text-lg font-bold text-gray-900 dark:text-white">{editingId ? "Edit Customer" : "Add Customer"}</h2>
-              <button onClick={() => setShowForm(false)} className="p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg"><X size={18} /></button>
+              <h2 className="text-lg font-bold text-gray-900 dark:text-white">
+                {editingId ? "Edit Customer" : "Add Customer"}
+              </h2>
+              <button
+                onClick={() => setShowForm(false)}
+                className="p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg"
+              >
+                <X size={18} />
+              </button>
             </div>
             <form onSubmit={handleSubmit} className="p-5 space-y-4">
               {formError && (
@@ -328,46 +541,96 @@ export default function Customers() {
                 </div>
               )}
               <div>
-                <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">Full Name *</label>
-                <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Sarah Chen"
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white" />
+                <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                  Full Name *
+                </label>
+                <input
+                  required
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  placeholder="e.g. Sarah Chen"
+                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white"
+                />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">Email</label>
-                  <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="customer@email.com"
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white" />
+                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                    Email
+                  </label>
+                  <input
+                    type="email"
+                    value={form.email}
+                    onChange={(e) => setForm({ ...form, email: e.target.value })}
+                    placeholder="customer@email.com"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white"
+                  />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">Phone</label>
-                  <input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="+61 412 345 678"
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white" />
+                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                    Phone
+                  </label>
+                  <input
+                    value={form.phone}
+                    onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                    placeholder="+61 412 345 678"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white"
+                  />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">Segment</label>
-                  <select value={form.segment} onChange={(e) => setForm({ ...form, segment: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white">
-                    {SEGMENTS.filter((s) => s !== "All").map((s) => <option key={s} value={s}>{s}</option>)}
+                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                    Segment
+                  </label>
+                  <select
+                    value={form.segment}
+                    onChange={(e) => setForm({ ...form, segment: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white"
+                  >
+                    {SEGMENTS.filter((s) => s !== "All").map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">Favorite Item</label>
-                  <input value={form.favorite} onChange={(e) => setForm({ ...form, favorite: e.target.value })} placeholder="e.g. Flat White"
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white" />
+                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                    Favorite Item
+                  </label>
+                  <input
+                    value={form.favorite}
+                    onChange={(e) => setForm({ ...form, favorite: e.target.value })}
+                    placeholder="e.g. Flat White"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white"
+                  />
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">Notes</label>
-                <textarea rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Preferences, allergies, regular order…"
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white resize-none" />
+                <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                  Notes
+                </label>
+                <textarea
+                  rows={2}
+                  value={form.notes}
+                  onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                  placeholder="Preferences, allergies, regular order…"
+                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white resize-none"
+                />
               </div>
               <div className="flex gap-3">
-                <button type="button" onClick={() => setShowForm(false)}
-                  className="flex-1 py-2.5 border border-gray-300 dark:border-slate-600 text-gray-700 dark:text-slate-300 rounded-lg text-sm">Cancel</button>
-                <button type="submit" disabled={formLoading}
-                  className="flex-1 py-2.5 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 disabled:opacity-50 flex items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowForm(false)}
+                  className="flex-1 py-2.5 border border-gray-300 dark:border-slate-600 text-gray-700 dark:text-slate-300 rounded-lg text-sm"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={formLoading}
+                  className="flex-1 py-2.5 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 disabled:opacity-50 flex items-center justify-center gap-2"
+                >
                   {formLoading ? <RefreshCw size={14} className="animate-spin" /> : <Check size={15} />}
                   {formLoading ? "Saving…" : editingId ? "Save Changes" : "Add Customer"}
                 </button>
@@ -385,41 +648,75 @@ export default function Customers() {
               <h2 className="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
                 <DollarSign size={20} className="text-green-500" /> Record Visit
               </h2>
-              <button onClick={() => setShowVisit(false)} className="p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg"><X size={18} /></button>
+              <button
+                onClick={() => setShowVisit(false)}
+                className="p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg"
+              >
+                <X size={18} />
+              </button>
             </div>
             <form onSubmit={handleVisit} className="p-5 space-y-4">
               <p className="text-sm text-gray-600 dark:text-slate-400">
-                Recording a visit for <strong className="text-gray-900 dark:text-white">{visitCustomer.name}</strong>
+                Recording a visit for{" "}
+                <strong className="text-gray-900 dark:text-white">{visitCustomer.name}</strong>
               </p>
               <p className="text-xs text-gray-400 dark:text-slate-500">
                 Current: {visitCustomer.visits} visits · {formatCurrency(visitCustomer.totalSpent)} spent
               </p>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">Amount Spent ($)</label>
-                  <input type="number" step="0.01" min="0" value={visitAmount}
-                    onChange={(e) => setVisitAmount(e.target.value)} placeholder="0.00"
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white" />
+                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                    Amount Spent ($)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={visitAmount}
+                    onChange={(e) => setVisitAmount(e.target.value)}
+                    placeholder="0.00"
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white"
+                  />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">Date</label>
-                  <input type="date" value={visitDate} onChange={(e) => setVisitDate(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white" />
+                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                    Date
+                  </label>
+                  <input
+                    type="date"
+                    value={visitDate}
+                    onChange={(e) => setVisitDate(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white"
+                  />
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">Notes (optional)</label>
-                <input value={visitNotes} onChange={(e) => setVisitNotes(e.target.value)} placeholder="What they ordered…"
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white" />
+                <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                  Notes (optional)
+                </label>
+                <input
+                  value={visitNotes}
+                  onChange={(e) => setVisitNotes(e.target.value)}
+                  placeholder="What they ordered…"
+                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white"
+                />
               </div>
               <div className="p-3 bg-green-50 dark:bg-green-900/20 rounded-lg text-xs text-green-700 dark:text-green-400">
                 Segment auto-upgrades: 50+ visits or $1,000+ spent → VIP, 20+ visits or $400+ → Regular
               </div>
               <div className="flex gap-3">
-                <button type="button" onClick={() => setShowVisit(false)}
-                  className="flex-1 py-2.5 border border-gray-300 dark:border-slate-600 text-gray-700 dark:text-slate-300 rounded-lg text-sm">Cancel</button>
-                <button type="submit" disabled={visitLoading}
-                  className="flex-1 py-2.5 bg-green-600 text-white rounded-lg text-sm hover:bg-green-700 disabled:opacity-50 flex items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowVisit(false)}
+                  className="flex-1 py-2.5 border border-gray-300 dark:border-slate-600 text-gray-700 dark:text-slate-300 rounded-lg text-sm"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={visitLoading}
+                  className="flex-1 py-2.5 bg-green-600 text-white rounded-lg text-sm hover:bg-green-700 disabled:opacity-50 flex items-center justify-center gap-2"
+                >
                   {visitLoading ? <RefreshCw size={14} className="animate-spin" /> : <Check size={15} />}
                   {visitLoading ? "Recording…" : "Record Visit"}
                 </button>
@@ -434,10 +731,22 @@ export default function Customers() {
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <div className="bg-white dark:bg-slate-800 rounded-xl shadow-xl p-6 max-w-sm w-full">
             <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-2">Remove Customer?</h3>
-            <p className="text-sm text-gray-600 dark:text-slate-400 mb-6">This customer will be removed from your CRM. Visit history is preserved.</p>
+            <p className="text-sm text-gray-600 dark:text-slate-400 mb-6">
+              This customer will be removed from your CRM. Visit history is preserved.
+            </p>
             <div className="flex gap-3">
-              <button onClick={() => setDeleteId(null)} className="flex-1 py-2 border border-gray-300 dark:border-slate-600 rounded-lg text-sm text-gray-700 dark:text-slate-300">Cancel</button>
-              <button onClick={() => handleDelete(deleteId)} className="flex-1 py-2 bg-red-600 text-white rounded-lg text-sm hover:bg-red-700">Remove</button>
+              <button
+                onClick={() => setDeleteId(null)}
+                className="flex-1 py-2 border border-gray-300 dark:border-slate-600 rounded-lg text-sm text-gray-700 dark:text-slate-300"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => handleDelete(deleteId)}
+                className="flex-1 py-2 bg-red-600 text-white rounded-lg text-sm hover:bg-red-700"
+              >
+                Remove
+              </button>
             </div>
           </div>
         </div>
@@ -460,7 +769,13 @@ function StatCardWithTip({ label, value, sub, tip }) {
     <div className="relative bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border border-gray-200 dark:border-slate-700">
       <div className="flex items-center justify-between">
         <p className="text-xs text-gray-500 dark:text-slate-400 uppercase font-medium">{label}</p>
-        <button onClick={(e) => { e.stopPropagation(); setShowTip((v) => !v); }} className="p-0.5 text-gray-300 dark:text-slate-600 hover:text-gray-500 dark:hover:text-slate-400 transition-colors">
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            setShowTip((v) => !v);
+          }}
+          className="p-0.5 text-gray-300 dark:text-slate-600 hover:text-gray-500 dark:hover:text-slate-400 transition-colors"
+        >
           <HelpCircle size={14} />
         </button>
       </div>

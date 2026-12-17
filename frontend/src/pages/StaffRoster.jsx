@@ -4,7 +4,9 @@ import { staffGet } from "../api/staffClient";
 
 function fmtDate(dateStr) {
   return new Date(dateStr + "T12:00:00").toLocaleDateString("en-AU", {
-    weekday: "long", day: "numeric", month: "short",
+    weekday: "long",
+    day: "numeric",
+    month: "short",
   });
 }
 
@@ -15,7 +17,7 @@ function fmtWeek(start, end) {
 function ShiftCard({ shift }) {
   const [sh, sm] = shift.startTime.split(":").map(Number);
   const [eh, em] = shift.endTime.split(":").map(Number);
-  const mins = Math.max(0, (eh * 60 + em) - (sh * 60 + sm) - (shift.breakMinutes || 0));
+  const mins = Math.max(0, eh * 60 + em - (sh * 60 + sm) - (shift.breakMinutes || 0));
   const hrs = (mins / 60).toFixed(1);
 
   return (
@@ -24,7 +26,11 @@ function ShiftCard({ shift }) {
         <p className="text-sm font-semibold text-gray-900 dark:text-white">{fmtDate(shift.date)}</p>
         <p className="text-sm text-gray-600 dark:text-slate-300 mt-0.5">
           {shift.startTime} – {shift.endTime}
-          {shift.breakMinutes > 0 && <span className="text-xs text-gray-400 dark:text-slate-500 ml-2">({shift.breakMinutes} min break)</span>}
+          {shift.breakMinutes > 0 && (
+            <span className="text-xs text-gray-400 dark:text-slate-500 ml-2">
+              ({shift.breakMinutes} min break)
+            </span>
+          )}
         </p>
         {shift.isPublicHoliday && (
           <p className="text-xs text-red-500 font-medium mt-0.5">🎌 {shift.holidayName}</p>
@@ -49,7 +55,7 @@ function WeekBlock({ week, defaultOpen = false }) {
   const totalMins = week.shifts.reduce((sum, s) => {
     const [sh, sm] = s.startTime.split(":").map(Number);
     const [eh, em] = s.endTime.split(":").map(Number);
-    return sum + Math.max(0, (eh * 60 + em) - (sh * 60 + sm) - (s.breakMinutes || 0));
+    return sum + Math.max(0, eh * 60 + em - (sh * 60 + sm) - (s.breakMinutes || 0));
   }, 0);
   const totalHrs = (totalMins / 60).toFixed(1);
 
@@ -69,7 +75,11 @@ function WeekBlock({ week, defaultOpen = false }) {
         </div>
         <div className="flex items-center gap-3">
           <span className="text-sm font-bold text-gray-700 dark:text-slate-300">{totalHrs}h</span>
-          {open ? <ChevronUp size={16} className="text-gray-400" /> : <ChevronDown size={16} className="text-gray-400" />}
+          {open ? (
+            <ChevronUp size={16} className="text-gray-400" />
+          ) : (
+            <ChevronDown size={16} className="text-gray-400" />
+          )}
         </div>
       </button>
 
@@ -83,8 +93,9 @@ function WeekBlock({ week, defaultOpen = false }) {
           {week.shifts
             .slice()
             .sort((a, b) => a.date.localeCompare(b.date))
-            .map((s) => <ShiftCard key={s.id} shift={s} />)
-          }
+            .map((s) => (
+              <ShiftCard key={s.id} shift={s} />
+            ))}
         </div>
       )}
     </div>
@@ -109,7 +120,9 @@ export default function StaffRoster() {
     }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+  }, [load]);
 
   return (
     <div className="space-y-6 max-w-2xl mx-auto">
@@ -136,7 +149,9 @@ export default function StaffRoster() {
               </div>
             ) : (
               <div className="space-y-3">
-                {upcoming.map((w, i) => <WeekBlock key={w.rosterId} week={w} defaultOpen={i === 0} />)}
+                {upcoming.map((w, i) => (
+                  <WeekBlock key={w.rosterId} week={w} defaultOpen={i === 0} />
+                ))}
               </div>
             )}
           </section>
@@ -153,7 +168,9 @@ export default function StaffRoster() {
               </button>
               {showPast && (
                 <div className="space-y-3">
-                  {past.map((w) => <WeekBlock key={w.rosterId} week={w} />)}
+                  {past.map((w) => (
+                    <WeekBlock key={w.rosterId} week={w} />
+                  ))}
                 </div>
               )}
             </section>

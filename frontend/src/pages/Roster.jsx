@@ -1,7 +1,17 @@
 import { useState, useEffect } from "react";
 import {
-  Calendar, ChevronLeft, ChevronRight, Plus, Send,
-  DollarSign, Clock, Pencil, X, Check, AlertCircle, RefreshCw,
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+  Send,
+  DollarSign,
+  Clock,
+  Pencil,
+  X,
+  Check,
+  AlertCircle,
+  RefreshCw,
   Star,
 } from "lucide-react";
 import { useApiData } from "../hooks/useApiData";
@@ -11,20 +21,20 @@ import { formatCurrency } from "../utils/helpers";
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 const DAY_COLORS = {
-  weekday:  "bg-gray-50 dark:bg-slate-800",
+  weekday: "bg-gray-50 dark:bg-slate-800",
   saturday: "bg-blue-50 dark:bg-blue-900/10",
-  sunday:   "bg-purple-50 dark:bg-purple-900/10",
-  holiday:  "bg-red-50 dark:bg-red-900/10",
+  sunday: "bg-purple-50 dark:bg-purple-900/10",
+  holiday: "bg-red-50 dark:bg-red-900/10",
 };
 
 const PENALTY_PILL = {
-  "Ordinary Time":       "bg-gray-100 text-gray-600 dark:bg-slate-700 dark:text-slate-300",
-  "Saturday Penalty":    "bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300",
-  "Sunday Penalty":      "bg-purple-100 text-purple-700 dark:bg-purple-900/50 dark:text-purple-300",
-  "Public Holiday":      "bg-red-100 text-red-700 dark:bg-red-900/50 dark:text-red-300",
-  "Casual Weekday":      "bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300",
-  "Casual Saturday":     "bg-orange-100 text-orange-700 dark:bg-orange-900/50 dark:text-orange-300",
-  "Casual Sunday":       "bg-pink-100 text-pink-700 dark:bg-pink-900/50 dark:text-pink-300",
+  "Ordinary Time": "bg-gray-100 text-gray-600 dark:bg-slate-700 dark:text-slate-300",
+  "Saturday Penalty": "bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300",
+  "Sunday Penalty": "bg-purple-100 text-purple-700 dark:bg-purple-900/50 dark:text-purple-300",
+  "Public Holiday": "bg-red-100 text-red-700 dark:bg-red-900/50 dark:text-red-300",
+  "Casual Weekday": "bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300",
+  "Casual Saturday": "bg-orange-100 text-orange-700 dark:bg-orange-900/50 dark:text-orange-300",
+  "Casual Sunday": "bg-pink-100 text-pink-700 dark:bg-pink-900/50 dark:text-pink-300",
   "Casual Public Holiday": "bg-red-200 text-red-800 dark:bg-red-900/70 dark:text-red-200",
 };
 
@@ -71,11 +81,16 @@ export default function Roster() {
   const [sendingEmail, setSendingEmail] = useState(false);
   const [sendResult, setSendResult] = useState(null);
 
-
   // Shift modal state
   // null | { mode:'add', date } | { mode:'edit', date, shiftId, staffId, staffName }
   const [shiftModal, setShiftModal] = useState(null);
-  const [shiftForm, setShiftForm] = useState({ staffId: "", startTime: "07:00", endTime: "15:00", breakMinutes: "30", note: "" });
+  const [shiftForm, setShiftForm] = useState({
+    staffId: "",
+    startTime: "07:00",
+    endTime: "15:00",
+    breakMinutes: "30",
+    note: "",
+  });
   const [shiftError, setShiftError] = useState("");
   const [shiftLoading, setShiftLoading] = useState(false);
 
@@ -99,13 +114,22 @@ export default function Roster() {
     }
   }
 
-  useEffect(() => { loadRoster(); }, [mondayDate]);
+  useEffect(() => {
+    loadRoster();
+  }, [mondayDate]);
 
   async function createRoster() {
     try {
       const r = await apiPost("/api/roster", { weekStartDate: mondayDate });
       setRoster({ ...r, shifts: [] });
-      setPaySummary({ totalShifts: 0, totalHours: 0, totalGross: 0, totalOrdinaryPay: 0, totalPenaltyPay: 0, byStaff: [] });
+      setPaySummary({
+        totalShifts: 0,
+        totalHours: 0,
+        totalGross: 0,
+        totalOrdinaryPay: 0,
+        totalPenaltyPay: 0,
+        byStaff: [],
+      });
     } catch (err) {
       alert(err.message);
     }
@@ -194,7 +218,6 @@ export default function Roster() {
     }
   }
 
-
   // Build grid: staff × days
   const shiftsGrid = {};
   for (const shift of roster?.shifts || []) {
@@ -206,10 +229,7 @@ export default function Roster() {
   const allStaff = staffList;
 
   const hasUnsentChanges =
-    roster?.status === "sent" &&
-    roster?.updatedAt &&
-    roster?.sentAt &&
-    roster.updatedAt > roster.sentAt;
+    roster?.status === "sent" && roster?.updatedAt && roster?.sentAt && roster.updatedAt > roster.sentAt;
 
   return (
     <div className="space-y-6">
@@ -217,33 +237,54 @@ export default function Roster() {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Roster Planner</h1>
-          <p className="text-sm text-gray-500 dark:text-slate-400">Week of {mondayDate} — {weekDates[6]}</p>
+          <p className="text-sm text-gray-500 dark:text-slate-400">
+            Week of {mondayDate} — {weekDates[6]}
+          </p>
         </div>
       </div>
 
       {/* Week Navigation */}
       <div className="flex items-center justify-between bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 px-4 py-3">
-        <button onClick={() => setWeekOffset((w) => w - 1)} className="p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg">
+        <button
+          onClick={() => setWeekOffset((w) => w - 1)}
+          className="p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg"
+        >
           <ChevronLeft size={18} />
         </button>
         <div className="text-center">
           <p className="font-semibold text-gray-900 dark:text-white">
-            {weekOffset === 0 ? "This Week" : weekOffset === 1 ? "Next Week" : weekOffset === -1 ? "Last Week" : `Week of ${mondayDate}`}
+            {weekOffset === 0
+              ? "This Week"
+              : weekOffset === 1
+                ? "Next Week"
+                : weekOffset === -1
+                  ? "Last Week"
+                  : `Week of ${mondayDate}`}
           </p>
-          <p className="text-xs text-gray-500 dark:text-slate-400">{fmt(mondayDate)} – {fmt(weekDates[6])}</p>
+          <p className="text-xs text-gray-500 dark:text-slate-400">
+            {fmt(mondayDate)} – {fmt(weekDates[6])}
+          </p>
         </div>
-        <button onClick={() => setWeekOffset((w) => w + 1)} className="p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg">
+        <button
+          onClick={() => setWeekOffset((w) => w + 1)}
+          className="p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg"
+        >
           <ChevronRight size={18} />
         </button>
       </div>
 
       {loading ? (
-        <div className="text-center py-16 text-gray-500 dark:text-slate-400"><RefreshCw size={24} className="animate-spin mx-auto mb-2" /> Loading roster…</div>
+        <div className="text-center py-16 text-gray-500 dark:text-slate-400">
+          <RefreshCw size={24} className="animate-spin mx-auto mb-2" /> Loading roster…
+        </div>
       ) : !roster ? (
         <div className="text-center py-16 bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700">
           <Calendar size={40} className="mx-auto text-gray-300 dark:text-slate-600 mb-3" />
           <p className="text-gray-500 dark:text-slate-400 mb-4">No roster created for this week yet.</p>
-          <button onClick={createRoster} className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700">
+          <button
+            onClick={createRoster}
+            className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700"
+          >
             Create Roster for This Week
           </button>
         </div>
@@ -255,13 +296,41 @@ export default function Roster() {
               {[
                 { label: "Total Shifts", value: paySummary.totalShifts, icon: Calendar, suffix: "" },
                 { label: "Total Hours", value: paySummary.totalHours, icon: Clock, suffix: "h" },
-                { label: "Ordinary Pay", value: formatCurrency(paySummary.totalOrdinaryPay), icon: DollarSign, suffix: "" },
-                { label: "Penalty Pay", value: formatCurrency(paySummary.totalPenaltyPay), icon: Star, suffix: "" },
-                { label: "Gross Payroll", value: formatCurrency(paySummary.totalGross), icon: DollarSign, suffix: "", highlight: true },
+                {
+                  label: "Ordinary Pay",
+                  value: formatCurrency(paySummary.totalOrdinaryPay),
+                  icon: DollarSign,
+                  suffix: "",
+                },
+                {
+                  label: "Penalty Pay",
+                  value: formatCurrency(paySummary.totalPenaltyPay),
+                  icon: Star,
+                  suffix: "",
+                },
+                {
+                  label: "Gross Payroll",
+                  value: formatCurrency(paySummary.totalGross),
+                  icon: DollarSign,
+                  suffix: "",
+                  highlight: true,
+                },
               ].map((c) => (
-                <div key={c.label} className={`p-4 rounded-xl border shadow-sm ${c.highlight ? "bg-blue-600 text-white border-blue-600" : "bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700"}`}>
-                  <p className={`text-xs uppercase font-medium ${c.highlight ? "text-blue-100" : "text-gray-500 dark:text-slate-400"}`}>{c.label}</p>
-                  <p className={`text-xl font-bold mt-1 ${c.highlight ? "text-white" : "text-gray-900 dark:text-white"}`}>{c.value}{c.suffix}</p>
+                <div
+                  key={c.label}
+                  className={`p-4 rounded-xl border shadow-sm ${c.highlight ? "bg-blue-600 text-white border-blue-600" : "bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700"}`}
+                >
+                  <p
+                    className={`text-xs uppercase font-medium ${c.highlight ? "text-blue-100" : "text-gray-500 dark:text-slate-400"}`}
+                  >
+                    {c.label}
+                  </p>
+                  <p
+                    className={`text-xl font-bold mt-1 ${c.highlight ? "text-white" : "text-gray-900 dark:text-white"}`}
+                  >
+                    {c.value}
+                    {c.suffix}
+                  </p>
                 </div>
               ))}
             </div>
@@ -272,9 +341,12 @@ export default function Roster() {
             <div className="flex items-start gap-3 p-4 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 rounded-xl">
               <AlertCircle size={18} className="text-amber-500 shrink-0 mt-0.5" />
               <div>
-                <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">Draft — not yet sent to staff</p>
+                <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">
+                  Draft — not yet sent to staff
+                </p>
                 <p className="text-xs text-amber-700 dark:text-amber-400 mt-0.5">
-                  Keep building this roster. When it's ready, use "Save &amp; Send to Staff" below to publish it and notify everyone at once.
+                  Keep building this roster. When it's ready, use "Save &amp; Send to Staff" below to publish
+                  it and notify everyone at once.
                 </p>
               </div>
             </div>
@@ -286,7 +358,15 @@ export default function Roster() {
                   Sent to staff
                   {roster.sentAt && (
                     <span className="font-normal text-green-600 dark:text-green-400 ml-2">
-                      on {new Date(roster.sentAt).toLocaleString("en-AU", { day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true })}
+                      on{" "}
+                      {new Date(roster.sentAt).toLocaleString("en-AU", {
+                        day: "numeric",
+                        month: "long",
+                        year: "numeric",
+                        hour: "numeric",
+                        minute: "2-digit",
+                        hour12: true,
+                      })}
                     </span>
                   )}
                 </p>
@@ -299,9 +379,12 @@ export default function Roster() {
             <div className="flex items-start gap-3 p-4 bg-amber-50 dark:bg-amber-900/20 border border-amber-300 dark:border-amber-600 rounded-xl">
               <AlertCircle size={18} className="text-amber-500 shrink-0 mt-0.5" />
               <div>
-                <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">Roster updated since last send</p>
+                <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">
+                  Roster updated since last send
+                </p>
                 <p className="text-xs text-amber-700 dark:text-amber-400 mt-0.5">
-                  Staff have not been notified of these changes. Use "Resend to Staff" below to send the updated schedule.
+                  Staff have not been notified of these changes. Use "Resend to Staff" below to send the
+                  updated schedule.
                 </p>
               </div>
             </div>
@@ -312,18 +395,25 @@ export default function Roster() {
             <table className="w-full text-sm border-collapse" style={{ minWidth: "900px" }}>
               <thead>
                 <tr>
-                  <th className="text-left py-3 px-4 font-medium text-gray-500 dark:text-slate-400 border-b border-gray-200 dark:border-slate-700 w-40">Staff</th>
+                  <th className="text-left py-3 px-4 font-medium text-gray-500 dark:text-slate-400 border-b border-gray-200 dark:border-slate-700 w-40">
+                    Staff
+                  </th>
                   {DAYS.map((day, i) => {
                     const dateStr = weekDates[i];
                     const isWeekend = i >= 5;
                     return (
-                      <th key={day} className={`py-3 px-2 text-center font-medium border-b border-gray-200 dark:border-slate-700 ${isWeekend ? "text-blue-600 dark:text-blue-400" : "text-gray-500 dark:text-slate-400"}`}>
+                      <th
+                        key={day}
+                        className={`py-3 px-2 text-center font-medium border-b border-gray-200 dark:border-slate-700 ${isWeekend ? "text-blue-600 dark:text-blue-400" : "text-gray-500 dark:text-slate-400"}`}
+                      >
                         <div>{day.slice(0, 3)}</div>
                         <div className="text-xs font-normal">{fmt(dateStr)}</div>
                       </th>
                     );
                   })}
-                  <th className="py-3 px-3 text-right font-medium text-gray-500 dark:text-slate-400 border-b border-gray-200 dark:border-slate-700">Week Hrs</th>
+                  <th className="py-3 px-3 text-right font-medium text-gray-500 dark:text-slate-400 border-b border-gray-200 dark:border-slate-700">
+                    Week Hrs
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -333,21 +423,33 @@ export default function Roster() {
                     <tr key={member.id} className="border-b border-gray-100 dark:border-slate-700/50">
                       <td className="py-2 px-4">
                         <p className="font-medium text-gray-900 dark:text-white text-xs">{member.name}</p>
-                        <p className="text-xs text-gray-400 dark:text-slate-500 capitalize">{member.role.replace("-", " ")}</p>
-                        <p className="text-xs text-gray-400 dark:text-slate-500">${member.baseHourlyRate}/hr</p>
+                        <p className="text-xs text-gray-400 dark:text-slate-500 capitalize">
+                          {member.role.replace("-", " ")}
+                        </p>
+                        <p className="text-xs text-gray-400 dark:text-slate-500">
+                          ${member.baseHourlyRate}/hr
+                        </p>
                       </td>
                       {weekDates.map((dateStr, di) => {
                         const key = `${member.id}-${dateStr}`;
                         const shift = shiftsGrid[key];
                         const dayType = di >= 5 ? (di === 6 ? "sunday" : "saturday") : "weekday";
                         return (
-                          <td key={dateStr} className={`py-1 px-1 align-top ${DAY_COLORS[dayType]}`} style={{ minWidth: "110px" }}>
+                          <td
+                            key={dateStr}
+                            className={`py-1 px-1 align-top ${DAY_COLORS[dayType]}`}
+                            style={{ minWidth: "110px" }}
+                          >
                             {shift ? (
                               <div className="relative group rounded-lg border border-gray-200 dark:border-slate-600 p-1.5 bg-white dark:bg-slate-800 shadow-sm">
                                 <div className="flex justify-between items-start">
                                   <div>
-                                    <p className="text-xs font-semibold text-gray-900 dark:text-white">{shift.pay?.startTime}–{shift.pay?.endTime}</p>
-                                    <p className="text-xs text-gray-500 dark:text-slate-400">{shift.pay?.hoursWorked}h</p>
+                                    <p className="text-xs font-semibold text-gray-900 dark:text-white">
+                                      {shift.pay?.startTime}–{shift.pay?.endTime}
+                                    </p>
+                                    <p className="text-xs text-gray-500 dark:text-slate-400">
+                                      {shift.pay?.hoursWorked}h
+                                    </p>
                                   </div>
                                   <div className="opacity-0 group-hover:opacity-100 flex gap-0.5 transition-opacity">
                                     <button
@@ -367,20 +469,32 @@ export default function Roster() {
                                   </div>
                                 </div>
                                 {shift.pay?.penaltyLabel && (
-                                  <span className={`text-xs px-1.5 py-0.5 rounded-full font-medium mt-1 inline-block ${PENALTY_PILL[shift.pay.penaltyLabel] || "bg-gray-100 text-gray-600"}`}>
+                                  <span
+                                    className={`text-xs px-1.5 py-0.5 rounded-full font-medium mt-1 inline-block ${PENALTY_PILL[shift.pay.penaltyLabel] || "bg-gray-100 text-gray-600"}`}
+                                  >
                                     {shift.pay.multiplier}×
                                   </span>
                                 )}
                                 {shift.isPublicHoliday && (
-                                  <p className="text-xs text-red-500 font-medium mt-0.5">🎌 {shift.holidayName}</p>
+                                  <p className="text-xs text-red-500 font-medium mt-0.5">
+                                    🎌 {shift.holidayName}
+                                  </p>
                                 )}
                                 {shift.note && (
-                                  <p className="text-xs text-gray-400 dark:text-slate-500 italic mt-0.5 truncate" title={shift.note}>{shift.note}</p>
+                                  <p
+                                    className="text-xs text-gray-400 dark:text-slate-500 italic mt-0.5 truncate"
+                                    title={shift.note}
+                                  >
+                                    {shift.note}
+                                  </p>
                                 )}
                               </div>
                             ) : (
                               <button
-                                onClick={() => { openAddShift(dateStr); setShiftForm((f) => ({ ...f, staffId: member.id })); }}
+                                onClick={() => {
+                                  openAddShift(dateStr);
+                                  setShiftForm((f) => ({ ...f, staffId: member.id }));
+                                }}
                                 className="w-full h-12 border-2 border-dashed border-gray-200 dark:border-slate-700 rounded-lg text-gray-300 dark:text-slate-600 hover:border-blue-400 hover:text-blue-400 transition-colors flex items-center justify-center"
                               >
                                 <Plus size={14} />
@@ -391,14 +505,22 @@ export default function Roster() {
                       })}
                       <td className="py-2 px-3 text-right">
                         {memberPay ? (
-                          <p className="text-sm font-bold text-gray-900 dark:text-white">{memberPay.hours}h</p>
-                        ) : <span className="text-xs text-gray-300 dark:text-slate-600">—</span>}
+                          <p className="text-sm font-bold text-gray-900 dark:text-white">
+                            {memberPay.hours}h
+                          </p>
+                        ) : (
+                          <span className="text-xs text-gray-300 dark:text-slate-600">—</span>
+                        )}
                       </td>
                     </tr>
                   );
                 })}
                 {allStaff.length === 0 && (
-                  <tr><td colSpan={9} className="py-8 text-center text-gray-400 dark:text-slate-500">No staff found. Add staff members first.</td></tr>
+                  <tr>
+                    <td colSpan={9} className="py-8 text-center text-gray-400 dark:text-slate-500">
+                      No staff found. Add staff members first.
+                    </td>
+                  </tr>
                 )}
               </tbody>
             </table>
@@ -411,11 +533,16 @@ export default function Roster() {
             {/* Manager note */}
             <div>
               <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
-                Note to Staff <span className="text-gray-400 dark:text-slate-500 font-normal">(optional — included in the email)</span>
+                Note to Staff{" "}
+                <span className="text-gray-400 dark:text-slate-500 font-normal">
+                  (optional — included in the email)
+                </span>
               </label>
               {roster.status === "sent" ? (
                 roster.note ? (
-                  <p className="text-sm text-gray-700 dark:text-slate-300 bg-gray-50 dark:bg-slate-700/50 rounded-lg px-3 py-2 border border-gray-200 dark:border-slate-600">{roster.note}</p>
+                  <p className="text-sm text-gray-700 dark:text-slate-300 bg-gray-50 dark:bg-slate-700/50 rounded-lg px-3 py-2 border border-gray-200 dark:border-slate-600">
+                    {roster.note}
+                  </p>
                 ) : (
                   <p className="text-sm text-gray-400 dark:text-slate-500 italic">No note was added.</p>
                 )
@@ -434,7 +561,9 @@ export default function Roster() {
 
             {/* Send result feedback */}
             {sendResult && (
-              <div className={`flex items-center gap-2 p-3 rounded-lg text-sm ${sendResult.ok ? "bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400" : "bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400"}`}>
+              <div
+                className={`flex items-center gap-2 p-3 rounded-lg text-sm ${sendResult.ok ? "bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400" : "bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400"}`}
+              >
                 {sendResult.ok ? <Check size={15} /> : <AlertCircle size={15} />}
                 {sendResult.message}
               </div>
@@ -457,7 +586,8 @@ export default function Roster() {
                       Send roster to {rosteredStaffCount} staff member{rosteredStaffCount !== 1 ? "s" : ""}?
                     </p>
                     <p className="text-xs text-blue-700 dark:text-blue-400">
-                      Each person will receive an email with their shifts for the week of <strong>{mondayDate}</strong>. This cannot be undone.
+                      Each person will receive an email with their shifts for the week of{" "}
+                      <strong>{mondayDate}</strong>. This cannot be undone.
                     </p>
                     <div className="flex gap-2">
                       <button
@@ -472,7 +602,15 @@ export default function Roster() {
                         disabled={sendingEmail}
                         className="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-xs font-semibold hover:bg-blue-700 disabled:opacity-75 flex items-center gap-1.5"
                       >
-                        {sendingEmail ? <><RefreshCw size={12} className="animate-spin" /> Sending…</> : <><Send size={12} /> Yes, Send Now</>}
+                        {sendingEmail ? (
+                          <>
+                            <RefreshCw size={12} className="animate-spin" /> Sending…
+                          </>
+                        ) : (
+                          <>
+                            <Send size={12} /> Yes, Send Now
+                          </>
+                        )}
                       </button>
                     </div>
                   </div>
@@ -491,8 +629,15 @@ export default function Roster() {
                   </button>
                 ) : (
                   <div className="flex items-center gap-2">
-                    <span className="text-sm text-gray-600 dark:text-slate-400">Resend the updated roster?</span>
-                    <button onClick={() => setConfirmSend(false)} className="px-3 py-1.5 border border-gray-300 dark:border-slate-600 text-gray-700 dark:text-slate-300 rounded-lg text-xs">Cancel</button>
+                    <span className="text-sm text-gray-600 dark:text-slate-400">
+                      Resend the updated roster?
+                    </span>
+                    <button
+                      onClick={() => setConfirmSend(false)}
+                      className="px-3 py-1.5 border border-gray-300 dark:border-slate-600 text-gray-700 dark:text-slate-300 rounded-lg text-xs"
+                    >
+                      Cancel
+                    </button>
                     <button
                       onClick={handleSendRoster}
                       className="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-xs font-semibold hover:bg-blue-700 flex items-center gap-1.5"
@@ -513,23 +658,41 @@ export default function Roster() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-gray-200 dark:border-slate-700">
-                      <th className="text-left py-2 px-3 font-medium text-gray-500 dark:text-slate-400">Name</th>
-                      <th className="text-left py-2 px-3 font-medium text-gray-500 dark:text-slate-400">Type</th>
-                      <th className="text-right py-2 px-3 font-medium text-gray-500 dark:text-slate-400">Shifts</th>
-                      <th className="text-right py-2 px-3 font-medium text-gray-500 dark:text-slate-400">Hours</th>
-                      <th className="text-right py-2 px-3 font-medium text-gray-500 dark:text-slate-400">Base Rate</th>
-                      <th className="text-right py-2 px-3 font-medium text-gray-500 dark:text-slate-400">Gross Pay</th>
+                      <th className="text-left py-2 px-3 font-medium text-gray-500 dark:text-slate-400">
+                        Name
+                      </th>
+                      <th className="text-left py-2 px-3 font-medium text-gray-500 dark:text-slate-400">
+                        Type
+                      </th>
+                      <th className="text-right py-2 px-3 font-medium text-gray-500 dark:text-slate-400">
+                        Shifts
+                      </th>
+                      <th className="text-right py-2 px-3 font-medium text-gray-500 dark:text-slate-400">
+                        Hours
+                      </th>
+                      <th className="text-right py-2 px-3 font-medium text-gray-500 dark:text-slate-400">
+                        Base Rate
+                      </th>
+                      <th className="text-right py-2 px-3 font-medium text-gray-500 dark:text-slate-400">
+                        Gross Pay
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
                     {paySummary.byStaff.map((s) => (
                       <tr key={s.staffId} className="border-b border-gray-100 dark:border-slate-700/50">
                         <td className="py-2 px-3 font-medium text-gray-900 dark:text-white">{s.name}</td>
-                        <td className="py-2 px-3 capitalize text-gray-500 dark:text-slate-400">{s.employmentType}</td>
+                        <td className="py-2 px-3 capitalize text-gray-500 dark:text-slate-400">
+                          {s.employmentType}
+                        </td>
                         <td className="py-2 px-3 text-right text-gray-700 dark:text-slate-300">{s.shifts}</td>
                         <td className="py-2 px-3 text-right text-gray-700 dark:text-slate-300">{s.hours}h</td>
-                        <td className="py-2 px-3 text-right text-gray-700 dark:text-slate-300">{formatCurrency(s.baseHourlyRate)}/hr</td>
-                        <td className="py-2 px-3 text-right font-bold text-green-600 dark:text-green-400">{formatCurrency(s.grossPay)}</td>
+                        <td className="py-2 px-3 text-right text-gray-700 dark:text-slate-300">
+                          {formatCurrency(s.baseHourlyRate)}/hr
+                        </td>
+                        <td className="py-2 px-3 text-right font-bold text-green-600 dark:text-green-400">
+                          {formatCurrency(s.grossPay)}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -551,7 +714,12 @@ export default function Roster() {
                 </h2>
                 <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">{shiftModal.date}</p>
               </div>
-              <button onClick={() => setShiftModal(null)} className="p-1.5 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg"><X size={16} /></button>
+              <button
+                onClick={() => setShiftModal(null)}
+                className="p-1.5 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg"
+              >
+                <X size={16} />
+              </button>
             </div>
             <form onSubmit={handleShiftSubmit} className="p-5 space-y-4">
               {shiftError && (
@@ -560,65 +728,113 @@ export default function Roster() {
                 </div>
               )}
               <div>
-                <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">Staff Member</label>
+                <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                  Staff Member
+                </label>
                 {shiftModal.mode === "edit" ? (
                   <div className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-600 bg-gray-50 dark:bg-slate-700/50 text-sm text-gray-700 dark:text-slate-300">
                     {shiftModal.staffName}
                     <span className="ml-2 text-xs text-gray-400 dark:text-slate-500">(cannot change)</span>
                   </div>
                 ) : (
-                  <select required value={shiftForm.staffId} onChange={(e) => setShiftForm({ ...shiftForm, staffId: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white">
+                  <select
+                    required
+                    value={shiftForm.staffId}
+                    onChange={(e) => setShiftForm({ ...shiftForm, staffId: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white"
+                  >
                     <option value="">Select staff…</option>
                     {allStaff.map((s) => (
-                      <option key={s.id} value={s.id}>{s.name} ({s.role.replace("-", " ")}, {s.employmentType})</option>
+                      <option key={s.id} value={s.id}>
+                        {s.name} ({s.role.replace("-", " ")}, {s.employmentType})
+                      </option>
                     ))}
                   </select>
                 )}
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">Start Time</label>
-                  <input type="time" required value={shiftForm.startTime} onChange={(e) => setShiftForm({ ...shiftForm, startTime: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white" />
+                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                    Start Time
+                  </label>
+                  <input
+                    type="time"
+                    required
+                    value={shiftForm.startTime}
+                    onChange={(e) => setShiftForm({ ...shiftForm, startTime: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white"
+                  />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">End Time</label>
-                  <input type="time" required value={shiftForm.endTime} onChange={(e) => setShiftForm({ ...shiftForm, endTime: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white" />
+                  <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                    End Time
+                  </label>
+                  <input
+                    type="time"
+                    required
+                    value={shiftForm.endTime}
+                    onChange={(e) => setShiftForm({ ...shiftForm, endTime: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white"
+                  />
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">Break (minutes)</label>
-                <select value={shiftForm.breakMinutes} onChange={(e) => setShiftForm({ ...shiftForm, breakMinutes: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white">
+                <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                  Break (minutes)
+                </label>
+                <select
+                  value={shiftForm.breakMinutes}
+                  onChange={(e) => setShiftForm({ ...shiftForm, breakMinutes: e.target.value })}
+                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white"
+                >
                   {[0, 10, 15, 20, 30, 45, 60].map((m) => (
-                    <option key={m} value={m}>{m === 0 ? "No break" : `${m} min`}</option>
+                    <option key={m} value={m}>
+                      {m === 0 ? "No break" : `${m} min`}
+                    </option>
                   ))}
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">Note (optional)</label>
-                <input value={shiftForm.note} onChange={(e) => setShiftForm({ ...shiftForm, note: e.target.value })}
+                <label className="block text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
+                  Note (optional)
+                </label>
+                <input
+                  value={shiftForm.note}
+                  onChange={(e) => setShiftForm({ ...shiftForm, note: e.target.value })}
                   placeholder="e.g. Opening shift, cover for sick leave…"
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white" />
+                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white"
+                />
               </div>
               <div className="flex gap-3 pt-1">
-                <button type="button" onClick={() => setShiftModal(null)}
-                  className="flex-1 py-2.5 border border-gray-300 dark:border-slate-600 text-gray-700 dark:text-slate-300 rounded-lg text-sm">Cancel</button>
-                <button type="submit" disabled={shiftLoading}
-                  className="flex-1 py-2.5 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 disabled:opacity-50 flex items-center justify-center gap-2">
-                  {shiftLoading
-                    ? (shiftModal.mode === "edit" ? "Saving…" : "Adding…")
-                    : <><Check size={15} /> {shiftModal.mode === "edit" ? "Save Changes" : "Add Shift"}</>
-                  }
+                <button
+                  type="button"
+                  onClick={() => setShiftModal(null)}
+                  className="flex-1 py-2.5 border border-gray-300 dark:border-slate-600 text-gray-700 dark:text-slate-300 rounded-lg text-sm"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={shiftLoading}
+                  className="flex-1 py-2.5 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 disabled:opacity-50 flex items-center justify-center gap-2"
+                >
+                  {shiftLoading ? (
+                    shiftModal.mode === "edit" ? (
+                      "Saving…"
+                    ) : (
+                      "Adding…"
+                    )
+                  ) : (
+                    <>
+                      <Check size={15} /> {shiftModal.mode === "edit" ? "Save Changes" : "Add Shift"}
+                    </>
+                  )}
                 </button>
               </div>
             </form>
           </div>
         </div>
       )}
-
     </div>
   );
 }

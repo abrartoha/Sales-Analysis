@@ -46,12 +46,8 @@ function reducer(state, action) {
     case "MARK_ALERT_READ":
       return {
         ...state,
-        alerts: state.alerts.map((a) =>
-          a.id === action.payload ? { ...a, read: true } : a,
-        ),
-        notifications: state.notifications.filter(
-          (a) => a.id !== action.payload,
-        ),
+        alerts: state.alerts.map((a) => (a.id === action.payload ? { ...a, read: true } : a)),
+        notifications: state.notifications.filter((a) => a.id !== action.payload),
       };
     case "MARK_ALL_READ":
       return {
@@ -90,46 +86,16 @@ export function AppProvider({ children }) {
       .catch(() => {});
   }, []);
 
-  const toggleDarkMode = useCallback(
-    () => dispatch({ type: "TOGGLE_DARK_MODE" }),
-    [],
-  );
-  const toggleSidebar = useCallback(
-    () => dispatch({ type: "TOGGLE_SIDEBAR" }),
-    [],
-  );
-  const toggleMobileSidebar = useCallback(
-    () => dispatch({ type: "TOGGLE_MOBILE_SIDEBAR" }),
-    [],
-  );
-  const closeMobileSidebar = useCallback(
-    () => dispatch({ type: "CLOSE_MOBILE_SIDEBAR" }),
-    [],
-  );
-  const markAlertRead = useCallback(
-    (id) => dispatch({ type: "MARK_ALERT_READ", payload: id }),
-    [],
-  );
-  const markAllRead = useCallback(
-    () => dispatch({ type: "MARK_ALL_READ" }),
-    [],
-  );
-  const setCsvData = useCallback(
-    (data) => dispatch({ type: "SET_CSV_DATA", payload: data }),
-    [],
-  );
-  const setDateRange = useCallback(
-    (range) => dispatch({ type: "SET_DATE_RANGE", payload: range }),
-    [],
-  );
-  const setBranch = useCallback(
-    (branch) => dispatch({ type: "SET_BRANCH", payload: branch }),
-    [],
-  );
-  const addChatMessage = useCallback(
-    (msg) => dispatch({ type: "ADD_CHAT_MESSAGE", payload: msg }),
-    [],
-  );
+  const toggleDarkMode = useCallback(() => dispatch({ type: "TOGGLE_DARK_MODE" }), []);
+  const toggleSidebar = useCallback(() => dispatch({ type: "TOGGLE_SIDEBAR" }), []);
+  const toggleMobileSidebar = useCallback(() => dispatch({ type: "TOGGLE_MOBILE_SIDEBAR" }), []);
+  const closeMobileSidebar = useCallback(() => dispatch({ type: "CLOSE_MOBILE_SIDEBAR" }), []);
+  const markAlertRead = useCallback((id) => dispatch({ type: "MARK_ALERT_READ", payload: id }), []);
+  const markAllRead = useCallback(() => dispatch({ type: "MARK_ALL_READ" }), []);
+  const setCsvData = useCallback((data) => dispatch({ type: "SET_CSV_DATA", payload: data }), []);
+  const setDateRange = useCallback((range) => dispatch({ type: "SET_DATE_RANGE", payload: range }), []);
+  const setBranch = useCallback((branch) => dispatch({ type: "SET_BRANCH", payload: branch }), []);
+  const addChatMessage = useCallback((msg) => dispatch({ type: "ADD_CHAT_MESSAGE", payload: msg }), []);
 
   return (
     <AppContext.Provider
