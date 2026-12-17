@@ -1,45 +1,68 @@
+/**
+ * The profit-and-loss ledger.
+ *
+ *   GET    /api/finance/categories               chart of accounts
+ *   GET    /api/finance/entries?type=&category=&subcategory=&from=&to=
+ *   GET    /api/finance/entries/:id
+ *   POST   /api/finance/entries                  record income or an expense by hand
+ *   PUT    /api/finance/entries/:id              change a hand-entered line
+ *   DELETE /api/finance/entries/:id
+ *   GET    /api/finance/summary?from=&to=        totals, margins and GST position
+ *
+ * Lines posted from point-of-sale orders or from paying a supplier invoice
+ * mirror another record and are read-only here.
+ */
 import { Router } from "express";
-import { requireAuth } from "../middleware/auth.js";
-import { query } from "../db/pool.js";
-import { uuidParam } from "../middleware/validate.js";
-import { conflict } from "../utils/httpError.js";
+import { z } from "zod";
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, isValidCategory } from "../data/financeCategories.js";
+import { query } from "../db/pool.js";
+import { requireAuth } from "../middleware/auth.js";
+import { dateString, idParams, money, optionalText, requiredText, validate } from "../middleware/validate.js";
+import { badRequest, conflict, notFound } from "../utils/httpError.js";
+import { percentOf, round2 } from "../utils/money.js";
 
 const router = Router();
-router.param("id", uuidParam);
 router.use(requireAuth);
 
-const VALID_FREQUENCIES = ["one-time", "daily", "weekly", "fortnightly", "monthly", "quarterly", "annually"];
+export const FREQUENCIES = ["one-time", "daily", "weekly", "fortnightly", "monthly", "quarterly", "annually"];
 
-/* ───────────────────────────── HELPERS ───────────────────────────── */
+const entryFields = z.object({
+  type: z.enum(["income", "expense"], "type must be income or expense"),
+  category: requiredText(50, "category"),
+  subcategory: requiredText(50, "subcategory"),
+  amount: money,
+  date: dateString,
+  frequency: z.enum(FREQUENCIES, `frequency must be one of: ${FREQUENCIES.join(", ")}`).default("one-time"),
+  description: optionalText(500),
+  notes: optionalText(1000),
+  gstIncluded: z.boolean().default(true),
+  taxDeductible: z.boolean().default(true),
+});
 
-function validateEntry(body) {
-  const errors = [];
-  const { type, category, subcategory, amount, date, frequency } = body;
+const rangeFilter = {
+  from: dateString.optional(),
+  to: dateString.optional(),
+};
+const orderedRange = (range) => !range.from || !range.to || range.from <= range.to;
+const rangeError = { message: "from must be on or before to", path: ["from"] };
 
-  if (!type || !["income", "expense"].includes(type)) errors.push("type must be 'income' or 'expense'.");
-  if (!category) errors.push("category is required.");
-  if (!subcategory) errors.push("subcategory is required.");
+const listQuery = z
+  .object({
+    type: z.enum(["income", "expense"]).optional(),
+    category: z.string().trim().max(50).optional(),
+    subcategory: z.string().trim().max(50).optional(),
+    ...rangeFilter,
+  })
+  .refine(orderedRange, rangeError);
 
-  if (type === "income" && category && subcategory && !isValidCategory("income", category, subcategory)) {
-    errors.push(`Invalid income category/subcategory: ${category}/${subcategory}`);
+const summaryQuery = z.object(rangeFilter).refine(orderedRange, rangeError);
+
+function assertClassified({ type, category, subcategory }) {
+  if (!isValidCategory(type, category, subcategory)) {
+    throw badRequest(
+      `"${category} / ${subcategory}" is not ${type === "income" ? "an income" : "an expense"} category.`,
+    );
   }
-  if (type === "expense" && category && subcategory && !isValidCategory("expense", category, subcategory)) {
-    errors.push(`Invalid expense category/subcategory: ${category}/${subcategory}`);
-  }
-
-  if (amount === undefined || amount === null || amount === "") errors.push("amount is required.");
-  else if (typeof amount !== "number" || isNaN(amount) || amount < 0)
-    errors.push("amount must be a non-negative number.");
-
-  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) errors.push("date must be in YYYY-MM-DD format.");
-  if (frequency && !VALID_FREQUENCIES.includes(frequency))
-    errors.push(`frequency must be one of: ${VALID_FREQUENCIES.join(", ")}`);
-
-  if (body.description && typeof body.description !== "string") errors.push("description must be a string.");
-  if (body.notes && typeof body.notes !== "string") errors.push("notes must be a string.");
-
-  return errors;
 }
 
 /** Entries posted from sales or invoices mirror another record; change that record instead. */
@@ -50,6 +73,9 @@ function assertEditable(entry) {
   if (entry.source === "invoice") {
     throw conflict("This entry was created by paying a supplier invoice. Manage it from the Invoices page.");
   }
+  if (entry.source === "payroll") {
+    throw conflict("This entry is posted automatically from the roster and cannot be edited here.");
+  }
 }
 
 function mapEntry(row) {
@@ -59,222 +85,220 @@ function mapEntry(row) {
     category: row.category,
     subcategory: row.subcategory,
     description: row.description || "",
-    amount: parseFloat(row.amount),
+    amount: row.amount,
     date: row.date,
-    frequency: row.frequency || "one-time",
-    gstIncluded: row.gst_included ?? true,
-    taxDeductible: row.tax_deductible ?? true,
+    frequency: row.frequency,
+    gstIncluded: row.gst_included,
+    taxDeductible: row.tax_deductible,
     notes: row.notes || "",
-    source: row.source || "manual",
+    source: row.source,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
 }
 
-/* ───────────────────────────── ROUTES ───────────────────────────── */
+async function loadEntry(id) {
+  const { rows } = await query("SELECT * FROM finance_entries WHERE id = $1 AND active", [id]);
+  if (!rows.length) throw notFound("Entry not found.");
+  return rows[0];
+}
+
+/** Build a `WHERE` clause from optional filters, binding every value. */
+function filterClause(filters) {
+  const conditions = ["active"];
+  const params = [];
+  const add = (value, condition) => {
+    if (value === undefined) return;
+    params.push(value);
+    conditions.push(condition(`$${params.length}`));
+  };
+  add(filters.type, (p) => `type = ${p}`);
+  add(filters.category, (p) => `category = ${p}`);
+  add(filters.subcategory, (p) => `subcategory = ${p}`);
+  add(filters.from, (p) => `date >= ${p}`);
+  add(filters.to, (p) => `date <= ${p}`);
+  return { where: conditions.join(" AND "), params };
+}
 
 router.get("/categories", (_req, res) => {
   res.json({ income: INCOME_CATEGORIES, expense: EXPENSE_CATEGORIES });
 });
 
-router.get("/entries", async (req, res) => {
-  const { type, category, subcategory, from, to } = req.query;
-  let sql = "SELECT * FROM finance_entries WHERE active = TRUE";
-  const params = [];
-  if (type) {
-    params.push(type);
-    sql += ` AND type = $${params.length}`;
-  }
-  if (category) {
-    params.push(category);
-    sql += ` AND category = $${params.length}`;
-  }
-  if (subcategory) {
-    params.push(subcategory);
-    sql += ` AND subcategory = $${params.length}`;
-  }
-  if (from) {
-    params.push(from);
-    sql += ` AND date >= $${params.length}`;
-  }
-  if (to) {
-    params.push(to);
-    sql += ` AND date <= $${params.length}`;
-  }
-  sql += " ORDER BY date DESC";
-  const { rows } = await query(sql, params);
+router.get("/entries", validate({ query: listQuery }), async (req, res) => {
+  const { where, params } = filterClause(req.valid.query);
+  const { rows } = await query(
+    `SELECT * FROM finance_entries WHERE ${where} ORDER BY date DESC, created_at DESC, id`,
+    params,
+  );
   res.json(rows.map(mapEntry));
 });
 
-router.get("/entries/:id", async (req, res) => {
-  const { rows } = await query("SELECT * FROM finance_entries WHERE id = $1 AND active = TRUE", [
-    req.params.id,
-  ]);
-  if (!rows.length) return res.status(404).json({ error: "Entry not found." });
-  res.json(mapEntry(rows[0]));
+router.get("/entries/:id", validate({ params: idParams }), async (req, res) => {
+  res.json(mapEntry(await loadEntry(req.valid.params.id)));
 });
 
-router.post("/entries", async (req, res) => {
-  const errors = validateEntry(req.body);
-  if (errors.length) return res.status(400).json({ error: errors.join(" ") });
-
+router.post("/entries", validate({ body: entryFields }), async (req, res) => {
+  const body = req.valid.body;
+  assertClassified(body);
   const { rows } = await query(
-    `
-    INSERT INTO finance_entries (type, category, subcategory, description, amount, date, frequency, gst_included, tax_deductible, notes)
-    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
+    `INSERT INTO finance_entries
+       (type, category, subcategory, description, amount, date, frequency, gst_included, tax_deductible, notes)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING *`,
     [
-      req.body.type,
-      req.body.category,
-      req.body.subcategory,
-      (req.body.description || "").slice(0, 500),
-      Math.round(req.body.amount * 100) / 100,
-      req.body.date,
-      req.body.frequency || "one-time",
-      req.body.gstIncluded ?? true,
-      req.body.taxDeductible ?? true,
-      (req.body.notes || "").slice(0, 1000),
+      body.type,
+      body.category,
+      body.subcategory,
+      body.description,
+      body.amount,
+      body.date,
+      body.frequency,
+      body.gstIncluded,
+      body.taxDeductible,
+      body.notes,
     ],
   );
   res.status(201).json(mapEntry(rows[0]));
 });
 
-router.put("/entries/:id", async (req, res) => {
-  const { rows: existing } = await query("SELECT * FROM finance_entries WHERE id = $1 AND active = TRUE", [
-    req.params.id,
-  ]);
-  if (!existing.length) return res.status(404).json({ error: "Entry not found." });
+/** Only the fields sent are changed; the rest keep their stored values. */
+const entryPatch = z.object({
+  type: entryFields.shape.type.optional(),
+  category: entryFields.shape.category.optional(),
+  subcategory: entryFields.shape.subcategory.optional(),
+  amount: money.optional(),
+  date: dateString.optional(),
+  frequency: z.enum(FREQUENCIES).optional(),
+  description: z.string().trim().max(500).nullable().optional(),
+  notes: z.string().trim().max(1000).nullable().optional(),
+  gstIncluded: z.boolean().optional(),
+  taxDeductible: z.boolean().optional(),
+});
 
-  const e = existing[0];
-  assertEditable(e);
-  const merged = {
-    type: req.body.type ?? e.type,
-    category: req.body.category ?? e.category,
-    subcategory: req.body.subcategory ?? e.subcategory,
-    amount: req.body.amount ?? parseFloat(e.amount),
-    date: req.body.date ?? e.date,
-    frequency: req.body.frequency ?? e.frequency,
-    description: req.body.description ?? e.description,
-    notes: req.body.notes ?? e.notes,
+router.put("/entries/:id", validate({ params: idParams, body: entryPatch }), async (req, res) => {
+  const { id } = req.valid.params;
+  const body = req.valid.body;
+  const existing = await loadEntry(id);
+  assertEditable(existing);
+
+  const next = {
+    type: body.type ?? existing.type,
+    category: body.category ?? existing.category,
+    subcategory: body.subcategory ?? existing.subcategory,
+    amount: body.amount ?? existing.amount,
+    date: body.date ?? existing.date,
+    frequency: body.frequency ?? existing.frequency,
+    description: body.description !== undefined ? body.description || null : existing.description,
+    notes: body.notes !== undefined ? body.notes || null : existing.notes,
+    gstIncluded: body.gstIncluded ?? existing.gst_included,
+    taxDeductible: body.taxDeductible ?? existing.tax_deductible,
   };
-  const errors = validateEntry(merged);
-  if (errors.length) return res.status(400).json({ error: errors.join(" ") });
+  assertClassified(next);
 
   const { rows } = await query(
-    `
-    UPDATE finance_entries SET type=$2, category=$3, subcategory=$4, description=$5,
-      amount=$6, date=$7, frequency=$8, gst_included=$9, tax_deductible=$10, notes=$11
-    WHERE id=$1 RETURNING *`,
+    `UPDATE finance_entries
+     SET type = $2, category = $3, subcategory = $4, description = $5, amount = $6, date = $7, frequency = $8,
+         gst_included = $9, tax_deductible = $10, notes = $11
+     WHERE id = $1 RETURNING *`,
     [
-      req.params.id,
-      merged.type,
-      merged.category,
-      merged.subcategory,
-      (merged.description || "").slice(0, 500),
-      Math.round(merged.amount * 100) / 100,
-      merged.date,
-      merged.frequency || "one-time",
-      req.body.gstIncluded ?? e.gst_included,
-      req.body.taxDeductible ?? e.tax_deductible,
-      (merged.notes || "").slice(0, 1000),
+      id,
+      next.type,
+      next.category,
+      next.subcategory,
+      next.description,
+      next.amount,
+      next.date,
+      next.frequency,
+      next.gstIncluded,
+      next.taxDeductible,
+      next.notes,
     ],
   );
   res.json(mapEntry(rows[0]));
 });
 
-router.delete("/entries/:id", async (req, res) => {
-  const { rows: existing } = await query(
-    "SELECT source FROM finance_entries WHERE id = $1 AND active = TRUE",
-    [req.params.id],
-  );
-  if (!existing.length) return res.status(404).json({ error: "Entry not found." });
-  assertEditable(existing[0]);
-  await query("UPDATE finance_entries SET active = FALSE WHERE id = $1", [req.params.id]);
+router.delete("/entries/:id", validate({ params: idParams }), async (req, res) => {
+  const { id } = req.valid.params;
+  assertEditable(await loadEntry(id));
+  await query("UPDATE finance_entries SET active = FALSE WHERE id = $1", [id]);
   res.json({ success: true });
 });
 
-router.get("/summary", async (req, res) => {
-  const { from, to } = req.query;
-  let sql = "SELECT * FROM finance_entries WHERE active = TRUE";
-  const params = [];
-  if (from) {
-    params.push(from);
-    sql += ` AND date >= $${params.length}`;
+/** Totals by category and subcategory, in the shape the overview page reads. */
+function groupByCategory(rows) {
+  const groups = {};
+  for (const row of rows) {
+    const group = (groups[row.category] ??= { total: 0, count: 0, subcategories: {} });
+    const sub = (group.subcategories[row.subcategory] ??= { total: 0, count: 0 });
+    group.total += row.total;
+    group.count += row.count;
+    sub.total += row.total;
+    sub.count += row.count;
   }
-  if (to) {
-    params.push(to);
-    sql += ` AND date <= $${params.length}`;
+  for (const group of Object.values(groups)) {
+    group.total = round2(group.total);
+    for (const sub of Object.values(group.subcategories)) sub.total = round2(sub.total);
   }
-  const { rows } = await query(sql, params);
-  const entries = rows.map(mapEntry);
+  return groups;
+}
 
-  const income = entries.filter((e) => e.type === "income");
-  const expenses = entries.filter((e) => e.type === "expense");
-  const totalIncome = income.reduce((s, e) => s + e.amount, 0);
-  const totalExpenses = expenses.reduce((s, e) => s + e.amount, 0);
+function monthlyTotals(rows) {
+  const months = new Map();
+  for (const row of rows) months.set(row.month, (months.get(row.month) ?? 0) + row.total);
+  return [...months]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([month, total]) => ({ month, total: round2(total) }));
+}
+
+const sum = (rows, pick = () => true) =>
+  rows.reduce((total, row) => (pick(row) ? total + row.total : total), 0);
+const countOf = (rows) => rows.reduce((total, row) => total + row.count, 0);
+
+router.get("/summary", validate({ query: summaryQuery }), async (req, res) => {
+  const { where, params } = filterClause(req.valid.query);
+  // One grouped pass over the ledger; everything below is arithmetic on its rows.
+  const { rows } = await query(
+    `SELECT type, category, subcategory, to_char(date, 'YYYY-MM') AS month, gst_included,
+            SUM(amount)::float8 AS total, COUNT(*)::int AS count
+     FROM finance_entries WHERE ${where}
+     GROUP BY type, category, subcategory, month, gst_included`,
+    params,
+  );
+
+  const income = rows.filter((row) => row.type === "income");
+  const expenses = rows.filter((row) => row.type === "expense");
+  const totalIncome = sum(income);
+  const totalExpenses = sum(expenses);
   const netProfit = totalIncome - totalExpenses;
-
-  function groupByCategory(items) {
-    const groups = {};
-    for (const item of items) {
-      if (!groups[item.category]) groups[item.category] = { total: 0, count: 0, subcategories: {} };
-      groups[item.category].total += item.amount;
-      groups[item.category].count += 1;
-      if (!groups[item.category].subcategories[item.subcategory])
-        groups[item.category].subcategories[item.subcategory] = { total: 0, count: 0 };
-      groups[item.category].subcategories[item.subcategory].total += item.amount;
-      groups[item.category].subcategories[item.subcategory].count += 1;
-    }
-    for (const cat of Object.values(groups)) {
-      cat.total = Math.round(cat.total * 100) / 100;
-      for (const sub of Object.values(cat.subcategories)) sub.total = Math.round(sub.total * 100) / 100;
-    }
-    return groups;
-  }
-
-  function monthlyBreakdown(items) {
-    const months = {};
-    for (const item of items) {
-      const m = item.date.slice(0, 7);
-      months[m] = (months[m] || 0) + item.amount;
-    }
-    return Object.entries(months)
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([month, total]) => ({ month, total: Math.round(total * 100) / 100 }));
-  }
 
   const ratios = {};
   if (totalIncome > 0) {
-    ratios.grossMargin = Math.round(((totalIncome - totalExpenses) / totalIncome) * 10000) / 100;
-    ratios.netMargin = Math.round((netProfit / totalIncome) * 10000) / 100;
-    const labourTotal = expenses
-      .filter((e) => e.category === "labour-costs")
-      .reduce((s, e) => s + e.amount, 0);
-    const cogsTotal = expenses.filter((e) => e.category === "cogs").reduce((s, e) => s + e.amount, 0);
-    const rentTotal = expenses
-      .filter((e) => e.category === "rent-occupancy")
-      .reduce((s, e) => s + e.amount, 0);
-    ratios.labourPercent = Math.round((labourTotal / totalIncome) * 10000) / 100;
-    ratios.cogsPercent = Math.round((cogsTotal / totalIncome) * 10000) / 100;
-    ratios.rentPercent = Math.round((rentTotal / totalIncome) * 10000) / 100;
-    ratios.primeCost = Math.round(((labourTotal + cogsTotal) / totalIncome) * 10000) / 100;
+    const costOfGoods = sum(expenses, (row) => row.category === "cogs");
+    const labour = sum(expenses, (row) => row.category === "labour-costs");
+    const rent = sum(expenses, (row) => row.category === "rent-occupancy");
+    // Gross margin is what is left after the goods sold; net margin after everything.
+    ratios.grossMargin = percentOf(totalIncome - costOfGoods, totalIncome);
+    ratios.netMargin = percentOf(netProfit, totalIncome);
+    ratios.labourPercent = percentOf(labour, totalIncome);
+    ratios.cogsPercent = percentOf(costOfGoods, totalIncome);
+    ratios.rentPercent = percentOf(rent, totalIncome);
+    ratios.primeCost = percentOf(labour + costOfGoods, totalIncome);
   }
 
-  const gstIncome = income.filter((e) => e.gstIncluded).reduce((s, e) => s + e.amount, 0);
-  const gstExpenses = expenses.filter((e) => e.gstIncluded).reduce((s, e) => s + e.amount, 0);
-  const gstCollected = Math.round((gstIncome / 11) * 100) / 100;
-  const gstPaid = Math.round((gstExpenses / 11) * 100) / 100;
+  // Amounts are GST-inclusive, so the tax is one eleventh of the taxable lines.
+  const gstCollected = round2(sum(income, (row) => row.gst_included) / 11);
+  const gstPaid = round2(sum(expenses, (row) => row.gst_included) / 11);
 
   res.json({
-    totalIncome: Math.round(totalIncome * 100) / 100,
-    totalExpenses: Math.round(totalExpenses * 100) / 100,
-    netProfit: Math.round(netProfit * 100) / 100,
+    totalIncome: round2(totalIncome),
+    totalExpenses: round2(totalExpenses),
+    netProfit: round2(netProfit),
     incomeByCategory: groupByCategory(income),
     expenseByCategory: groupByCategory(expenses),
-    incomeMonthly: monthlyBreakdown(income),
-    expenseMonthly: monthlyBreakdown(expenses),
+    incomeMonthly: monthlyTotals(income),
+    expenseMonthly: monthlyTotals(expenses),
     ratios,
-    gst: { collected: gstCollected, paid: gstPaid, owing: Math.round((gstCollected - gstPaid) * 100) / 100 },
-    entryCount: { income: income.length, expenses: expenses.length, total: entries.length },
+    gst: { collected: gstCollected, paid: gstPaid, owing: round2(gstCollected - gstPaid) },
+    entryCount: { income: countOf(income), expenses: countOf(expenses), total: countOf(rows) },
   });
 });
 
