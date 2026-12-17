@@ -4,9 +4,15 @@
  * Access tokens are short-lived signed JWTs held in memory by the client.
  * Refresh tokens are opaque random values delivered in an httpOnly cookie; the
  * database stores only a keyed hash of each one, so a leaked table cannot be
- * replayed. Every refresh rotates the token, and presenting a token that has
- * already been rotated revokes the whole family — the standard response to a
- * stolen refresh token.
+ * replayed.
+ *
+ * A session is a family of refresh tokens, one succeeding another. Each token
+ * leaves service in one of two ways, recorded separately:
+ *
+ *   rotated_at  it was exchanged for its successor. Presenting it again is the
+ *               sign of a stolen token, and ends the whole session.
+ *   revoked_at  its session was ended: sign-out, a password change, account
+ *               deactivation, or the reuse above. Final, with no grace period.
  */
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import jwt from "jsonwebtoken";
@@ -27,7 +33,8 @@ export const AUDIENCE = Object.freeze({
 /**
  * Two requests can legitimately race with the same cookie (two tabs, or React
  * strict mode mounting twice). Within this window a just-rotated token is
- * honoured once more instead of being treated as theft.
+ * honoured again instead of being treated as theft. It applies to rotation
+ * only: a session that has been ended is ended at once.
  */
 const ROTATION_LEEWAY_MS = 10_000;
 
@@ -108,15 +115,15 @@ export async function rotateRefreshToken(subjectType, rawToken, req) {
   // returned from the transaction rather than thrown inside it.
   const outcome = await withTransaction(async (client) => {
     const { rows } = await client.query(
-      `SELECT id, subject_id, family_id, revoked_at, (expires_at <= NOW()) AS expired
+      `SELECT id, subject_id, family_id, rotated_at, revoked_at, (expires_at <= NOW()) AS expired
        FROM refresh_tokens WHERE token_hash = $1 AND subject_type = $2 FOR UPDATE`,
       [hashToken(rawToken), subjectType],
     );
     const stored = rows[0];
-    if (!stored || stored.expired) return { ok: false };
+    if (!stored || stored.expired || stored.revoked_at) return { ok: false };
 
-    if (stored.revoked_at) {
-      const age = Date.now() - new Date(stored.revoked_at).getTime();
+    if (stored.rotated_at) {
+      const age = Date.now() - new Date(stored.rotated_at).getTime();
       if (age > ROTATION_LEEWAY_MS) {
         await client.query(
           "UPDATE refresh_tokens SET revoked_at = NOW() WHERE family_id = $1 AND revoked_at IS NULL",
@@ -125,7 +132,7 @@ export async function rotateRefreshToken(subjectType, rawToken, req) {
         return { ok: false, reuse: { subjectId: stored.subject_id, familyId: stored.family_id } };
       }
     } else {
-      await client.query("UPDATE refresh_tokens SET revoked_at = NOW() WHERE id = $1", [stored.id]);
+      await client.query("UPDATE refresh_tokens SET rotated_at = NOW() WHERE id = $1", [stored.id]);
     }
 
     const refreshToken = await insertToken(client, {
@@ -164,7 +171,11 @@ export async function revokeAllSessions(subjectType, subjectId) {
   );
 }
 
-/** Housekeeping: drop tokens that expired or were revoked more than a week ago. */
+/**
+ * Housekeeping: drop tokens that expired or were revoked more than a week ago.
+ * Rotated tokens are kept until they expire, which is as long as a replay of
+ * one could matter.
+ */
 export async function purgeExpiredTokens() {
   const { rowCount } = await query(
     `DELETE FROM refresh_tokens
