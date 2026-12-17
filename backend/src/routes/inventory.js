@@ -1,156 +1,125 @@
+/**
+ * The stockroom.
+ *
+ *   GET    /api/inventory/categories                 units, categories and movement reasons
+ *   GET    /api/inventory/items?category=&status=&search=
+ *   GET    /api/inventory/items/:id
+ *   POST   /api/inventory/items
+ *   PUT    /api/inventory/items/:id                  details only; stock changes through movements
+ *   DELETE /api/inventory/items/:id
+ *   GET    /api/inventory/transactions?itemId=&type=&reason=&from=&to=&limit=
+ *   POST   /api/inventory/transactions               record a delivery or a usage
+ *   DELETE /api/inventory/transactions/:id           reverse a movement
+ *   GET    /api/inventory/summary
+ *
+ * A stock level is never set directly. Every change is a movement, written in
+ * the same transaction that updates the level, so the history always explains
+ * the number on the shelf.
+ */
 import { Router } from "express";
-import { requireAuth } from "../middleware/auth.js";
+import { z } from "zod";
+import {
+  MOVEMENT_REASONS,
+  STOCK_CATEGORIES,
+  STOCK_CATEGORY_KEYS,
+  STOCK_IN_REASONS,
+  STOCK_OUT_REASONS,
+  UNITS,
+} from "../data/inventoryCatalog.js";
 import { query, withTransaction } from "../db/pool.js";
-import { uuidParam } from "../middleware/validate.js";
-import { badRequest, notFound } from "../utils/httpError.js";
-import { today, isDateString } from "../utils/dates.js";
+import { requireAuth } from "../middleware/auth.js";
+import {
+  dateString,
+  idParams,
+  money,
+  optionalText,
+  requiredText,
+  uuid,
+  validate,
+} from "../middleware/validate.js";
+import { today } from "../utils/dates.js";
+import { badRequest, conflict, notFound } from "../utils/httpError.js";
+import { round2 } from "../utils/money.js";
 
 const router = Router();
-router.param("id", uuidParam);
 router.use(requireAuth);
 
-/* ───────────────────── REFERENCE DATA ───────────────────── */
+const STATUSES = ["out-of-stock", "critical", "low", "ok"];
+const MOVEMENT_TYPES = ["stock-in", "stock-out"];
+const DEFAULT_MOVEMENT_LIMIT = 500;
 
-const UNITS = [
-  "kg",
-  "L",
-  "g",
-  "mL",
-  "pcs",
-  "packets",
-  "boxes",
-  "bags",
-  "bottles",
-  "cartons",
-  "tins",
-  "rolls",
-];
+/** Quantities are kept to three decimal places (grams of a kilogram). */
+const round3 = (value) => Math.round((Number(value) + Number.EPSILON) * 1000) / 1000;
+const quantity = z
+  .number("must be a number")
+  .finite()
+  .min(0, "must not be negative")
+  .max(1_000_000)
+  .transform(round3);
 
-const STOCK_CATEGORIES = [
-  {
-    key: "coffee-tea",
-    label: "Coffee & Tea",
-    items: [
-      { name: "Coffee Beans (House Blend)", unit: "kg", guidance: "Whole beans — weigh in kg" },
-      {
-        name: "Coffee Beans (Single Origin)",
-        unit: "kg",
-        guidance: "Specialty single-origin beans — weigh in kg",
-      },
-      { name: "Coffee Beans (Decaf)", unit: "kg", guidance: "Decaffeinated beans — weigh in kg" },
-      { name: "Ground Coffee", unit: "kg", guidance: "Pre-ground coffee if used — weigh in kg" },
-      { name: "Tea Bags (Black)", unit: "pcs", guidance: "Count individual tea bags or boxes" },
-      { name: "Tea Bags (Green)", unit: "pcs", guidance: "Count individual tea bags" },
-      { name: "Tea Bags (Herbal)", unit: "pcs", guidance: "Count individual tea bags" },
-      { name: "Loose Leaf Tea", unit: "g", guidance: "Weigh in grams" },
-      { name: "Chai Mix / Powder", unit: "kg", guidance: "Chai latte powder or concentrate — weigh in kg" },
-      { name: "Hot Chocolate Powder", unit: "kg", guidance: "Drinking chocolate / cocoa mix — weigh in kg" },
-      { name: "Matcha Powder", unit: "g", guidance: "Pure matcha — weigh in grams" },
-    ],
-  },
-  {
-    key: "milk-dairy",
-    label: "Milk & Dairy",
-    items: [
-      { name: "Full Cream Milk", unit: "L", guidance: "Measure in litres" },
-      { name: "Skim Milk", unit: "L", guidance: "Measure in litres" },
-      { name: "Oat Milk", unit: "L", guidance: "Most popular alternative — measure in litres" },
-      { name: "Soy Milk", unit: "L", guidance: "Measure in litres" },
-      { name: "Almond Milk", unit: "L", guidance: "Measure in litres" },
-      { name: "Coconut Milk", unit: "L", guidance: "Measure in litres" },
-      { name: "Lactose Free Milk", unit: "L", guidance: "Measure in litres" },
-      { name: "Cream / Thickened Cream", unit: "L", guidance: "Measure in litres" },
-      { name: "Butter", unit: "kg", guidance: "Weigh in kg" },
-      { name: "Cheese", unit: "kg", guidance: "Weigh in kg" },
-    ],
-  },
-  {
-    key: "sweeteners-syrups",
-    label: "Sweeteners & Syrups",
-    items: [
-      { name: "White Sugar", unit: "kg", guidance: "Weigh in kg" },
-      { name: "Raw Sugar", unit: "kg", guidance: "Weigh in kg" },
-      { name: "Sugar Sachets", unit: "pcs", guidance: "Count pieces" },
-      { name: "Honey", unit: "kg", guidance: "Weigh in kg" },
-      { name: "Vanilla Syrup", unit: "L", guidance: "Measure in litres" },
-      { name: "Caramel Syrup", unit: "L", guidance: "Measure in litres" },
-      { name: "Hazelnut Syrup", unit: "L", guidance: "Measure in litres" },
-      { name: "Chocolate Syrup", unit: "L", guidance: "Measure in litres" },
-    ],
-  },
-  {
-    key: "food-ingredients",
-    label: "Food Ingredients",
-    items: [
-      { name: "Bread (Loaves)", unit: "pcs", guidance: "Count whole loaves" },
-      { name: "Croissants (Frozen)", unit: "pcs", guidance: "Count frozen croissants" },
-      { name: "Eggs", unit: "pcs", guidance: "Count individual eggs" },
-      { name: "Bacon", unit: "kg", guidance: "Weigh in kg" },
-      { name: "Avocados", unit: "pcs", guidance: "Count whole avocados" },
-      { name: "Tomatoes", unit: "kg", guidance: "Weigh in kg" },
-      { name: "Lettuce / Salad Mix", unit: "kg", guidance: "Weigh in kg" },
-      { name: "Banana", unit: "pcs", guidance: "Count bananas" },
-    ],
-  },
-  {
-    key: "beverages",
-    label: "Beverages (Bottled/Canned)",
-    items: [
-      { name: "Water Bottles", unit: "pcs", guidance: "Count bottles" },
-      { name: "Soft Drinks (Cans)", unit: "pcs", guidance: "Count cans" },
-      { name: "Juice (Bottled)", unit: "pcs", guidance: "Count bottles" },
-      { name: "Kombucha", unit: "pcs", guidance: "Count bottles" },
-    ],
-  },
-  {
-    key: "packaging",
-    label: "Packaging & Consumables",
-    items: [
-      { name: "Takeaway Cups (Regular 12oz)", unit: "pcs", guidance: "Count cups" },
-      { name: "Takeaway Cups (Large 16oz)", unit: "pcs", guidance: "Count cups" },
-      { name: "Cup Lids (Regular)", unit: "pcs", guidance: "Count lids" },
-      { name: "Cup Lids (Large)", unit: "pcs", guidance: "Count lids" },
-      { name: "Paper Bags", unit: "pcs", guidance: "Count bags" },
-      { name: "Takeaway Containers", unit: "pcs", guidance: "Count containers" },
-      { name: "Napkins", unit: "pcs", guidance: "Count napkins or packs" },
-      { name: "Straws", unit: "pcs", guidance: "Count straws" },
-      { name: "Gloves (Disposable)", unit: "pcs", guidance: "Count gloves or boxes (100/box)" },
-    ],
-  },
-  {
-    key: "cleaning",
-    label: "Cleaning & Hygiene",
-    items: [
-      { name: "Dish Soap / Detergent", unit: "L", guidance: "Measure in litres" },
-      { name: "Surface Sanitiser", unit: "L", guidance: "Measure in litres" },
-      { name: "Hand Soap", unit: "L", guidance: "Measure in litres" },
-      { name: "Sponges / Scourers", unit: "pcs", guidance: "Count pieces" },
-      { name: "Bin Liners", unit: "pcs", guidance: "Count bags or rolls" },
-      { name: "Paper Towels", unit: "rolls", guidance: "Count rolls" },
-    ],
-  },
-];
+const itemFields = {
+  name: requiredText(200, "name"),
+  unit: z.enum(UNITS, `unit must be one of: ${UNITS.join(", ")}`),
+  category: z.enum(STOCK_CATEGORY_KEYS, "category is not a stock category"),
+  minStock: quantity.default(0),
+  costPerUnit: money.default(0),
+  supplier: optionalText(200),
+  notes: optionalText(500),
+};
+const newItem = z.object({ ...itemFields, currentStock: quantity.default(0) });
 
-const ALL_CATEGORY_KEYS = new Set(STOCK_CATEGORIES.map((c) => c.key));
+/** Only the fields sent are changed. The stock level is not one of them. */
+const itemPatch = z.object({
+  name: itemFields.name.optional(),
+  unit: itemFields.unit.optional(),
+  category: itemFields.category.optional(),
+  minStock: quantity.optional(),
+  costPerUnit: money.optional(),
+  supplier: z.string().trim().max(200).nullable().optional(),
+  notes: z.string().trim().max(500).nullable().optional(),
+});
 
-const STOCK_IN_REASONS = [
-  { key: "supplier-delivery", label: "Supplier Delivery" },
-  { key: "transfer-in", label: "Transfer from Another Branch" },
-  { key: "return", label: "Customer Return" },
-  { key: "adjustment", label: "Stock Count Adjustment" },
-  { key: "other-in", label: "Other" },
-];
-const STOCK_OUT_REASONS = [
-  { key: "daily-usage", label: "Daily Usage / Consumption" },
-  { key: "waste-spoilage", label: "Waste / Spoilage" },
-  { key: "breakage", label: "Breakage / Damage" },
-  { key: "transfer-out", label: "Transfer to Another Branch" },
-  { key: "theft-loss", label: "Theft / Loss" },
-  { key: "adjustment", label: "Stock Count Adjustment" },
-  { key: "other-out", label: "Other" },
-];
+const itemQuery = z.object({
+  category: z.enum(STOCK_CATEGORY_KEYS).optional(),
+  status: z.enum(STATUSES).optional(),
+  search: z.string().trim().max(100).optional(),
+});
 
-function computeStatus(currentStock, minStock) {
+const movementBody = z
+  .object({
+    itemId: uuid,
+    type: z.enum(MOVEMENT_TYPES, "type must be stock-in or stock-out"),
+    quantity: quantity.refine((value) => value > 0, "quantity must be greater than zero"),
+    date: dateString,
+    reason: z
+      .string()
+      .trim()
+      .max(50)
+      .nullish()
+      .transform((value) => value || null),
+    costPerUnit: money.optional(),
+    notes: optionalText(500),
+  })
+  .refine((body) => !body.reason || MOVEMENT_REASONS[body.type].includes(body.reason), {
+    message: "reason is not valid for this kind of movement",
+    path: ["reason"],
+  });
+
+const movementQuery = z
+  .object({
+    itemId: uuid.optional(),
+    type: z.enum(MOVEMENT_TYPES).optional(),
+    reason: z.string().trim().max(50).optional(),
+    from: dateString.optional(),
+    to: dateString.optional(),
+    limit: z.coerce.number().int().min(1).max(2000).default(DEFAULT_MOVEMENT_LIMIT),
+  })
+  .refine((range) => !range.from || !range.to || range.from <= range.to, {
+    message: "from must be on or before to",
+    path: ["from"],
+  });
+
+function stockStatus(currentStock, minStock) {
   if (currentStock <= 0) return "out-of-stock";
   if (minStock > 0 && currentStock <= minStock * 0.5) return "critical";
   if (minStock > 0 && currentStock <= minStock) return "low";
@@ -158,19 +127,17 @@ function computeStatus(currentStock, minStock) {
 }
 
 function mapItem(row) {
-  const cs = parseFloat(row.current_stock);
-  const ms = parseFloat(row.min_stock);
   return {
     id: row.id,
     name: row.name,
     unit: row.unit,
     category: row.category,
-    currentStock: cs,
-    minStock: ms,
-    costPerUnit: parseFloat(row.cost_per_unit),
+    currentStock: row.current_stock,
+    minStock: row.min_stock,
+    costPerUnit: row.cost_per_unit,
     supplier: row.supplier || "",
     notes: row.notes || "",
-    status: computeStatus(cs, ms),
+    status: stockStatus(row.current_stock, row.min_stock),
     lastStockIn: row.last_stock_in ?? null,
     lastStockOut: row.last_stock_out ?? null,
     createdAt: row.created_at,
@@ -178,18 +145,18 @@ function mapItem(row) {
   };
 }
 
-function mapTxn(row) {
+function mapMovement(row) {
   return {
     id: row.id,
     itemId: row.item_id,
     itemName: row.item_name,
     type: row.type,
-    quantity: parseFloat(row.quantity),
+    quantity: row.quantity,
     unit: row.unit,
-    previousStock: parseFloat(row.previous_stock),
-    newStock: parseFloat(row.new_stock),
-    costPerUnit: parseFloat(row.cost_per_unit),
-    totalCost: parseFloat(row.total_cost),
+    previousStock: row.previous_stock,
+    newStock: row.new_stock,
+    costPerUnit: row.cost_per_unit,
+    totalCost: row.total_cost,
     reason: row.reason || "",
     date: row.date,
     notes: row.notes || "",
@@ -198,7 +165,15 @@ function mapTxn(row) {
   };
 }
 
-/* ───────────────────── ROUTES ───────────────────── */
+async function assertNameFree(name, exceptId = null) {
+  const { rows } = await query(
+    "SELECT 1 FROM inventory_items WHERE lower(name) = lower($1) AND active AND ($2::uuid IS NULL OR id <> $2)",
+    [name, exceptId],
+  );
+  if (rows.length) throw conflict("An item with this name already exists.");
+}
+
+/* ───────────────────────────── ITEMS ───────────────────────────── */
 
 router.get("/categories", (_req, res) => {
   res.json({
@@ -209,269 +184,270 @@ router.get("/categories", (_req, res) => {
   });
 });
 
-router.get("/items", async (req, res) => {
-  const { category, status, search } = req.query;
-  let sql = "SELECT * FROM inventory_items WHERE active = TRUE";
+router.get("/items", validate({ query: itemQuery }), async (req, res) => {
+  const { category, status, search } = req.valid.query;
+  const conditions = ["active"];
   const params = [];
   if (category) {
     params.push(category);
-    sql += ` AND category = $${params.length}`;
+    conditions.push(`category = $${params.length}`);
   }
   if (search) {
-    params.push(`%${search.toLowerCase()}%`);
-    sql += ` AND (lower(name) LIKE $${params.length} OR lower(supplier) LIKE $${params.length})`;
+    // Escape LIKE wildcards so the term is matched literally.
+    params.push(`%${search.replace(/[\\%_]/g, "\\$&")}%`);
+    conditions.push(`(name ILIKE $${params.length} OR supplier ILIKE $${params.length})`);
   }
-  sql += " ORDER BY name";
 
-  const { rows } = await query(sql, params);
-  let items = rows.map(mapItem);
-  if (status) items = items.filter((i) => i.status === status);
-  res.json(items);
+  const { rows } = await query(
+    `SELECT * FROM inventory_items WHERE ${conditions.join(" AND ")} ORDER BY name`,
+    params,
+  );
+  const items = rows.map(mapItem);
+  // Status is derived from two columns, so it is filtered after mapping.
+  res.json(status ? items.filter((item) => item.status === status) : items);
 });
 
-router.get("/items/:id", async (req, res) => {
-  const { rows } = await query("SELECT * FROM inventory_items WHERE id = $1 AND active = TRUE", [
-    req.params.id,
+router.get("/items/:id", validate({ params: idParams }), async (req, res) => {
+  const { rows } = await query("SELECT * FROM inventory_items WHERE id = $1 AND active", [
+    req.valid.params.id,
   ]);
-  if (!rows.length) return res.status(404).json({ error: "Item not found." });
+  if (!rows.length) throw notFound("Item not found.");
   res.json(mapItem(rows[0]));
 });
 
-router.post("/items", async (req, res) => {
-  const { name, unit, category, currentStock, minStock, costPerUnit, supplier, notes } = req.body;
-  if (!name?.trim()) return res.status(400).json({ error: "name is required." });
-  if (!unit || !UNITS.includes(unit))
-    return res.status(400).json({ error: `unit must be one of: ${UNITS.join(", ")}` });
-  if (!category || !ALL_CATEGORY_KEYS.has(category))
-    return res.status(400).json({ error: "Invalid category." });
+router.post("/items", validate({ body: newItem }), async (req, res) => {
+  const body = req.valid.body;
+  await assertNameFree(body.name);
 
-  const dup = await query("SELECT id FROM inventory_items WHERE lower(name) = $1 AND active = TRUE", [
-    name.trim().toLowerCase(),
-  ]);
-  if (dup.rows.length) return res.status(409).json({ error: "An item with this name already exists." });
-
-  const { rows } = await query(
-    `
-    INSERT INTO inventory_items (name, unit, category, current_stock, min_stock, cost_per_unit, supplier, notes)
-    VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
-    [
-      name.trim().slice(0, 200),
-      unit,
-      category,
-      Math.round((currentStock || 0) * 1000) / 1000,
-      Math.round((minStock || 0) * 1000) / 1000,
-      Math.round((costPerUnit || 0) * 100) / 100,
-      (supplier || "").slice(0, 200),
-      (notes || "").slice(0, 500),
-    ],
-  );
-  res.status(201).json(mapItem(rows[0]));
-});
-
-router.put("/items/:id", async (req, res) => {
-  const { rows: existing } = await query("SELECT * FROM inventory_items WHERE id = $1 AND active = TRUE", [
-    req.params.id,
-  ]);
-  if (!existing.length) return res.status(404).json({ error: "Item not found." });
-
-  const { name, unit, category, minStock, costPerUnit, supplier, notes } = req.body;
-  if (name && name.trim().toLowerCase() !== existing[0].name.toLowerCase()) {
-    const dup = await query(
-      "SELECT id FROM inventory_items WHERE lower(name) = $1 AND active = TRUE AND id != $2",
-      [name.trim().toLowerCase(), req.params.id],
+  const item = await withTransaction(async (client) => {
+    const { rows } = await client.query(
+      `INSERT INTO inventory_items (name, unit, category, current_stock, min_stock, cost_per_unit, supplier, notes)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+      [
+        body.name,
+        body.unit,
+        body.category,
+        body.currentStock,
+        body.minStock,
+        body.costPerUnit,
+        body.supplier,
+        body.notes,
+      ],
     );
-    if (dup.rows.length) return res.status(409).json({ error: "An item with this name already exists." });
-  }
+    // An opening balance is a movement like any other, so the history starts complete.
+    if (body.currentStock > 0) {
+      await client.query(
+        `INSERT INTO inventory_transactions
+           (item_id, item_name, type, quantity, unit, previous_stock, new_stock, cost_per_unit, total_cost, reason, date, notes)
+         VALUES ($1, $2, 'stock-in', $3, $4, 0, $3, $5, $6, 'adjustment', $7, 'Opening balance')`,
+        [
+          rows[0].id,
+          body.name,
+          body.currentStock,
+          body.unit,
+          body.costPerUnit,
+          round2(body.currentStock * body.costPerUnit),
+          today(),
+        ],
+      );
+    }
+    return rows[0];
+  });
+  res.status(201).json(mapItem(item));
+});
+
+router.put("/items/:id", validate({ params: idParams, body: itemPatch }), async (req, res) => {
+  const { id } = req.valid.params;
+  const body = req.valid.body;
+  if (body.name) await assertNameFree(body.name, id);
 
   const { rows } = await query(
-    `
-    UPDATE inventory_items SET
-      name = COALESCE($2, name), unit = COALESCE($3, unit), category = COALESCE($4, category),
-      min_stock = COALESCE($5, min_stock), cost_per_unit = COALESCE($6, cost_per_unit),
-      supplier = COALESCE($7, supplier), notes = COALESCE($8, notes)
-    WHERE id = $1 RETURNING *`,
+    `UPDATE inventory_items SET
+       name = COALESCE($2, name),
+       unit = COALESCE($3, unit),
+       category = COALESCE($4, category),
+       min_stock = COALESCE($5, min_stock),
+       cost_per_unit = COALESCE($6, cost_per_unit),
+       supplier = CASE WHEN $7 THEN $8 ELSE supplier END,
+       notes = CASE WHEN $9 THEN $10 ELSE notes END
+     WHERE id = $1 AND active RETURNING *`,
     [
-      req.params.id,
-      name?.trim()?.slice(0, 200),
-      unit && UNITS.includes(unit) ? unit : null,
-      category && ALL_CATEGORY_KEYS.has(category) ? category : null,
-      minStock !== undefined ? Math.round(minStock * 1000) / 1000 : null,
-      costPerUnit !== undefined ? Math.round(costPerUnit * 100) / 100 : null,
-      supplier !== undefined ? supplier.slice(0, 200) : null,
-      notes !== undefined ? notes.slice(0, 500) : null,
+      id,
+      body.name ?? null,
+      body.unit ?? null,
+      body.category ?? null,
+      body.minStock ?? null,
+      body.costPerUnit ?? null,
+      body.supplier !== undefined,
+      body.supplier || null,
+      body.notes !== undefined,
+      body.notes || null,
     ],
   );
+  if (!rows.length) throw notFound("Item not found.");
   res.json(mapItem(rows[0]));
 });
 
-router.delete("/items/:id", async (req, res) => {
-  const result = await query("UPDATE inventory_items SET active = FALSE WHERE id = $1 AND active = TRUE", [
-    req.params.id,
+router.delete("/items/:id", validate({ params: idParams }), async (req, res) => {
+  const result = await query("UPDATE inventory_items SET active = FALSE WHERE id = $1 AND active", [
+    req.valid.params.id,
   ]);
-  if (!result.rowCount) return res.status(404).json({ error: "Item not found." });
+  if (!result.rowCount) throw notFound("Item not found.");
   res.json({ success: true });
 });
 
-/* ───────────── TRANSACTIONS ───────────── */
+/* ───────────────────────────── MOVEMENTS ───────────────────────────── */
 
-router.post("/transactions", async (req, res) => {
-  const { itemId, type, quantity: rawQty, date, reason, costPerUnit: rawCpu, notes } = req.body ?? {};
-  if (!itemId) throw badRequest("itemId is required.");
-  if (!type || !["stock-in", "stock-out"].includes(type))
-    throw badRequest("type must be 'stock-in' or 'stock-out'.");
-  if (!rawQty || typeof rawQty !== "number" || rawQty <= 0)
-    throw badRequest("quantity must be a positive number.");
-  if (!isDateString(date)) throw badRequest("date must be YYYY-MM-DD.");
-  if (rawCpu !== undefined && (typeof rawCpu !== "number" || rawCpu < 0))
-    throw badRequest("costPerUnit must be a non-negative number.");
+router.post("/transactions", validate({ body: movementBody }), async (req, res) => {
+  const body = req.valid.body;
+  if (body.date > today()) throw badRequest("date cannot be in the future.");
 
-  const transaction = await withTransaction(async (client) => {
+  const movement = await withTransaction(async (client) => {
     // Lock the item row so concurrent movements cannot both read the same stock level.
-    const { rows: itemRows } = await client.query(
-      "SELECT * FROM inventory_items WHERE id = $1 AND active = TRUE FOR UPDATE",
-      [itemId],
+    const { rows: items } = await client.query(
+      "SELECT * FROM inventory_items WHERE id = $1 AND active FOR UPDATE",
+      [body.itemId],
     );
-    if (!itemRows.length) throw notFound("Item not found.");
+    if (!items.length) throw notFound("Item not found.");
+    const item = items[0];
 
-    const item = itemRows[0];
-    const qty = Math.round(rawQty * 1000) / 1000;
-    const currentStock = item.current_stock;
-    if (type === "stock-out" && qty > currentStock) {
-      throw badRequest(`Cannot take out ${qty}${item.unit}. Only ${currentStock}${item.unit} available.`);
+    const stockIn = body.type === "stock-in";
+    if (!stockIn && body.quantity > item.current_stock) {
+      throw badRequest(
+        `Cannot take out ${body.quantity} ${item.unit}. Only ${item.current_stock} ${item.unit} available.`,
+      );
     }
-    const newStock =
-      Math.round((type === "stock-in" ? currentStock + qty : currentStock - qty) * 1000) / 1000;
-    const cpu = rawCpu !== undefined ? Math.round(rawCpu * 100) / 100 : item.cost_per_unit;
-    const totalCost = Math.round(cpu * qty * 100) / 100;
+    const newStock = round3(item.current_stock + (stockIn ? body.quantity : -body.quantity));
+    const costPerUnit = body.costPerUnit ?? item.cost_per_unit;
 
-    const { rows: txnRows } = await client.query(
-      `INSERT INTO inventory_transactions (item_id, item_name, type, quantity, unit, previous_stock, new_stock, cost_per_unit, total_cost, reason, date, notes)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
+    const { rows } = await client.query(
+      `INSERT INTO inventory_transactions
+         (item_id, item_name, type, quantity, unit, previous_stock, new_stock, cost_per_unit, total_cost, reason, date, notes)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING *`,
       [
-        itemId,
+        item.id,
         item.name,
-        type,
-        qty,
+        body.type,
+        body.quantity,
         item.unit,
-        currentStock,
+        item.current_stock,
         newStock,
-        cpu,
-        totalCost,
-        String(reason || "").slice(0, 50),
-        date,
-        String(notes || "").slice(0, 500),
+        costPerUnit,
+        round2(costPerUnit * body.quantity),
+        body.reason,
+        body.date,
+        body.notes,
       ],
     );
 
-    if (type === "stock-in") {
+    if (stockIn) {
       // A delivery priced differently from last time becomes the item's new unit cost.
       await client.query(
-        "UPDATE inventory_items SET current_stock = $2, last_stock_in = $3, cost_per_unit = $4 WHERE id = $1",
-        [itemId, newStock, date, cpu],
+        `UPDATE inventory_items
+         SET current_stock = $2, cost_per_unit = $3, last_stock_in = GREATEST(COALESCE(last_stock_in, $4), $4)
+         WHERE id = $1`,
+        [item.id, newStock, costPerUnit, body.date],
       );
     } else {
-      await client.query("UPDATE inventory_items SET current_stock = $2, last_stock_out = $3 WHERE id = $1", [
-        itemId,
-        newStock,
-        date,
-      ]);
+      await client.query(
+        `UPDATE inventory_items
+         SET current_stock = $2, last_stock_out = GREATEST(COALESCE(last_stock_out, $3), $3)
+         WHERE id = $1`,
+        [item.id, newStock, body.date],
+      );
     }
-    return txnRows[0];
+    return rows[0];
   });
 
-  res.status(201).json(mapTxn(transaction));
+  res.status(201).json(mapMovement(movement));
 });
 
-router.get("/transactions", async (req, res) => {
-  const { itemId, type, from, to, reason } = req.query;
-  let sql = "SELECT * FROM inventory_transactions WHERE active = TRUE";
+router.get("/transactions", validate({ query: movementQuery }), async (req, res) => {
+  const filters = req.valid.query;
+  const conditions = ["active"];
   const params = [];
-  if (itemId) {
-    params.push(itemId);
-    sql += ` AND item_id = $${params.length}`;
-  }
-  if (type) {
-    params.push(type);
-    sql += ` AND type = $${params.length}`;
-  }
-  if (from) {
-    params.push(from);
-    sql += ` AND date >= $${params.length}`;
-  }
-  if (to) {
-    params.push(to);
-    sql += ` AND date <= $${params.length}`;
-  }
-  if (reason) {
-    params.push(reason);
-    sql += ` AND reason = $${params.length}`;
-  }
-  sql += " ORDER BY date DESC, created_at DESC";
+  const add = (value, condition) => {
+    if (value === undefined) return;
+    params.push(value);
+    conditions.push(condition(`$${params.length}`));
+  };
+  add(filters.itemId, (p) => `item_id = ${p}`);
+  add(filters.type, (p) => `type = ${p}`);
+  add(filters.reason, (p) => `reason = ${p}`);
+  add(filters.from, (p) => `date >= ${p}`);
+  add(filters.to, (p) => `date <= ${p}`);
+  params.push(filters.limit);
 
-  const { rows } = await query(sql, params);
-  res.json(rows.map(mapTxn));
+  const { rows } = await query(
+    `SELECT * FROM inventory_transactions WHERE ${conditions.join(" AND ")}
+     ORDER BY date DESC, created_at DESC, id LIMIT $${params.length}`,
+    params,
+  );
+  res.json(rows.map(mapMovement));
 });
 
-router.delete("/transactions/:id", async (req, res) => {
+router.delete("/transactions/:id", validate({ params: idParams }), async (req, res) => {
+  const { id } = req.valid.params;
   const newStock = await withTransaction(async (client) => {
-    const { rows: txnRows } = await client.query(
-      "SELECT * FROM inventory_transactions WHERE id = $1 AND active = TRUE FOR UPDATE",
-      [req.params.id],
+    const { rows: movements } = await client.query(
+      "SELECT * FROM inventory_transactions WHERE id = $1 AND active FOR UPDATE",
+      [id],
     );
-    if (!txnRows.length) throw notFound("Transaction not found.");
-    const txn = txnRows[0];
+    if (!movements.length) throw notFound("Transaction not found.");
+    const movement = movements[0];
 
-    const { rows: itemRows } = await client.query("SELECT * FROM inventory_items WHERE id = $1 FOR UPDATE", [
-      txn.item_id,
+    const { rows: items } = await client.query("SELECT * FROM inventory_items WHERE id = $1 FOR UPDATE", [
+      movement.item_id,
     ]);
-    if (!itemRows.length) throw notFound("Related item not found.");
+    if (!items.length) throw notFound("Related item not found.");
 
-    // Reversing a movement applies the opposite change to current stock.
-    const delta = txn.type === "stock-in" ? -txn.quantity : txn.quantity;
-    const reversed = Math.round((itemRows[0].current_stock + delta) * 1000) / 1000;
-    if (reversed < 0) throw badRequest("Cannot reverse — would result in negative stock.");
+    // Reversing a movement applies the opposite change to the stock on hand.
+    const delta = movement.type === "stock-in" ? -movement.quantity : movement.quantity;
+    const reversed = round3(items[0].current_stock + delta);
+    if (reversed < 0) {
+      throw conflict("This delivery cannot be reversed: some of that stock has already been used.");
+    }
 
     await client.query("UPDATE inventory_items SET current_stock = $2 WHERE id = $1", [
-      txn.item_id,
+      movement.item_id,
       reversed,
     ]);
-    await client.query("UPDATE inventory_transactions SET active = FALSE WHERE id = $1", [req.params.id]);
+    await client.query("UPDATE inventory_transactions SET active = FALSE WHERE id = $1", [id]);
     return reversed;
   });
 
   res.json({ success: true, newStock });
 });
 
-router.get("/summary", async (_req, res) => {
-  const { rows: items } = await query("SELECT * FROM inventory_items WHERE active = TRUE");
-  const mapped = items.map(mapItem);
-  const { rows: todayTxns } = await query(
-    "SELECT * FROM inventory_transactions WHERE active = TRUE AND date = $1",
-    [today()],
-  );
+/* ───────────────────────────── SUMMARY ───────────────────────────── */
 
-  const statusCounts = { "out-of-stock": 0, critical: 0, low: 0, ok: 0 };
+router.get("/summary", async (_req, res) => {
+  const [items, movements] = await Promise.all([
+    query("SELECT current_stock, min_stock, cost_per_unit FROM inventory_items WHERE active"),
+    query(
+      `SELECT COALESCE(SUM(total_cost) FILTER (WHERE type = 'stock-in'), 0)::float8 AS stock_in,
+              COALESCE(SUM(total_cost) FILTER (WHERE type = 'stock-out'), 0)::float8 AS stock_out,
+              COUNT(*)::int AS count
+       FROM inventory_transactions WHERE active AND date = $1`,
+      [today()],
+    ),
+  ]);
+
+  const statusCounts = Object.fromEntries(STATUSES.map((status) => [status, 0]));
   let totalValue = 0;
-  for (const i of mapped) {
-    statusCounts[i.status]++;
-    totalValue += i.currentStock * i.costPerUnit;
+  for (const item of items.rows) {
+    statusCounts[stockStatus(item.current_stock, item.min_stock)] += 1;
+    totalValue += item.current_stock * item.cost_per_unit;
   }
 
-  const todayIn = todayTxns
-    .filter((t) => t.type === "stock-in")
-    .reduce((s, t) => s + parseFloat(t.total_cost), 0);
-  const todayOut = todayTxns
-    .filter((t) => t.type === "stock-out")
-    .reduce((s, t) => s + parseFloat(t.total_cost), 0);
-
   res.json({
-    totalItems: items.length,
+    totalItems: items.rows.length,
     statusCounts,
-    totalValue: Math.round(totalValue * 100) / 100,
+    totalValue: round2(totalValue),
     today: {
-      stockInValue: Math.round(todayIn * 100) / 100,
-      stockOutValue: Math.round(todayOut * 100) / 100,
-      transactions: todayTxns.length,
+      stockInValue: round2(movements.rows[0].stock_in),
+      stockOutValue: round2(movements.rows[0].stock_out),
+      transactions: movements.rows[0].count,
     },
   });
 });
