@@ -13,11 +13,9 @@ import AIInsights from "./pages/AIInsights";
 import Chat from "./pages/Chat";
 import Reports from "./pages/Reports";
 import Invoices from "./pages/Invoices";
-import Marketing from "./pages/Marketing";
 import Branches from "./pages/Branches";
 import Staff from "./pages/Staff";
 import Roster from "./pages/Roster";
-import Compliance from "./pages/Compliance";
 import BusinessOverview from "./pages/BusinessOverview";
 import AvailabilityAdmin from "./pages/AvailabilityAdmin";
 import AvailabilityForm from "./pages/AvailabilityForm";
@@ -52,11 +50,9 @@ function AppLayout() {
               <Route path="/chat" element={<Chat />} />
               <Route path="/reports" element={<Reports />} />
               <Route path="/invoices" element={<Invoices />} />
-              <Route path="/marketing" element={<Marketing />} />
               <Route path="/branches" element={<Branches />} />
               <Route path="/staff" element={<Staff />} />
               <Route path="/roster" element={<Roster />} />
-              <Route path="/compliance" element={<Compliance />} />
               <Route path="/availability" element={<AvailabilityAdmin />} />
               <Route path="/business-overview" element={<BusinessOverview />} />
               <Route path="*" element={<Navigate to="/" replace />} />

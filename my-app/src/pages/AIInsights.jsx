@@ -3,7 +3,7 @@ import {
   BrainCircuit, Zap, CheckCircle, XCircle, Clock, RefreshCw,
   History, Activity, ChevronDown, ChevronUp, AlertTriangle,
   Package, Users, TrendingDown, CalendarClock, Sparkles,
-  DollarSign, TrendingUp,
+  DollarSign,
 } from "lucide-react";
 import { useApiData } from "../hooks/useApiData";
 import { apiPost } from "../api/client";
@@ -58,9 +58,6 @@ export default function AIInsights() {
   const { data: statsData, refetch: refetchStats } = useApiData("/api/suggestions/stats", {});
   const { data: historyData, refetch: refetchHistory } = useApiData("/api/suggestions/history", { suggestions: [] });
   const { data: triggers, refetch: refetchTriggers } = useApiData("/api/suggestions/triggers", []);
-
-  // Static insights
-  const { data: staticInsights } = useApiData("/api/ai-insights", []);
 
   const [scanning, setScanning] = useState(false);
   const [expandedId, setExpandedId] = useState(null);
@@ -269,45 +266,6 @@ export default function AIInsights() {
         )}
       </div>
 
-      {/* ═══ SECTION 4: Business Insights ═══ */}
-      {staticInsights.length > 0 && (
-        <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-gray-200 dark:border-slate-700 overflow-hidden">
-          <div className="px-5 py-4 border-b border-gray-200 dark:border-slate-700 bg-green-50/50 dark:bg-green-900/5">
-            <div className="flex items-center gap-2.5">
-              <div className="p-2 rounded-lg bg-green-100 dark:bg-green-900/30">
-                <TrendingUp size={16} className="text-green-600" />
-              </div>
-              <div>
-                <h2 className="text-base font-bold text-gray-900 dark:text-white">Business Insights</h2>
-                <p className="text-xs text-gray-500 dark:text-slate-400">General recommendations based on your data patterns</p>
-              </div>
-            </div>
-          </div>
-          <div className="p-5 grid grid-cols-1 md:grid-cols-2 gap-3">
-            {staticInsights.slice(0, 6).map((insight) => (
-              <div key={insight.id}
-                className={`p-4 rounded-xl border-l-4 border border-gray-100 dark:border-slate-700 ${
-                  insight.priority === "critical" ? "border-l-red-500" : insight.priority === "high" ? "border-l-blue-500" : insight.priority === "medium" ? "border-l-yellow-500" : "border-l-gray-300"
-                }`}>
-                <div className="flex items-start justify-between mb-1.5">
-                  <h3 className="font-semibold text-sm text-gray-900 dark:text-white flex items-center gap-1.5">
-                    <span className="text-base">{insight.icon}</span> {insight.title}
-                  </h3>
-                  <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium capitalize ${
-                    insight.priority === "critical" ? "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"
-                      : insight.priority === "high" ? "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400"
-                      : "bg-gray-100 text-gray-600 dark:bg-slate-700 dark:text-slate-400"
-                  }`}>
-                    {insight.priority}
-                  </span>
-                </div>
-                <p className="text-xs text-gray-600 dark:text-slate-400 mb-2">{insight.description}</p>
-                <p className="text-xs font-semibold text-blue-600 dark:text-blue-400">{insight.impact}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

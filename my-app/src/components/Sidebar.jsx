@@ -11,13 +11,11 @@ import {
   BarChart3,
   MessageSquare,
   Store,
-  Megaphone,
   Menu,
   X,
   LogOut,
   UserCheck,
   CalendarDays,
-  ShieldCheck,
   ClipboardList,
   Wallet,
 } from "lucide-react";
@@ -50,18 +48,11 @@ const navGroups = [
     ],
   },
   {
-    label: "Finance & Compliance",
+    label: "Finance",
     items: [
       { path: "/business-overview", icon: Wallet, label: "Business Overview" },
-      { path: "/compliance", icon: ShieldCheck, label: "Compliance & Tax" },
       { path: "/invoices", icon: FileText, label: "Invoices" },
       { path: "/reports", icon: FileText, label: "Reports" },
-    ],
-  },
-  {
-    label: "Marketing",
-    items: [
-      { path: "/marketing", icon: Megaphone, label: "Marketing" },
     ],
   },
 ];
