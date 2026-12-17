@@ -108,6 +108,9 @@ const schema = z.object({
   LOG_PRETTY: z.stringbool().optional(),
 });
 
+/** Every environment variable the server reads. */
+export const ENV_KEYS = Object.freeze(Object.keys(schema.shape));
+
 function fail(lines) {
   const message = [
     "",

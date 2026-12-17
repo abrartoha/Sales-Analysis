@@ -111,11 +111,28 @@ The model is given fifteen read-only tools (for example `get_sales_summary`, `ge
 `get_invoices_due`), each with validated arguments. It has no tool that writes, so nothing it is persuaded to say
 can change the data. If the API is unreachable or refuses a request, the built-in analyst answers instead.
 
+With a key set, each conversation, the query results needed to answer it, and the findings behind each suggested
+action are sent to the model provider. These are summaries: totals, product names, and the names of staff and
+loyalty members where a question calls for them. They never include email addresses, phone numbers, tax details
+or sign-in details, and the test suite checks that by running every tool with every option.
+
 ## Email (optional)
 
 Rosters, availability requests, customer messages and the weekly digest can be emailed once `EMAIL_USER` and
 `EMAIL_PASS` are set in `backend/.env` (for Gmail, an app password). Without them, everything else still works:
 rosters are published to the staff portal instead, and the interface explains why sending is unavailable.
+
+## What leaves your machine
+
+The app, its data and its accounts stay on your computer. The server contacts the internet in three cases only:
+
+| What                  | When                                         | What is sent                                                                |
+| --------------------- | -------------------------------------------- | --------------------------------------------------------------------------- |
+| Weather forecast      | By default; `WEATHER_ENABLED=false` stops it | Melbourne's coordinates, to Open-Meteo. No key, nothing about the business. |
+| The assistant's model | Only with `ANTHROPIC_API_KEY` set            | The conversation and the summaries described above                          |
+| Email                 | Only with `EMAIL_USER` and `EMAIL_PASS` set  | The messages you choose to send, through your SMTP server                   |
+
+The web client loads no fonts, scripts or analytics from other sites.
 
 ## Commands
 
@@ -194,13 +211,13 @@ A few decisions worth knowing about, explained in full in [docs/architecture.md]
 npm test
 ```
 
-runs both suites: about 210 tests of the API (Node's built-in test runner) and 50 of the web client (Vitest).
+runs both suites: about 220 tests of the API (Node's built-in test runner) and 50 of the web client (Vitest).
 
 The API's integration tests drive the real application against a real database. They use a database of their own,
 named after yours with `_test` added (`insightbrew_test`), created automatically, and they refuse to run against
 anything whose name does not end in `_test`. They cover sign-in and session handling, roles, validation, orders
-and refunds, the ledger, invoices, stock (including concurrent withdrawals), rosters, availability, and the
-invariants of the demo data.
+and refunds, the ledger, invoices, stock (including concurrent withdrawals), rosters, availability, the
+assistant's tools, and the invariants of the demo data.
 
 ## Configuration
 
@@ -217,6 +234,7 @@ All settings are in `backend/.env`; `backend/.env.example` documents each one.
 | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`        | none, `claude-sonnet-5-5`                 | Language model for the assistant (optional)      |
 | `EMAIL_USER`, `EMAIL_PASS`                    | none                                      | SMTP credentials (optional)                      |
 | `DEMO_LIVE_SALES`                             | `true`                                    | Keep the demo data current while the server runs |
+| `WEATHER_ENABLED`                             | `true`                                    | Look up Melbourne's forecast for the suggestions |
 | `AUTO_MIGRATE`                                | `true`                                    | Apply pending migrations at start-up             |
 
 ## Troubleshooting
