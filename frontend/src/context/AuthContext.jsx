@@ -1,89 +1,94 @@
-import { createContext, useContext, useEffect, useReducer, useCallback } from "react";
-import { setAccessToken, clearAccessToken } from "../api/client";
+import { createContext, useCallback, useContext, useEffect, useMemo, useReducer } from "react";
+import { apiPost, clearAccessToken, onSessionExpired, restoreSession, setAccessToken } from "../api/client";
 
 const AuthContext = createContext(null);
 
-const initialState = {
-  user: null,
-  isLoading: true, // true while we attempt silent refresh on mount
-  error: null,
-};
+// `isLoading` is true while the session is being restored from the refresh cookie.
+const initialState = { user: null, isLoading: true };
 
 function reducer(state, action) {
   switch (action.type) {
-    case "AUTH_SUCCESS":
-      return { user: action.payload, isLoading: false, error: null };
-    case "AUTH_FAILURE":
-      return { user: null, isLoading: false, error: action.payload || null };
-    case "LOGOUT":
-      return { user: null, isLoading: false, error: null };
+    case "SIGNED_IN":
+      return { user: action.user, isLoading: false };
+    case "SIGNED_OUT":
+      return { user: null, isLoading: false };
     default:
       return state;
   }
 }
 
+async function postCredentials(url, body) {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const detail = data.details?.[0]?.message;
+    throw new Error(
+      detail && data.code === "VALIDATION_ERROR" ? detail : data.error || "Something went wrong.",
+    );
+  }
+  return data;
+}
+
 export function AuthProvider({ children }) {
   const [state, dispatch] = useReducer(reducer, initialState);
 
-  // On mount: attempt silent token refresh to restore session
   useEffect(() => {
-    (async () => {
-      try {
-        const res = await fetch("/auth/refresh", {
-          method: "POST",
-          credentials: "include",
-        });
-        if (!res.ok) throw new Error("No active session.");
-        const data = await res.json();
-        setAccessToken(data.accessToken);
-        dispatch({ type: "AUTH_SUCCESS", payload: data.user });
-      } catch {
-        dispatch({ type: "AUTH_FAILURE" });
-      }
-    })();
+    let cancelled = false;
+    restoreSession()
+      .then((data) => !cancelled && dispatch({ type: "SIGNED_IN", user: data.user }))
+      .catch(() => !cancelled && dispatch({ type: "SIGNED_OUT" }));
+    // If a refresh fails later on, drop back to the sign-in page.
+    onSessionExpired(() => dispatch({ type: "SIGNED_OUT" }));
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const login = useCallback(async (email, password) => {
-    const res = await fetch("/auth/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ email, password }),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || "Login failed.");
+    const data = await postCredentials("/auth/login", { email, password });
     setAccessToken(data.accessToken);
-    dispatch({ type: "AUTH_SUCCESS", payload: data.user });
+    dispatch({ type: "SIGNED_IN", user: data.user });
     return data.user;
   }, []);
 
   const register = useCallback(async (name, email, password) => {
-    const res = await fetch("/auth/register", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ name, email, password }),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || "Registration failed.");
+    const data = await postCredentials("/auth/register", { name, email, password });
     setAccessToken(data.accessToken);
-    dispatch({ type: "AUTH_SUCCESS", payload: data.user });
+    dispatch({ type: "SIGNED_IN", user: data.user });
     return data.user;
   }, []);
 
   const logout = useCallback(async () => {
-    try {
-      await fetch("/auth/logout", { method: "POST", credentials: "include" });
-    } catch {
-      // ignore network errors on logout
-    }
+    await fetch("/auth/logout", { method: "POST", credentials: "include" }).catch(() => {});
     clearAccessToken();
-    dispatch({ type: "LOGOUT" });
+    dispatch({ type: "SIGNED_OUT" });
   }, []);
 
-  return (
-    <AuthContext.Provider value={{ ...state, login, register, logout }}>{children}</AuthContext.Provider>
+  /** Changing the password signs out every other device; this one gets a fresh token. */
+  const changePassword = useCallback(async (currentPassword, newPassword) => {
+    const data = await apiPost("/auth/change-password", { currentPassword, newPassword });
+    if (data?.accessToken) setAccessToken(data.accessToken);
+  }, []);
+
+  const value = useMemo(
+    () => ({
+      ...state,
+      // Viewer accounts are read-only; the server enforces it, the interface reflects it.
+      canEdit: state.user?.role === "admin",
+      login,
+      register,
+      logout,
+      changePassword,
+    }),
+    [state, login, register, logout, changePassword],
   );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export const useAuth = () => useContext(AuthContext);

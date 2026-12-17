@@ -1,40 +1,37 @@
-import { createContext, useContext, useReducer, useCallback, useEffect } from "react";
-import { apiGet } from "../api/client";
+import { createContext, useCallback, useContext, useEffect, useMemo, useReducer } from "react";
+import { apiGet, apiPost } from "../api/client";
 
-const AppContext = createContext();
+const AppContext = createContext(null);
 
-function getInitialDarkMode() {
-  const saved = localStorage.getItem("insightbrew-theme");
+const THEME_KEY = "insightbrew-theme";
+const ALERT_POLL_MS = 60_000;
+
+function initialDarkMode() {
+  const saved = localStorage.getItem(THEME_KEY);
   if (saved !== null) return saved === "dark";
   return window.matchMedia("(prefers-color-scheme: dark)").matches;
 }
 
+const WELCOME_MESSAGE = {
+  role: "assistant",
+  content:
+    "Hi! I'm your business assistant. I answer from your own sales, stock, staff and finance records. Try:\n\n" +
+    '- "How are sales this month?"\n- "What stock is running low?"\n- "Which branch is doing best?"',
+};
+
 const initialState = {
-  darkMode: getInitialDarkMode(),
+  darkMode: initialDarkMode(),
   sidebarOpen: true,
   mobileSidebarOpen: false,
   alerts: [],
-  notifications: [],
-  csvData: null,
-  dateRange: "week",
-  selectedBranch: "all",
-  chatMessages: [
-    {
-      role: "assistant",
-      content:
-        'Hi! I\'m your AI business assistant. Ask me anything about your sales, customers, or inventory. For example:\n\n- "Why are my sales low today?"\n- "Which product should I promote?"\n- "Show me customer trends"',
-    },
-  ],
+  unreadAlerts: 0,
+  chatMessages: [WELCOME_MESSAGE],
 };
 
 function reducer(state, action) {
   switch (action.type) {
     case "SET_ALERTS":
-      return {
-        ...state,
-        alerts: action.payload,
-        notifications: action.payload.filter((a) => !a.read),
-      };
+      return { ...state, alerts: action.alerts, unreadAlerts: action.unread };
     case "TOGGLE_DARK_MODE":
       return { ...state, darkMode: !state.darkMode };
     case "TOGGLE_SIDEBAR":
@@ -43,29 +40,10 @@ function reducer(state, action) {
       return { ...state, mobileSidebarOpen: !state.mobileSidebarOpen };
     case "CLOSE_MOBILE_SIDEBAR":
       return { ...state, mobileSidebarOpen: false };
-    case "MARK_ALERT_READ":
-      return {
-        ...state,
-        alerts: state.alerts.map((a) => (a.id === action.payload ? { ...a, read: true } : a)),
-        notifications: state.notifications.filter((a) => a.id !== action.payload),
-      };
-    case "MARK_ALL_READ":
-      return {
-        ...state,
-        alerts: state.alerts.map((a) => ({ ...a, read: true })),
-        notifications: [],
-      };
-    case "SET_CSV_DATA":
-      return { ...state, csvData: action.payload };
-    case "SET_DATE_RANGE":
-      return { ...state, dateRange: action.payload };
-    case "SET_BRANCH":
-      return { ...state, selectedBranch: action.payload };
     case "ADD_CHAT_MESSAGE":
-      return {
-        ...state,
-        chatMessages: [...state.chatMessages, action.payload],
-      };
+      return { ...state, chatMessages: [...state.chatMessages, action.message] };
+    case "RESET_CHAT":
+      return { ...state, chatMessages: [WELCOME_MESSAGE] };
     default:
       return state;
   }
@@ -74,48 +52,58 @@ function reducer(state, action) {
 export function AppProvider({ children }) {
   const [state, dispatch] = useReducer(reducer, initialState);
 
-  // Sync dark class on <html> and persist preference
+  // Keep the <html> class and the saved preference in step with the toggle.
   useEffect(() => {
     document.documentElement.classList.toggle("dark", state.darkMode);
-    localStorage.setItem("insightbrew-theme", state.darkMode ? "dark" : "light");
+    localStorage.setItem(THEME_KEY, state.darkMode ? "dark" : "light");
   }, [state.darkMode]);
 
-  useEffect(() => {
-    apiGet("/api/alerts")
-      .then((data) => dispatch({ type: "SET_ALERTS", payload: data }))
-      .catch(() => {});
+  const refreshAlerts = useCallback(async () => {
+    try {
+      const data = await apiGet("/api/alerts");
+      dispatch({ type: "SET_ALERTS", alerts: data.alerts, unread: data.unread });
+    } catch {
+      // The bell simply keeps its last state if a poll fails.
+    }
   }, []);
 
-  const toggleDarkMode = useCallback(() => dispatch({ type: "TOGGLE_DARK_MODE" }), []);
-  const toggleSidebar = useCallback(() => dispatch({ type: "TOGGLE_SIDEBAR" }), []);
-  const toggleMobileSidebar = useCallback(() => dispatch({ type: "TOGGLE_MOBILE_SIDEBAR" }), []);
-  const closeMobileSidebar = useCallback(() => dispatch({ type: "CLOSE_MOBILE_SIDEBAR" }), []);
-  const markAlertRead = useCallback((id) => dispatch({ type: "MARK_ALERT_READ", payload: id }), []);
-  const markAllRead = useCallback(() => dispatch({ type: "MARK_ALL_READ" }), []);
-  const setCsvData = useCallback((data) => dispatch({ type: "SET_CSV_DATA", payload: data }), []);
-  const setDateRange = useCallback((range) => dispatch({ type: "SET_DATE_RANGE", payload: range }), []);
-  const setBranch = useCallback((branch) => dispatch({ type: "SET_BRANCH", payload: branch }), []);
-  const addChatMessage = useCallback((msg) => dispatch({ type: "ADD_CHAT_MESSAGE", payload: msg }), []);
+  useEffect(() => {
+    refreshAlerts();
+    const timer = setInterval(refreshAlerts, ALERT_POLL_MS);
+    return () => clearInterval(timer);
+  }, [refreshAlerts]);
 
-  return (
-    <AppContext.Provider
-      value={{
-        ...state,
-        toggleDarkMode,
-        toggleSidebar,
-        toggleMobileSidebar,
-        closeMobileSidebar,
-        markAlertRead,
-        markAllRead,
-        setCsvData,
-        setDateRange,
-        setBranch,
-        addChatMessage,
-      }}
-    >
-      {children}
-    </AppContext.Provider>
+  const markAlertRead = useCallback(
+    async (id) => {
+      await apiPost(`/api/alerts/${id}/read`).catch(() => {});
+      refreshAlerts();
+    },
+    [refreshAlerts],
   );
+
+  const markAllRead = useCallback(async () => {
+    await apiPost("/api/alerts/read-all").catch(() => {});
+    refreshAlerts();
+  }, [refreshAlerts]);
+
+  const actions = useMemo(
+    () => ({
+      toggleDarkMode: () => dispatch({ type: "TOGGLE_DARK_MODE" }),
+      toggleSidebar: () => dispatch({ type: "TOGGLE_SIDEBAR" }),
+      toggleMobileSidebar: () => dispatch({ type: "TOGGLE_MOBILE_SIDEBAR" }),
+      closeMobileSidebar: () => dispatch({ type: "CLOSE_MOBILE_SIDEBAR" }),
+      addChatMessage: (message) => dispatch({ type: "ADD_CHAT_MESSAGE", message }),
+      resetChat: () => dispatch({ type: "RESET_CHAT" }),
+    }),
+    [],
+  );
+
+  const value = useMemo(
+    () => ({ ...state, ...actions, refreshAlerts, markAlertRead, markAllRead }),
+    [state, actions, refreshAlerts, markAlertRead, markAllRead],
+  );
+
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
 
 export const useApp = () => useContext(AppContext);
