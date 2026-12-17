@@ -1,119 +1,88 @@
-import { readFileSync, existsSync } from "fs";
-import { resolve, dirname } from "path";
-import { fileURLToPath } from "url";
+/**
+ * Process entry point: validate configuration, connect to the database, start
+ * the HTTP server and background jobs, and shut all of it down cleanly.
+ */
+import { config } from "./config/env.js";
+import { createApp } from "./app.js";
+import { runMigrations } from "./db/migrate.js";
+import { checkDatabase, closePool } from "./db/pool.js";
+import { logger } from "./utils/logger.js";
 
-// Load .env manually (no dotenv dependency)
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const envPath = resolve(__dirname, "..", ".env");
-if (existsSync(envPath)) {
-  const lines = readFileSync(envPath, "utf-8").split("\n");
-  for (const line of lines) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith("#")) continue;
-    const idx = trimmed.indexOf("=");
-    if (idx === -1) continue;
-    const key = trimmed.slice(0, idx).trim();
-    const value = trimmed.slice(idx + 1).trim();
-    if (!(key in process.env)) process.env[key] = value;
+const SHUTDOWN_GRACE_MS = 10_000;
+
+async function connectDatabase() {
+  try {
+    await checkDatabase();
+  } catch (err) {
+    logger.fatal(
+      { reason: err.message },
+      "Cannot reach PostgreSQL. Check DATABASE_URL in backend/.env and that the server is running " +
+        "(run `npm run db:reset` to create and seed the database).",
+    );
+    process.exit(1);
   }
+  if (config.db.autoMigrate) await runMigrations();
 }
 
-import express from "express";
-import cors from "cors";
-import helmet from "helmet";
-import cookieParser from "cookie-parser";
-import bcrypt from "bcryptjs";
-import { query } from "./db/pool.js";
-import authRouter from "./routes/auth.js";
-import staffAuthRouter from "./routes/staffAuth.js";
-import dataRouter from "./routes/data.js";
-import emailRouter from "./routes/email.js";
-import staffRouter from "./routes/staff.js";
-import staffPortalRouter from "./routes/staffPortal.js";
-import rosterRouter from "./routes/roster.js";
-import availabilityRouter from "./routes/availability.js";
-import financeRouter from "./routes/finance.js";
-import inventoryRouter from "./routes/inventory.js";
-import suggestionsRouter from "./routes/suggestions.js";
-import chatRouter from "./routes/chat.js";
-import customersRouter from "./routes/customers.js";
-import dashboardRouter from "./routes/dashboard.js";
-import { generalLimiter } from "./middleware/rateLimiter.js";
-import { startScheduler } from "./ai/scheduler.js";
+async function main() {
+  for (const warning of config.warnings) logger.warn(warning);
 
-const app = express();
-const PORT = process.env.PORT || 5000;
-const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || "http://localhost:5173";
+  await connectDatabase();
 
-// Security headers
-app.use(helmet());
+  const app = createApp();
+  const server = app.listen(config.port, () => {
+    logger.info(
+      { port: config.port, env: config.env, timezone: config.business.timezone },
+      `${config.business.name} API listening on http://localhost:${config.port}`,
+    );
+  });
 
-// CORS — allow frontend origin with credentials (for cookies)
-app.use(
-  cors({
-    origin: CLIENT_ORIGIN,
-    credentials: true,
-  }),
-);
+  server.on("error", (err) => {
+    if (err.code === "EADDRINUSE") {
+      logger.fatal(
+        `Port ${config.port} is already in use. Stop the other process or change PORT in backend/.env.`,
+      );
+    } else {
+      logger.fatal({ err }, "HTTP server error");
+    }
+    process.exit(1);
+  });
 
-app.use(express.json({ limit: "10kb" }));
-app.use(cookieParser());
+  let shuttingDown = false;
+  async function shutdown(signal) {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    logger.info({ signal }, "Shutting down");
 
-// Apply general rate limiter to all routes
-app.use(generalLimiter);
+    // Stop accepting connections, let in-flight requests finish, then release
+    // the pool. A timer guarantees the process exits even if a socket hangs.
+    const forced = setTimeout(() => {
+      logger.warn("Shutdown timed out; exiting");
+      process.exit(1);
+    }, SHUTDOWN_GRACE_MS);
+    forced.unref();
 
-// Routes
-app.use("/auth/staff", staffAuthRouter);
-app.use("/auth", authRouter);
-// Specific /api routes must come BEFORE the generic /api dataRouter
-app.use("/api/staff-portal", staffPortalRouter);
-app.use("/api/staff", staffRouter);
-app.use("/api/roster", rosterRouter);
-app.use("/api/availability", availabilityRouter);
-app.use("/api/finance", financeRouter);
-app.use("/api/inventory", inventoryRouter);
-app.use("/api/email", emailRouter);
-app.use("/api/suggestions", suggestionsRouter);
-app.use("/api/chat", chatRouter);
-app.use("/api/customers", customersRouter);
-app.use("/api/dashboard", dashboardRouter);
-app.use("/api", dataRouter);
+    server.close(async () => {
+      await closePool().catch(() => {});
+      logger.info("Shutdown complete");
+      process.exit(0);
+    });
+    server.closeIdleConnections?.();
+  }
 
-// Health check
-app.get("/health", (_req, res) => res.json({ status: "ok" }));
+  process.on("SIGINT", () => shutdown("SIGINT"));
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
+}
 
-// 404 handler
-app.use((_req, res) => res.status(404).json({ error: "Route not found." }));
-
-// Global error handler
-app.use((err, _req, res, _next) => {
-  console.error(err);
-  res.status(500).json({ error: "Internal server error." });
+process.on("unhandledRejection", (reason) => {
+  logger.error({ err: reason }, "Unhandled promise rejection");
+});
+process.on("uncaughtException", (err) => {
+  logger.fatal({ err }, "Uncaught exception");
+  process.exit(1);
 });
 
-// Seed default admin user if not exists
-async function seedAdmin() {
-  try {
-    const { rows } = await query("SELECT id FROM users WHERE email = $1", [
-      "admin@insightbrew.com",
-    ]);
-    if (!rows.length) {
-      const hash = await bcrypt.hash("password123", 12);
-      await query(
-        "INSERT INTO users (name, email, password_hash, role) VALUES ($1, $2, $3, $4)",
-        ["Admin", "admin@insightbrew.com", hash, "admin"],
-      );
-      console.log("Seeded default admin: admin@insightbrew.com / password123");
-    }
-  } catch (err) {
-    console.error("Failed to seed admin:", err.message);
-  }
-}
-
-seedAdmin().then(() => {
-  app.listen(PORT, () => {
-    console.log(`InsightBrew backend running on http://localhost:${PORT}`);
-    console.log(`Default login: admin@insightbrew.com / password123`);
-    startScheduler();
-  });
+main().catch((err) => {
+  logger.fatal({ err }, "Failed to start");
+  process.exit(1);
 });
