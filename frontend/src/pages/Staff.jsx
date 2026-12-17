@@ -201,7 +201,7 @@ export default function Staff() {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Staff Management</h1>
-          <p className="text-sm text-gray-500 dark:text-slate-400">
+          <p className="text-sm text-gray-600 dark:text-slate-400">
             {staff.length} active staff · Estimated weekly payroll: {formatCurrency(totalPayroll)}
           </p>
         </div>
@@ -210,7 +210,7 @@ export default function Staff() {
             onClick={toggleInactive}
             className={`flex items-center px-3 py-2 border rounded-lg text-sm transition-colors ${
               showInactive
-                ? "border-red-300 dark:border-red-700 text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20"
+                ? "border-red-300 dark:border-red-700 text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-900/20"
                 : "border-gray-300 dark:border-slate-600 text-gray-700 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700"
             }`}
           >
@@ -232,7 +232,7 @@ export default function Staff() {
             <h2 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2">
               <UserX size={16} className="text-red-500" /> Past Staff Members
             </h2>
-            <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">
+            <p className="text-xs text-gray-600 dark:text-slate-400 mt-0.5">
               Deactivated staff and their work history
             </p>
           </div>
@@ -248,11 +248,11 @@ export default function Staff() {
             </div>
           </div>
           {inactiveLoading ? (
-            <div className="py-12 text-center text-gray-400 dark:text-slate-500 text-sm">Loading…</div>
+            <div className="py-12 text-center text-gray-500 dark:text-slate-400 text-sm">Loading…</div>
           ) : inactiveStaff.length === 0 ? (
             <div className="py-12 text-center">
               <UserX size={32} className="mx-auto text-gray-300 dark:text-slate-600 mb-2" />
-              <p className="text-gray-500 dark:text-slate-400 text-sm">No past staff members.</p>
+              <p className="text-gray-600 dark:text-slate-400 text-sm">No past staff members.</p>
             </div>
           ) : (
             <div className="divide-y divide-gray-100 dark:divide-slate-700">
@@ -271,7 +271,7 @@ export default function Staff() {
                     <div className="flex flex-col sm:flex-row sm:items-center gap-3">
                       <div className="flex-1 min-w-0">
                         <p className="font-semibold text-gray-900 dark:text-white">{s.name}</p>
-                        <p className="text-xs text-gray-500 dark:text-slate-400 flex items-center gap-1">
+                        <p className="text-xs text-gray-600 dark:text-slate-400 flex items-center gap-1">
                           <Mail size={10} /> {s.email}
                         </p>
                         <div className="flex flex-wrap gap-2 mt-1">
@@ -280,32 +280,32 @@ export default function Staff() {
                           >
                             {s.employmentType}
                           </span>
-                          <span className="text-xs text-gray-500 dark:text-slate-400 capitalize">
+                          <span className="text-xs text-gray-600 dark:text-slate-400 capitalize">
                             {s.role?.replace("-", " ")}
                           </span>
-                          <span className="text-xs text-gray-400 dark:text-slate-500">{s.branch}</span>
+                          <span className="text-xs text-gray-500 dark:text-slate-400">{s.branch}</span>
                         </div>
                       </div>
                       <div className="grid grid-cols-3 gap-4 text-center">
                         <div>
-                          <p className="text-xs text-gray-500 dark:text-slate-400">Shifts</p>
+                          <p className="text-xs text-gray-600 dark:text-slate-400">Shifts</p>
                           <p className="text-lg font-bold text-gray-900 dark:text-white">{s.totalShifts}</p>
                         </div>
                         <div>
-                          <p className="text-xs text-gray-500 dark:text-slate-400 flex items-center justify-center gap-0.5">
+                          <p className="text-xs text-gray-600 dark:text-slate-400 flex items-center justify-center gap-0.5">
                             <Clock size={10} /> Hours
                           </p>
                           <p className="text-lg font-bold text-gray-900 dark:text-white">{s.totalHours}h</p>
                         </div>
                         <div>
-                          <p className="text-xs text-gray-500 dark:text-slate-400 flex items-center justify-center gap-0.5">
+                          <p className="text-xs text-gray-600 dark:text-slate-400 flex items-center justify-center gap-0.5">
                             <DollarSign size={10} /> Est. Pay
                           </p>
                           <p className="text-lg font-bold text-green-600">{formatCurrency(s.estimatedPay)}</p>
                         </div>
                       </div>
                     </div>
-                    <div className="mt-2 flex flex-wrap gap-3 text-xs text-gray-400 dark:text-slate-500">
+                    <div className="mt-2 flex flex-wrap gap-3 text-xs text-gray-500 dark:text-slate-400">
                       <span>Rate: {formatCurrency(s.baseHourlyRate)}/hr</span>
                       {s.startDate && <span>Started: {s.startDate}</span>}
                       {s.deactivatedAt && (
@@ -354,7 +354,7 @@ export default function Staff() {
             className="bg-white dark:bg-slate-800 p-4 rounded-xl border border-gray-200 dark:border-slate-700 shadow-sm"
           >
             <div className="flex items-center justify-between">
-              <p className="text-xs text-gray-500 dark:text-slate-400 uppercase font-medium">{card.label}</p>
+              <p className="text-xs text-gray-600 dark:text-slate-400 uppercase font-medium">{card.label}</p>
               <card.icon size={18} className={card.color} />
             </div>
             <p className="text-2xl font-bold text-gray-900 dark:text-white mt-1">{card.value}</p>
@@ -379,7 +379,7 @@ export default function Staff() {
               className={`px-3 py-1.5 text-xs font-medium rounded-md capitalize transition-colors ${
                 filterEmp === t
                   ? "bg-white dark:bg-slate-600 text-gray-900 dark:text-white shadow-sm"
-                  : "text-gray-600 dark:text-slate-400"
+                  : "text-gray-600 dark:text-slate-300"
               }`}
             >
               {t}
@@ -390,13 +390,13 @@ export default function Staff() {
 
       {/* Staff Table */}
       {loading ? (
-        <div className="text-center py-12 text-gray-500 dark:text-slate-400">Loading staff…</div>
+        <div className="text-center py-12 text-gray-600 dark:text-slate-400">Loading staff…</div>
       ) : fetchError ? (
-        <div className="text-center py-12 text-red-500">{fetchError}</div>
+        <div className="text-center py-12 text-red-600 dark:text-red-400">{fetchError}</div>
       ) : filtered.length === 0 ? (
         <div className="text-center py-12">
           <Users size={40} className="mx-auto text-gray-300 dark:text-slate-600 mb-3" />
-          <p className="text-gray-500 dark:text-slate-400">
+          <p className="text-gray-600 dark:text-slate-400">
             {staff.length === 0
               ? "No staff added yet. Click 'Add Staff Member' to get started."
               : "No staff match your search."}
@@ -408,19 +408,19 @@ export default function Staff() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="bg-gray-50 dark:bg-slate-700 border-b border-gray-200 dark:border-slate-600">
-                  <th className="text-left py-3 px-4 font-medium text-gray-500 dark:text-slate-400">Name</th>
-                  <th className="text-left py-3 px-4 font-medium text-gray-500 dark:text-slate-400">Role</th>
-                  <th className="text-left py-3 px-4 font-medium text-gray-500 dark:text-slate-400">Type</th>
-                  <th className="text-left py-3 px-4 font-medium text-gray-500 dark:text-slate-400">
+                  <th className="text-left py-3 px-4 font-medium text-gray-600 dark:text-slate-300">Name</th>
+                  <th className="text-left py-3 px-4 font-medium text-gray-600 dark:text-slate-300">Role</th>
+                  <th className="text-left py-3 px-4 font-medium text-gray-600 dark:text-slate-300">Type</th>
+                  <th className="text-left py-3 px-4 font-medium text-gray-600 dark:text-slate-300">
                     Branch
                   </th>
-                  <th className="text-right py-3 px-4 font-medium text-gray-500 dark:text-slate-400">
+                  <th className="text-right py-3 px-4 font-medium text-gray-600 dark:text-slate-300">
                     Base Rate
                   </th>
-                  <th className="text-left py-3 px-4 font-medium text-gray-500 dark:text-slate-400">
+                  <th className="text-left py-3 px-4 font-medium text-gray-600 dark:text-slate-300">
                     Started
                   </th>
-                  <th className="text-center py-3 px-4 font-medium text-gray-500 dark:text-slate-400">
+                  <th className="text-center py-3 px-4 font-medium text-gray-600 dark:text-slate-300">
                     Actions
                   </th>
                 </tr>
@@ -435,11 +435,11 @@ export default function Staff() {
                       <td className="py-3 px-4">
                         <div>
                           <p className="font-medium text-gray-900 dark:text-white">{member.name}</p>
-                          <p className="text-xs text-gray-500 dark:text-slate-400 flex items-center gap-1">
+                          <p className="text-xs text-gray-600 dark:text-slate-400 flex items-center gap-1">
                             <Mail size={10} /> {member.email}
                           </p>
                           {member.phone && (
-                            <p className="text-xs text-gray-500 dark:text-slate-400 flex items-center gap-1">
+                            <p className="text-xs text-gray-600 dark:text-slate-400 flex items-center gap-1">
                               <Phone size={10} /> {member.phone}
                             </p>
                           )}
@@ -459,7 +459,7 @@ export default function Staff() {
                       <td className="py-3 px-4 text-right font-medium text-gray-900 dark:text-white">
                         {formatCurrency(member.baseHourlyRate)}/hr
                       </td>
-                      <td className="py-3 px-4 text-gray-500 dark:text-slate-400">
+                      <td className="py-3 px-4 text-gray-600 dark:text-slate-400">
                         {member.startDate || "—"}
                       </td>
                       <td className="py-3 px-4 text-center">
@@ -467,21 +467,21 @@ export default function Staff() {
                           <button
                             onClick={() => loadPaySummary(member.id)}
                             title="View pay summary"
-                            className="p-1.5 text-gray-400 hover:text-blue-600 rounded"
+                            className="p-1.5 text-gray-500 dark:text-slate-400 hover:text-blue-600 rounded"
                           >
                             {expandedId === member.id ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
                           </button>
                           <button
                             onClick={() => openEdit(member)}
                             title="Edit"
-                            className="p-1.5 text-gray-400 hover:text-blue-600 rounded"
+                            className="p-1.5 text-gray-500 dark:text-slate-400 hover:text-blue-600 rounded"
                           >
                             <Edit2 size={16} />
                           </button>
                           <button
                             onClick={() => setDeleteId(member.id)}
                             title="Deactivate"
-                            className="p-1.5 text-gray-400 hover:text-red-500 rounded"
+                            className="p-1.5 text-gray-500 dark:text-slate-400 hover:text-red-500 rounded"
                           >
                             <Trash2 size={16} />
                           </button>
@@ -492,34 +492,34 @@ export default function Staff() {
                       <tr key={`${member.id}-pay`} className="bg-blue-50 dark:bg-slate-700/30">
                         <td colSpan={7} className="px-4 py-3">
                           {payData[member.id] === undefined ? (
-                            <p className="text-sm text-gray-500 dark:text-slate-400">Loading pay data…</p>
+                            <p className="text-sm text-gray-600 dark:text-slate-400">Loading pay data…</p>
                           ) : payData[member.id] === null ? (
-                            <p className="text-sm text-red-500">Could not load pay data.</p>
+                            <p className="text-sm text-red-600 dark:text-red-400">Could not load pay data.</p>
                           ) : (
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                               <div>
-                                <p className="text-xs text-gray-500 dark:text-slate-400">Total Shifts</p>
+                                <p className="text-xs text-gray-600 dark:text-slate-400">Total Shifts</p>
                                 <p className="font-bold text-gray-900 dark:text-white">
                                   {payData[member.id].summary.totalShifts}
                                 </p>
                               </div>
                               <div>
-                                <p className="text-xs text-gray-500 dark:text-slate-400">Total Hours</p>
+                                <p className="text-xs text-gray-600 dark:text-slate-400">Total Hours</p>
                                 <p className="font-bold text-gray-900 dark:text-white">
                                   {payData[member.id].summary.totalHours}h
                                 </p>
                               </div>
                               <div>
-                                <p className="text-xs text-gray-500 dark:text-slate-400">Ordinary Pay</p>
+                                <p className="text-xs text-gray-600 dark:text-slate-400">Ordinary Pay</p>
                                 <p className="font-bold text-gray-900 dark:text-white">
                                   {formatCurrency(payData[member.id].summary.totalOrdinaryPay)}
                                 </p>
                               </div>
                               <div>
-                                <p className="text-xs text-gray-500 dark:text-slate-400">
+                                <p className="text-xs text-gray-600 dark:text-slate-400">
                                   Gross (incl. penalties)
                                 </p>
-                                <p className="font-bold text-green-600">
+                                <p className="font-bold text-green-700 dark:text-green-400">
                                   {formatCurrency(payData[member.id].summary.totalGross)}
                                 </p>
                               </div>
@@ -554,7 +554,7 @@ export default function Staff() {
             </div>
             <form onSubmit={handleSubmit} className="p-6 space-y-4">
               {formError && (
-                <div className="flex items-center gap-2 p-3 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 rounded-lg text-sm">
+                <div className="flex items-center gap-2 p-3 bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 rounded-lg text-sm">
                   <AlertCircle size={16} /> {formError}
                 </div>
               )}
@@ -727,7 +727,7 @@ export default function Staff() {
                 <p className="text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">
                   Staff Portal Password
                 </p>
-                <p className="text-xs text-gray-400 dark:text-slate-500 mb-3">
+                <p className="text-xs text-gray-500 dark:text-slate-400 mb-3">
                   {editingId
                     ? "Leave blank to keep existing password. Enter a new one to change it."
                     : "Set a password so this staff member can log in to the staff portal."}
@@ -746,7 +746,7 @@ export default function Staff() {
                   <button
                     type="button"
                     onClick={() => setShowPw((v) => !v)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-slate-200"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 dark:text-slate-400 hover:text-gray-600 dark:hover:text-slate-200"
                   >
                     {showPw ? <EyeOff size={15} /> : <Eye size={15} />}
                   </button>

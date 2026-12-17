@@ -159,7 +159,7 @@ export default function AvailabilityForm() {
                 ? "Send: not available this week"
                 : `Send availability (${days} day${days === 1 ? "" : "s"})`}
             </Button>
-            <p className="text-center text-xs text-slate-500">
+            <p className="text-center text-xs text-slate-400">
               This link is personal to you and works once. Please do not forward it.
             </p>
           </form>

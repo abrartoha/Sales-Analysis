@@ -101,7 +101,7 @@ export default function Sidebar() {
         {NAV_GROUPS.map((group) => (
           <div key={group.label}>
             <p
-              className={`text-xs font-semibold text-slate-500 uppercase tracking-wider px-3 mb-1 ${expanded ? "" : "md:hidden"}`}
+              className={`text-xs font-semibold text-slate-400 uppercase tracking-wider px-3 mb-1 ${expanded ? "" : "md:hidden"}`}
             >
               {group.label}
             </p>

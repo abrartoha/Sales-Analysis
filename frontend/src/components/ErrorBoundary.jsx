@@ -26,7 +26,7 @@ export default class ErrorBoundary extends Component {
       <div className="max-w-md mx-auto text-center py-16" role="alert">
         <AlertTriangle size={36} className="mx-auto text-amber-500 mb-3" />
         <h1 className="text-lg font-bold text-gray-900 dark:text-white">This page hit a problem</h1>
-        <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">
+        <p className="text-sm text-gray-600 dark:text-slate-400 mt-1">
           The rest of the app is still working. Try again, or pick another page from the menu.
         </p>
         <button

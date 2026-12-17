@@ -200,7 +200,7 @@ export default function Marketing() {
                 <tr key={campaign.id} className={rowClass}>
                   <Td>
                     <span className="font-medium text-gray-900 dark:text-white">{campaign.name}</span>
-                    <span className="block text-xs text-gray-400">
+                    <span className="block text-xs text-gray-500 dark:text-slate-400">
                       {campaign.platform} ·{" "}
                       {formatRange({ from: campaign.startDate, to: campaign.endDate ?? campaign.startDate })}
                       {!campaign.endDate && " onwards"}
@@ -218,7 +218,7 @@ export default function Marketing() {
                         )}
                       </>
                     ) : (
-                      <span className="text-xs text-gray-400">None — not measurable</span>
+                      <span className="text-xs text-gray-500 dark:text-slate-400">None — not measurable</span>
                     )}
                   </Td>
                   <Td align="right">
@@ -233,7 +233,7 @@ export default function Marketing() {
                   <Td align="right" className="font-semibold text-gray-900 dark:text-white">
                     {formatCurrency(campaign.revenue)}
                     {campaign.discountGiven > 0 && (
-                      <span className="block text-xs font-normal text-gray-400">
+                      <span className="block text-xs font-normal text-gray-500 dark:text-slate-400">
                         {formatCurrency(campaign.discountGiven)} discounted
                       </span>
                     )}
@@ -255,7 +255,7 @@ export default function Marketing() {
                         type="button"
                         aria-label={`Edit ${campaign.name}`}
                         onClick={() => setEditing(campaign)}
-                        className="p-1.5 rounded text-gray-400 hover:text-blue-600 hover:bg-gray-100 dark:hover:bg-slate-700"
+                        className="p-1.5 rounded text-gray-500 dark:text-slate-400 hover:text-blue-600 hover:bg-gray-100 dark:hover:bg-slate-700"
                       >
                         <Pencil size={15} />
                       </button>
@@ -263,7 +263,7 @@ export default function Marketing() {
                         type="button"
                         aria-label={`Delete ${campaign.name}`}
                         onClick={() => setRemoving(campaign)}
-                        className="p-1.5 rounded text-gray-400 hover:text-red-600 hover:bg-gray-100 dark:hover:bg-slate-700"
+                        className="p-1.5 rounded text-gray-500 dark:text-slate-400 hover:text-red-600 hover:bg-gray-100 dark:hover:bg-slate-700"
                       >
                         <Trash2 size={15} />
                       </button>
@@ -419,7 +419,7 @@ function CampaignForm({ campaign, meta, onClose, onSaved }) {
         <TextField label="Objective" value={form.objective} onChange={set("objective")} maxLength={300} />
 
         <fieldset className="border border-gray-200 dark:border-slate-700 rounded-lg p-4">
-          <legend className="text-xs font-medium text-gray-500 dark:text-slate-400 px-1">
+          <legend className="text-xs font-medium text-gray-600 dark:text-slate-400 px-1">
             From the ad platform's dashboard
           </legend>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

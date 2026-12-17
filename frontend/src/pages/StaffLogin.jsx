@@ -98,7 +98,7 @@ export default function StaffLogin() {
           </form>
         </div>
 
-        <p className="text-center text-slate-500 text-xs mt-6">
+        <p className="text-center text-slate-400 text-xs mt-6">
           Need access? Contact your manager to set up your portal password.
         </p>
       </div>

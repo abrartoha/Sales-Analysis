@@ -113,7 +113,7 @@ export default function Compliance() {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Compliance & Tax</h1>
-          <p className="text-sm text-gray-500 dark:text-slate-400">
+          <p className="text-sm text-gray-600 dark:text-slate-400">
             GST, BAS, surcharges, Fair Work — Australian business compliance
           </p>
         </div>
@@ -148,7 +148,7 @@ export default function Compliance() {
         </button>
         {expandedSection === "gst" && gstData && (
           <div className="px-6 pb-6 space-y-4">
-            <p className="text-sm text-gray-500 dark:text-slate-400">
+            <p className="text-sm text-gray-600 dark:text-slate-400">
               {gstData.period?.label || "Current quarter"}
             </p>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -175,14 +175,14 @@ export default function Compliance() {
                 },
               ].map((c) => (
                 <div key={c.label} className="bg-gray-50 dark:bg-slate-700/50 rounded-xl p-4">
-                  <p className="text-xs text-gray-500 dark:text-slate-400 mb-1">{c.label}</p>
+                  <p className="text-xs text-gray-600 dark:text-slate-400 mb-1">{c.label}</p>
                   <p className={`text-xl font-bold ${c.color}`}>{c.value}</p>
                 </div>
               ))}
             </div>
 
             <div className="flex items-start gap-2 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
-              <Info size={15} className="text-blue-500 mt-0.5 shrink-0" />
+              <Info size={15} className="text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" />
               <p className="text-xs text-blue-700 dark:text-blue-300">
                 GST is one eleventh of GST-inclusive sales; GST-free sales such as retail coffee beans are
                 left out. Credits come from ledger expenses marked as including GST. A quarterly BAS is due on
@@ -197,16 +197,16 @@ export default function Compliance() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-gray-200 dark:border-slate-700">
-                      <th className="text-left py-2 px-3 font-medium text-gray-500 dark:text-slate-400">
+                      <th className="text-left py-2 px-3 font-medium text-gray-600 dark:text-slate-300">
                         Quarter
                       </th>
-                      <th className="text-right py-2 px-3 font-medium text-gray-500 dark:text-slate-400">
+                      <th className="text-right py-2 px-3 font-medium text-gray-600 dark:text-slate-300">
                         Total Sales
                       </th>
-                      <th className="text-right py-2 px-3 font-medium text-gray-500 dark:text-slate-400">
+                      <th className="text-right py-2 px-3 font-medium text-gray-600 dark:text-slate-300">
                         GST Collected
                       </th>
-                      <th className="text-right py-2 px-3 font-medium text-gray-500 dark:text-slate-400">
+                      <th className="text-right py-2 px-3 font-medium text-gray-600 dark:text-slate-300">
                         Net GST
                       </th>
                     </tr>
@@ -218,7 +218,7 @@ export default function Compliance() {
                         <td className="py-2 px-3 text-right text-gray-700 dark:text-slate-300">
                           {formatCurrency(q.totalSalesInclGST)}
                         </td>
-                        <td className="py-2 px-3 text-right text-blue-600">
+                        <td className="py-2 px-3 text-right text-blue-600 dark:text-blue-400">
                           {formatCurrency(q.gstCollected)}
                         </td>
                         <td
@@ -265,7 +265,7 @@ export default function Compliance() {
                   <button
                     key={q.quarter}
                     onClick={() => fetchQuarterBAS(q.quarter)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${selectedQuarter === q.quarter ? "bg-blue-600 text-white" : "bg-gray-100 dark:bg-slate-700 text-gray-600 dark:text-slate-400 hover:bg-gray-200 dark:hover:bg-slate-600"}`}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${selectedQuarter === q.quarter ? "bg-blue-600 text-white" : "bg-gray-100 dark:bg-slate-700 text-gray-600 dark:text-slate-300 hover:bg-gray-200 dark:hover:bg-slate-600"}`}
                   >
                     {q.label}
                   </button>
@@ -324,7 +324,7 @@ export default function Compliance() {
         {expandedSection === "surcharge" && surcharges && (
           <div className="px-6 pb-6 space-y-4">
             <div className="flex items-start gap-2 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
-              <Info size={15} className="text-blue-500 mt-0.5 shrink-0" />
+              <Info size={15} className="text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" />
               <p className="text-xs text-blue-700 dark:text-blue-300">
                 Under Australian consumer law (ACL), surcharges must be clearly disclosed on menus and at the
                 point of sale. Max card surcharge is cost-recovery only (typically ≤1.5%).
@@ -416,7 +416,7 @@ export default function Compliance() {
               <div className="space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="bg-gray-50 dark:bg-slate-700/50 rounded-xl p-4">
-                    <p className="text-xs text-gray-500 dark:text-slate-400">Status</p>
+                    <p className="text-xs text-gray-600 dark:text-slate-400">Status</p>
                     <p
                       className={`font-bold mt-1 ${surcharges.enabled ? "text-green-600" : "text-gray-400"}`}
                     >
@@ -424,20 +424,20 @@ export default function Compliance() {
                     </p>
                   </div>
                   <div className="bg-gray-50 dark:bg-slate-700/50 rounded-xl p-4">
-                    <p className="text-xs text-gray-500 dark:text-slate-400">Weekend Rate</p>
+                    <p className="text-xs text-gray-600 dark:text-slate-400">Weekend Rate</p>
                     <p className="text-xl font-bold text-gray-900 dark:text-white mt-1">
                       {surcharges.weekendRate}%
                     </p>
                   </div>
                   <div className="bg-gray-50 dark:bg-slate-700/50 rounded-xl p-4">
-                    <p className="text-xs text-gray-500 dark:text-slate-400">Public Holiday Rate</p>
+                    <p className="text-xs text-gray-600 dark:text-slate-400">Public Holiday Rate</p>
                     <p className="text-xl font-bold text-gray-900 dark:text-white mt-1">
                       {surcharges.publicHolidayRate}%
                     </p>
                   </div>
                 </div>
                 <div
-                  className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm ${surcharges.disclosedOnMenu ? "bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400" : "bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400"}`}
+                  className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm ${surcharges.disclosedOnMenu ? "bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400" : "bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400"}`}
                 >
                   {surcharges.disclosedOnMenu ? <CheckCircle size={15} /> : <AlertCircle size={15} />}
                   {surcharges.disclosedOnMenu
@@ -479,21 +479,21 @@ export default function Compliance() {
                 >
                   <div className="flex items-center gap-3">
                     <div
-                      className={`w-2 h-2 rounded-full ${h.daysAway === 0 ? "bg-red-500" : h.daysAway <= 7 ? "bg-amber-500" : "bg-gray-300 dark:bg-slate-500"}`}
+                      className={`w-2 h-2 rounded-full ${h.daysAway === 0 ? "bg-red-600" : h.daysAway <= 7 ? "bg-amber-500" : "bg-gray-300 dark:bg-slate-500"}`}
                     />
                     <div>
                       <p className="text-sm font-medium text-gray-900 dark:text-white">{h.name}</p>
-                      <p className="text-xs text-gray-500 dark:text-slate-400">{h.date}</p>
+                      <p className="text-xs text-gray-600 dark:text-slate-400">{h.date}</p>
                     </div>
                   </div>
                   <div className="text-right">
                     <span
                       className={`text-xs font-bold px-2 py-1 rounded-full ${
                         h.daysAway === 0
-                          ? "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400"
+                          ? "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300"
                           : h.daysAway <= 7
                             ? "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400"
-                            : "bg-gray-100 text-gray-600 dark:bg-slate-700 dark:text-slate-400"
+                            : "bg-gray-100 text-gray-600 dark:bg-slate-700 dark:text-slate-300"
                       }`}
                     >
                       {h.daysAway === 0 ? "Today" : `${h.daysAway}d away`}
@@ -527,19 +527,19 @@ export default function Compliance() {
             <div className="px-6 pb-6 space-y-4">
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="bg-gray-50 dark:bg-slate-700/50 rounded-xl p-4">
-                  <p className="text-xs text-gray-500 dark:text-slate-400">Active Staff</p>
+                  <p className="text-xs text-gray-600 dark:text-slate-400">Active Staff</p>
                   <p className="text-xl font-bold text-gray-900 dark:text-white mt-1">
                     {labourCost.staffCount}
                   </p>
                 </div>
                 <div className="bg-gray-50 dark:bg-slate-700/50 rounded-xl p-4">
-                  <p className="text-xs text-gray-500 dark:text-slate-400">Avg Weekly Revenue</p>
+                  <p className="text-xs text-gray-600 dark:text-slate-400">Avg Weekly Revenue</p>
                   <p className="text-xl font-bold text-gray-900 dark:text-white mt-1">
                     {formatCurrency(labourCost.avgWeeklyRevenue)}
                   </p>
                 </div>
                 <div className="bg-gray-50 dark:bg-slate-700/50 rounded-xl p-4">
-                  <p className="text-xs text-gray-500 dark:text-slate-400">Avg Weekly Payroll</p>
+                  <p className="text-xs text-gray-600 dark:text-slate-400">Avg Weekly Payroll</p>
                   <p className="text-xl font-bold text-gray-900 dark:text-white mt-1">
                     {formatCurrency(labourCost.avgWeeklyPayroll)}
                   </p>
@@ -556,7 +556,7 @@ export default function Compliance() {
                 {Object.entries(labourCost.staffByEmploymentType).map(([type, count]) => (
                   <div key={type} className="text-center bg-gray-50 dark:bg-slate-700/50 rounded-lg p-3">
                     <p className="text-lg font-bold text-gray-900 dark:text-white">{count}</p>
-                    <p className="text-xs text-gray-500 dark:text-slate-400 capitalize">{type}</p>
+                    <p className="text-xs text-gray-600 dark:text-slate-400 capitalize">{type}</p>
                   </div>
                 ))}
               </div>
@@ -583,20 +583,20 @@ export default function Compliance() {
             <div className="px-6 pb-6 space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="bg-gray-50 dark:bg-slate-700/50 rounded-xl p-4">
-                  <p className="text-xs text-gray-500 dark:text-slate-400">Gross Revenue</p>
+                  <p className="text-xs text-gray-600 dark:text-slate-400">Gross Revenue</p>
                   <p className="text-xl font-bold text-gray-900 dark:text-white mt-1">
                     {formatCurrency(delivery.summary.totalGrossRevenue)}
                   </p>
                 </div>
                 <div className="bg-red-50 dark:bg-red-900/20 rounded-xl p-4">
-                  <p className="text-xs text-red-500">Commission Paid</p>
-                  <p className="text-xl font-bold text-red-600 mt-1">
+                  <p className="text-xs text-red-700 dark:text-red-400">Commission Paid</p>
+                  <p className="text-xl font-bold text-red-600 dark:text-red-400 mt-1">
                     {formatCurrency(delivery.summary.totalCommission)}
                   </p>
                 </div>
                 <div className="bg-green-50 dark:bg-green-900/20 rounded-xl p-4">
-                  <p className="text-xs text-green-600">Net Revenue</p>
-                  <p className="text-xl font-bold text-green-600 mt-1">
+                  <p className="text-xs text-green-700 dark:text-green-400">Net Revenue</p>
+                  <p className="text-xl font-bold text-green-700 dark:text-green-400 mt-1">
                     {formatCurrency(delivery.summary.totalNetRevenue)}
                   </p>
                 </div>
@@ -605,22 +605,22 @@ export default function Compliance() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-gray-200 dark:border-slate-700">
-                      <th className="text-left py-2 px-3 font-medium text-gray-500 dark:text-slate-400">
+                      <th className="text-left py-2 px-3 font-medium text-gray-600 dark:text-slate-300">
                         Platform
                       </th>
-                      <th className="text-right py-2 px-3 font-medium text-gray-500 dark:text-slate-400">
+                      <th className="text-right py-2 px-3 font-medium text-gray-600 dark:text-slate-300">
                         Orders
                       </th>
-                      <th className="text-right py-2 px-3 font-medium text-gray-500 dark:text-slate-400">
+                      <th className="text-right py-2 px-3 font-medium text-gray-600 dark:text-slate-300">
                         Gross
                       </th>
-                      <th className="text-right py-2 px-3 font-medium text-gray-500 dark:text-slate-400">
+                      <th className="text-right py-2 px-3 font-medium text-gray-600 dark:text-slate-300">
                         Commission
                       </th>
-                      <th className="text-right py-2 px-3 font-medium text-gray-500 dark:text-slate-400">
+                      <th className="text-right py-2 px-3 font-medium text-gray-600 dark:text-slate-300">
                         Net
                       </th>
-                      <th className="text-right py-2 px-3 font-medium text-gray-500 dark:text-slate-400">
+                      <th className="text-right py-2 px-3 font-medium text-gray-600 dark:text-slate-300">
                         Margin
                       </th>
                       <th className="py-2 px-3" />
@@ -635,7 +635,7 @@ export default function Compliance() {
                               className={`w-2 h-2 rounded-full ${p.enabled ? "bg-green-500" : "bg-gray-300"}`}
                             />
                             <span className="font-medium text-gray-900 dark:text-white">{p.name}</span>
-                            <span className="text-xs text-gray-400 dark:text-slate-500">
+                            <span className="text-xs text-gray-500 dark:text-slate-400">
                               ({p.commissionRate}%)
                             </span>
                           </div>
@@ -646,7 +646,7 @@ export default function Compliance() {
                         <td className="py-2 px-3 text-right text-gray-700 dark:text-slate-300">
                           {formatCurrency(p.monthlyRevenue)}
                         </td>
-                        <td className="py-2 px-3 text-right text-red-500">
+                        <td className="py-2 px-3 text-right text-red-600 dark:text-red-400">
                           {formatCurrency(p.commissionAmount)}
                         </td>
                         <td className="py-2 px-3 text-right font-medium text-gray-900 dark:text-white">
@@ -662,7 +662,7 @@ export default function Compliance() {
                         <td className="py-2 px-3">
                           <button
                             onClick={() => setDeliveryForm({ ...p })}
-                            className="text-xs text-blue-600 hover:underline"
+                            className="text-xs text-blue-600 dark:text-blue-400 hover:underline"
                           >
                             Edit
                           </button>
@@ -771,7 +771,7 @@ export default function Compliance() {
           {expandedSection === "penalty" && (
             <div className="px-6 pb-6 space-y-4">
               <div className="flex items-start gap-2 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
-                <Info size={15} className="text-blue-500 mt-0.5 shrink-0" />
+                <Info size={15} className="text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" />
                 <p className="text-xs text-blue-700 dark:text-blue-300">
                   <strong>{penaltyRef.awardName}</strong> · Effective from {penaltyRef.effectiveFrom}
                 </p>
@@ -780,16 +780,16 @@ export default function Compliance() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-gray-200 dark:border-slate-700">
-                      <th className="text-left py-2 px-3 font-medium text-gray-500 dark:text-slate-400">
+                      <th className="text-left py-2 px-3 font-medium text-gray-600 dark:text-slate-300">
                         Day Type
                       </th>
-                      <th className="text-center py-2 px-3 font-medium text-gray-500 dark:text-slate-400">
+                      <th className="text-center py-2 px-3 font-medium text-gray-600 dark:text-slate-300">
                         Full-Time
                       </th>
-                      <th className="text-center py-2 px-3 font-medium text-gray-500 dark:text-slate-400">
+                      <th className="text-center py-2 px-3 font-medium text-gray-600 dark:text-slate-300">
                         Part-Time
                       </th>
-                      <th className="text-center py-2 px-3 font-medium text-gray-500 dark:text-slate-400">
+                      <th className="text-center py-2 px-3 font-medium text-gray-600 dark:text-slate-300">
                         Casual
                       </th>
                     </tr>
@@ -827,7 +827,7 @@ export default function Compliance() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 {penaltyRef.notes.map((note, i) => (
-                  <p key={i} className="text-xs text-gray-500 dark:text-slate-400">
+                  <p key={i} className="text-xs text-gray-600 dark:text-slate-400">
                     • {note}
                   </p>
                 ))}

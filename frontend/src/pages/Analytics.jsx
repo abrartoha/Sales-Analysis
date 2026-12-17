@@ -308,7 +308,7 @@ export default function Analytics() {
 function Figure({ label, value }) {
   return (
     <div className="bg-white dark:bg-slate-800 px-4 py-3 rounded-xl border border-gray-200 dark:border-slate-700">
-      <p className="text-[11px] uppercase tracking-wide text-gray-500 dark:text-slate-400">{label}</p>
+      <p className="text-[11px] uppercase tracking-wide text-gray-600 dark:text-slate-400">{label}</p>
       <p className="text-sm font-bold text-gray-900 dark:text-white tabular-nums mt-0.5">{value}</p>
     </div>
   );
@@ -335,7 +335,7 @@ function Heatmap({ cells }) {
           <tr>
             <th className="w-10" />
             {hours.map((hour) => (
-              <th key={hour} scope="col" className="font-normal text-gray-500 dark:text-slate-400 pb-1">
+              <th key={hour} scope="col" className="font-normal text-gray-600 dark:text-slate-300 pb-1">
                 {hourLabel(hour)}
               </th>
             ))}
@@ -369,7 +369,7 @@ function Heatmap({ cells }) {
           ))}
         </tbody>
       </table>
-      <p className="text-xs text-gray-400 dark:text-slate-500 mt-2">Hover a cell for the figures.</p>
+      <p className="text-xs text-gray-500 dark:text-slate-400 mt-2">Hover a cell for the figures.</p>
     </div>
   );
 }
@@ -409,7 +409,7 @@ function MixChart({ rows }) {
               />
               <span className="truncate">{row.name}</span>
             </span>
-            <span className="text-gray-500 dark:text-slate-400 tabular-nums shrink-0">
+            <span className="text-gray-600 dark:text-slate-400 tabular-nums shrink-0">
               {row.sharePct}% · {row.marginPct}% margin
             </span>
           </li>
@@ -440,7 +440,7 @@ function MixBars({ rows }) {
               }}
             />
           </div>
-          <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">
+          <p className="text-xs text-gray-600 dark:text-slate-400 mt-1">
             {row.sharePct}% of sales · {formatNumber(row.orders)} orders · {formatCurrency(row.avgOrderValue)}{" "}
             average
           </p>
@@ -458,7 +458,7 @@ function ForecastCard({ forecast }) {
       subtitle={`${forecast.method}. Recent trend ${forecast.trendPct >= 0 ? "+" : ""}${forecast.trendPct}%.`}
       action={
         <div className="text-right shrink-0">
-          <p className="text-xs text-gray-500 dark:text-slate-400">Expected total</p>
+          <p className="text-xs text-gray-600 dark:text-slate-400">Expected total</p>
           <p className="text-lg font-bold text-gray-900 dark:text-white tabular-nums">
             {formatCurrency(forecast.weekTotal)}
           </p>

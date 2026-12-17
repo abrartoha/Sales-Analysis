@@ -173,7 +173,7 @@ export default function Invoices() {
           ]}
         />
         <label className="flex items-center bg-white dark:bg-slate-800 rounded-lg px-3 py-2 border border-gray-200 dark:border-slate-700 w-full sm:w-72">
-          <Search size={16} className="text-gray-400 mr-2 shrink-0" />
+          <Search size={16} className="text-gray-500 dark:text-slate-400 mr-2 shrink-0" />
           <input
             type="search"
             value={search}
@@ -221,12 +221,12 @@ export default function Invoices() {
                   <Td>
                     <span className="text-gray-900 dark:text-white">{invoice.supplier}</span>
                     {invoice.description && (
-                      <span className="block text-xs text-gray-400 truncate max-w-xs">
+                      <span className="block text-xs text-gray-500 dark:text-slate-400 truncate max-w-xs">
                         {invoice.description}
                       </span>
                     )}
                     {invoice.notes && (
-                      <span className="block text-xs text-amber-600 dark:text-amber-400 max-w-xs">
+                      <span className="block text-xs text-amber-700 dark:text-amber-400 max-w-xs">
                         {invoice.notes}
                       </span>
                     )}
@@ -237,7 +237,7 @@ export default function Invoices() {
                   <Td align="right" className="font-semibold text-gray-900 dark:text-white">
                     {formatCurrency(invoice.amount)}
                     {invoice.gstAmount > 0 && (
-                      <span className="block text-xs font-normal text-gray-400">
+                      <span className="block text-xs font-normal text-gray-500 dark:text-slate-400">
                         incl. {formatCurrency(invoice.gstAmount)} GST
                       </span>
                     )}

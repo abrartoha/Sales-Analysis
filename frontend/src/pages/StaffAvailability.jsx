@@ -26,9 +26,9 @@ const REASON_LABELS = {
 
 const STATUS_STYLES = {
   pending: "bg-amber-100 text-amber-700",
-  approved: "bg-green-100 text-green-700",
+  approved: "bg-green-100 text-green-800",
   rejected: "bg-red-100 text-red-700",
-  cancelled: "bg-gray-100 text-gray-500",
+  cancelled: "bg-gray-100 text-gray-600",
 };
 
 function todayStr() {
@@ -252,7 +252,7 @@ export default function StaffAvailability() {
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">My Availability</h1>
-          <p className="text-sm text-gray-500 mt-0.5">
+          <p className="text-sm text-gray-600 mt-0.5">
             Let your manager know when you're available or unavailable
           </p>
         </div>
@@ -276,7 +276,7 @@ export default function StaffAvailability() {
 
           <form onSubmit={handleSubmit} className="p-5 space-y-5">
             {formError && (
-              <div className="flex items-center gap-2 p-3 bg-red-50 text-red-600 rounded-lg text-sm border border-red-100">
+              <div className="flex items-center gap-2 p-3 bg-red-50 text-red-700 rounded-lg text-sm border border-red-100">
                 <AlertCircle size={15} className="shrink-0" /> {formError}
               </div>
             )}
@@ -296,8 +296,8 @@ export default function StaffAvailability() {
                     className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg border text-sm font-medium transition-colors ${
                       type === value
                         ? value === "available"
-                          ? "bg-green-600 border-green-600 text-white"
-                          : "bg-red-500 border-red-500 text-white"
+                          ? "bg-green-700 border-green-600 text-white"
+                          : "bg-red-600 border-red-500 text-white"
                         : "border-gray-300 text-gray-600 hover:bg-gray-50"
                     }`}
                   >
@@ -325,7 +325,7 @@ export default function StaffAvailability() {
                     className={`flex-1 py-1.5 text-sm font-medium rounded-md transition-colors ${
                       mode === value
                         ? "bg-white text-gray-900 shadow-sm"
-                        : "text-gray-500 hover:text-gray-700"
+                        : "text-gray-600 hover:text-gray-700"
                     }`}
                   >
                     {label}
@@ -363,12 +363,12 @@ export default function StaffAvailability() {
                   />
                 </div>
                 {dateFrom && dateTo && dateFrom <= dateTo && (
-                  <p className="col-span-2 text-xs text-gray-500">
+                  <p className="col-span-2 text-xs text-gray-600">
                     {dateFrom === dateTo
                       ? formatDate(dateFrom)
                       : `${formatDateShort(dateFrom)} – ${formatDateShort(dateTo)}`}
                     {dateFrom !== dateTo && (
-                      <span className="ml-1 text-gray-400">
+                      <span className="ml-1 text-gray-500">
                         ({Math.round((new Date(dateTo) - new Date(dateFrom)) / 86400000) + 1} days)
                       </span>
                     )}
@@ -401,7 +401,7 @@ export default function StaffAvailability() {
                 {/* Day headers */}
                 <div className="grid grid-cols-7 mb-1">
                   {DOW.map((d) => (
-                    <div key={d} className="text-center text-xs font-medium text-gray-400 py-1">
+                    <div key={d} className="text-center text-xs font-medium text-gray-500 py-1">
                       {d}
                     </div>
                   ))}
@@ -424,8 +424,8 @@ export default function StaffAvailability() {
                             ? "text-gray-300 cursor-not-allowed"
                             : isSelected
                               ? type === "available"
-                                ? "bg-green-600 text-white"
-                                : "bg-red-500 text-white"
+                                ? "bg-green-700 text-white"
+                                : "bg-red-600 text-white"
                               : "hover:bg-gray-100 text-gray-700"
                         }`}
                       >
@@ -453,7 +453,7 @@ export default function StaffAvailability() {
                       <button
                         type="button"
                         onClick={() => setSelectedDates([])}
-                        className="text-xs text-gray-400 hover:text-red-500 px-1"
+                        className="text-xs text-gray-500 hover:text-red-500 px-1"
                       >
                         Clear all
                       </button>
@@ -522,14 +522,14 @@ export default function StaffAvailability() {
         </div>
 
         {loading ? (
-          <div className="py-12 text-center text-gray-400">
+          <div className="py-12 text-center text-gray-500">
             <RefreshCw size={20} className="animate-spin mx-auto mb-2" /> Loading…
           </div>
         ) : active.length === 0 ? (
           <div className="py-12 text-center">
             <CalendarDays size={32} className="mx-auto text-gray-300 mb-3" />
-            <p className="text-gray-500 text-sm">No submissions yet.</p>
-            <p className="text-gray-400 text-xs mt-1">
+            <p className="text-gray-600 text-sm">No submissions yet.</p>
+            <p className="text-gray-500 text-xs mt-1">
               Use "Add Availability" above to let your manager know.
             </p>
           </div>
@@ -541,9 +541,9 @@ export default function StaffAvailability() {
                   className={`mt-0.5 rounded-full p-1.5 shrink-0 ${s.type === "available" ? "bg-green-100" : "bg-red-100"}`}
                 >
                   {s.type === "available" ? (
-                    <CheckCircle size={14} className="text-green-600" />
+                    <CheckCircle size={14} className="text-green-700" />
                   ) : (
-                    <XCircle size={14} className="text-red-500" />
+                    <XCircle size={14} className="text-red-600" />
                   )}
                 </div>
                 <div className="flex-1 min-w-0">
@@ -567,7 +567,7 @@ export default function StaffAvailability() {
                       ? formatDate(s.dateFrom)
                       : `${formatDateShort(s.dateFrom)} – ${formatDateShort(s.dateTo)}`}
                   </p>
-                  {s.notes && <p className="text-xs text-gray-400 mt-0.5 italic">{s.notes}</p>}
+                  {s.notes && <p className="text-xs text-gray-500 mt-0.5 italic">{s.notes}</p>}
                   <p className="text-xs text-gray-300 mt-1 flex items-center gap-1">
                     <Clock size={10} />
                     {new Date(s.submittedAt).toLocaleString("en-AU", {
@@ -670,7 +670,7 @@ function WeeklyRequests() {
                   Which days can you work in the week of{" "}
                   {formatCalendarDate(request.requestedWeek, { day: "numeric", month: "long" })}?
                 </p>
-                <p className="text-xs text-gray-500 mt-0.5">
+                <p className="text-xs text-gray-600 mt-0.5">
                   {answered
                     ? `You answered ${formatDateTime(request.submittedAt)}.`
                     : "Your manager is waiting for your answer to build the roster."}

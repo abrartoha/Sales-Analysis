@@ -35,18 +35,18 @@ export default function WeekAvailabilityFields({ weekStart, value, onChange, dis
                 checked={answer.available}
                 disabled={disabled}
                 onChange={(event) => setDay(day, { available: event.target.checked })}
-                className="h-4 w-4 rounded border-gray-300 text-green-600 focus:ring-green-500"
+                className="h-4 w-4 rounded border-gray-300 text-green-700 dark:text-green-400 focus:ring-green-500"
               />
               <span className="flex-1 text-sm font-semibold text-gray-900 dark:text-white">
                 {day}
-                {date && <span className="ml-2 font-normal text-gray-500 dark:text-slate-400">{date}</span>}
+                {date && <span className="ml-2 font-normal text-gray-600 dark:text-slate-400">{date}</span>}
               </span>
               <span
                 className={classNames(
                   "text-xs font-medium",
                   answer.available
                     ? "text-green-700 dark:text-green-400"
-                    : "text-gray-400 dark:text-slate-500",
+                    : "text-gray-500 dark:text-slate-400",
                 )}
               >
                 {answer.available ? "Can work" : "Not available"}
@@ -55,7 +55,7 @@ export default function WeekAvailabilityFields({ weekStart, value, onChange, dis
 
             {answer.available && (
               <div className="grid grid-cols-2 sm:grid-cols-[7rem_7rem_1fr] gap-2 mt-2.5 pl-7">
-                <label className="text-xs text-gray-500 dark:text-slate-400">
+                <label className="text-xs text-gray-600 dark:text-slate-400">
                   Preferred start
                   <input
                     type="time"
@@ -65,7 +65,7 @@ export default function WeekAvailabilityFields({ weekStart, value, onChange, dis
                     className={classNames(timeInput, "mt-1")}
                   />
                 </label>
-                <label className="text-xs text-gray-500 dark:text-slate-400">
+                <label className="text-xs text-gray-600 dark:text-slate-400">
                   Preferred finish
                   <input
                     type="time"
@@ -75,7 +75,7 @@ export default function WeekAvailabilityFields({ weekStart, value, onChange, dis
                     className={classNames(timeInput, "mt-1")}
                   />
                 </label>
-                <label className="col-span-2 sm:col-span-1 text-xs text-gray-500 dark:text-slate-400">
+                <label className="col-span-2 sm:col-span-1 text-xs text-gray-600 dark:text-slate-400">
                   Note
                   <input
                     type="text"

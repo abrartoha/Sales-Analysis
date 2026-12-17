@@ -129,7 +129,7 @@ export default function Branches() {
                     <h2 className="text-lg font-bold text-gray-900 dark:text-white truncate">
                       {branch.name}
                     </h2>
-                    <p className="text-sm text-gray-500 dark:text-slate-400 flex items-center mt-1">
+                    <p className="text-sm text-gray-600 dark:text-slate-400 flex items-center mt-1">
                       <MapPin size={14} className="mr-1 shrink-0" />
                       <span className="truncate">
                         {[branch.address, branch.suburb, branch.state, branch.postcode]
@@ -138,7 +138,7 @@ export default function Branches() {
                       </span>
                     </p>
                     {branch.phone && (
-                      <p className="text-sm text-gray-500 dark:text-slate-400 flex items-center mt-0.5">
+                      <p className="text-sm text-gray-600 dark:text-slate-400 flex items-center mt-0.5">
                         <Phone size={14} className="mr-1 shrink-0" />
                         {branch.phone}
                       </p>
@@ -151,7 +151,7 @@ export default function Branches() {
                         type="button"
                         aria-label={`Edit ${branch.name}`}
                         onClick={() => setEditing(branch)}
-                        className="p-1.5 rounded text-gray-400 hover:text-blue-600 hover:bg-gray-100 dark:hover:bg-slate-700"
+                        className="p-1.5 rounded text-gray-500 dark:text-slate-400 hover:text-blue-600 hover:bg-gray-100 dark:hover:bg-slate-700"
                       >
                         <Pencil size={15} />
                       </button>
@@ -170,7 +170,7 @@ export default function Branches() {
                   <Metric label="Share of sales" value={`${branch.sharePct}%`} />
                 </dl>
 
-                <p className="flex items-center gap-4 text-xs text-gray-500 dark:text-slate-400 mt-5 pt-4 border-t border-gray-100 dark:border-slate-700">
+                <p className="flex items-center gap-4 text-xs text-gray-600 dark:text-slate-400 mt-5 pt-4 border-t border-gray-100 dark:border-slate-700">
                   <span className="flex items-center">
                     <Users size={13} className="mr-1" /> {branch.staff} staff
                   </span>
@@ -203,7 +203,7 @@ export default function Branches() {
 function Metric({ label, value, extra }) {
   return (
     <div>
-      <dt className="text-xs uppercase tracking-wide text-gray-500 dark:text-slate-400">{label}</dt>
+      <dt className="text-xs uppercase tracking-wide text-gray-600 dark:text-slate-400">{label}</dt>
       <dd className="text-base font-bold text-gray-900 dark:text-white tabular-nums flex items-baseline gap-2">
         {value} {extra}
       </dd>

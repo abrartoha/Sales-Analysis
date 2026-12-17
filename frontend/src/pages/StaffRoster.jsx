@@ -27,21 +27,21 @@ function ShiftCard({ shift }) {
         <p className="text-sm text-gray-600 dark:text-slate-300 mt-0.5">
           {shift.startTime} – {shift.endTime}
           {shift.breakMinutes > 0 && (
-            <span className="text-xs text-gray-400 dark:text-slate-500 ml-2">
+            <span className="text-xs text-gray-500 dark:text-slate-400 ml-2">
               ({shift.breakMinutes} min break)
             </span>
           )}
         </p>
         {shift.isPublicHoliday && (
-          <p className="text-xs text-red-500 font-medium mt-0.5">Public holiday: {shift.holidayName}</p>
+          <p className="text-xs text-red-600 font-medium mt-0.5">Public holiday: {shift.holidayName}</p>
         )}
         {shift.note && (
-          <p className="text-xs text-gray-400 dark:text-slate-500 italic mt-0.5">{shift.note}</p>
+          <p className="text-xs text-gray-500 dark:text-slate-400 italic mt-0.5">{shift.note}</p>
         )}
       </div>
       <div className="text-right shrink-0">
         <p className="text-sm font-bold text-gray-900 dark:text-white">{hrs}h</p>
-        <div className="flex items-center gap-0.5 text-xs text-gray-400 dark:text-slate-500 mt-0.5">
+        <div className="flex items-center gap-0.5 text-xs text-gray-500 dark:text-slate-400 mt-0.5">
           <Clock size={10} />
           <span>{hrs}h work</span>
         </div>
@@ -69,7 +69,7 @@ function WeekBlock({ week, defaultOpen = false }) {
           <p className="text-sm font-semibold text-gray-900 dark:text-white">
             {fmtWeek(week.weekStartDate, week.weekEndDate)}
           </p>
-          <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">
+          <p className="text-xs text-gray-600 dark:text-slate-400 mt-0.5">
             {week.branch && `${week.branch} · `}
             {week.shifts.length} shift{week.shifts.length !== 1 ? "s" : ""} · {totalHrs}h total
           </p>
@@ -77,9 +77,9 @@ function WeekBlock({ week, defaultOpen = false }) {
         <div className="flex items-center gap-3">
           <span className="text-sm font-bold text-gray-700 dark:text-slate-300">{totalHrs}h</span>
           {open ? (
-            <ChevronUp size={16} className="text-gray-400" />
+            <ChevronUp size={16} className="text-gray-500" />
           ) : (
-            <ChevronDown size={16} className="text-gray-400" />
+            <ChevronDown size={16} className="text-gray-500" />
           )}
         </div>
       </button>
@@ -129,24 +129,24 @@ export default function StaffRoster() {
     <div className="space-y-6 max-w-2xl mx-auto">
       <div>
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white">My Roster</h1>
-        <p className="text-sm text-gray-500 dark:text-slate-400 mt-0.5">Your upcoming and past shifts</p>
+        <p className="text-sm text-gray-600 dark:text-slate-400 mt-0.5">Your upcoming and past shifts</p>
       </div>
 
       {loading ? (
-        <div className="text-center py-16 text-gray-400 dark:text-slate-500">
+        <div className="text-center py-16 text-gray-500 dark:text-slate-400">
           <RefreshCw size={24} className="animate-spin mx-auto mb-2" /> Loading…
         </div>
       ) : (
         <>
           {/* Upcoming */}
           <section>
-            <h2 className="text-sm font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-3">
+            <h2 className="text-sm font-semibold text-gray-600 dark:text-slate-400 uppercase tracking-wider mb-3">
               Upcoming
             </h2>
             {upcoming.length === 0 ? (
               <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 py-12 text-center">
                 <CalendarDays size={32} className="mx-auto text-gray-300 dark:text-slate-600 mb-3" />
-                <p className="text-gray-500 dark:text-slate-400 text-sm">No upcoming shifts scheduled.</p>
+                <p className="text-gray-600 dark:text-slate-400 text-sm">No upcoming shifts scheduled.</p>
               </div>
             ) : (
               <div className="space-y-3">
@@ -162,7 +162,7 @@ export default function StaffRoster() {
             <section>
               <button
                 onClick={() => setShowPast((v) => !v)}
-                className="flex items-center gap-2 text-sm font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wider mb-3 hover:text-gray-700 dark:hover:text-slate-200 transition-colors"
+                className="flex items-center gap-2 text-sm font-semibold text-gray-600 dark:text-slate-400 uppercase tracking-wider mb-3 hover:text-gray-700 dark:hover:text-slate-200 transition-colors"
               >
                 Past Shifts ({past.length} week{past.length !== 1 ? "s" : ""})
                 {showPast ? <ChevronUp size={14} /> : <ChevronDown size={14} />}

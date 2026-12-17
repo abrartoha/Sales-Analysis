@@ -200,7 +200,7 @@ function Submissions({ data, loading, error, refetch }) {
                   {entry.type === "unavailable" && <span>{REASONS[entry.reason] ?? "No reason given"}</span>}
                   {entry.notes && (
                     <p
-                      className="text-xs text-gray-500 dark:text-slate-400 max-w-xs truncate"
+                      className="text-xs text-gray-600 dark:text-slate-400 max-w-xs truncate"
                       title={entry.notes}
                     >
                       {entry.notes}
@@ -301,7 +301,7 @@ function WeeklyAvailability() {
           />
           <div className="text-center min-w-48">
             <p className="font-semibold text-gray-900 dark:text-white">Week of {formatShortDate(shown)}</p>
-            <p className="text-xs text-gray-500 dark:text-slate-400">
+            <p className="text-xs text-gray-600 dark:text-slate-400">
               {formatShortDate(shown)} – {formatDate(data.weekEndDate)}
             </p>
           </div>
@@ -339,7 +339,7 @@ function WeeklyAvailability() {
         ) : (
           <table className="w-full text-sm min-w-[860px]">
             <thead>
-              <tr className="text-xs text-gray-500 dark:text-slate-400">
+              <tr className="text-xs text-gray-600 dark:text-slate-400">
                 <th className="text-left py-3 px-4 font-medium">Team</th>
                 {days.map((day, index) => (
                   <th key={day} className="py-3 px-2 text-center font-medium">
@@ -355,7 +355,7 @@ function WeeklyAvailability() {
                 <tr key={request.id} className="border-t border-gray-100 dark:border-slate-700/60">
                   <td className="py-2 px-4">
                     <p className="font-medium text-gray-900 dark:text-white text-xs">{request.staffName}</p>
-                    <p className="text-xs text-gray-400 dark:text-slate-500 capitalize">
+                    <p className="text-xs text-gray-500 dark:text-slate-400 capitalize">
                       {request.role?.replace("-", " ")} · {request.branch}
                     </p>
                   </td>
@@ -369,7 +369,7 @@ function WeeklyAvailability() {
                   ))}
                   <td className="py-2 px-4 text-right whitespace-nowrap">
                     {request.status === "submitted" ? (
-                      <span className="text-xs text-gray-500 dark:text-slate-400">
+                      <span className="text-xs text-gray-600 dark:text-slate-400">
                         {formatDateTime(request.submittedAt)}
                       </span>
                     ) : (
@@ -381,7 +381,7 @@ function WeeklyAvailability() {
                           <button
                             type="button"
                             onClick={() => setWithdrawing(request)}
-                            className="text-xs text-gray-400 hover:text-red-600"
+                            className="text-xs text-gray-500 dark:text-slate-400 hover:text-red-600"
                             aria-label={`Withdraw the request to ${request.staffName}`}
                           >
                             Withdraw
@@ -398,7 +398,7 @@ function WeeklyAvailability() {
       </Card>
 
       {data.weeks.length > 1 && (
-        <p className="text-xs text-gray-500 dark:text-slate-400">
+        <p className="text-xs text-gray-600 dark:text-slate-400">
           Other weeks asked about:{" "}
           {data.weeks
             .filter((entry) => entry.week !== shown)
@@ -460,7 +460,7 @@ function DayAnswer({ answer, answered }) {
         "inline-flex flex-col items-center justify-center w-full min-h-10 rounded-lg px-1 py-1 text-[11px] leading-tight",
         answer.available
           ? "bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-300"
-          : "bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-300",
+          : "bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300",
       )}
     >
       {answer.available ? (

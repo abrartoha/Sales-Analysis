@@ -25,7 +25,7 @@ import { apiPost } from "../api/client";
 
 const typeConfig = {
   promotion: {
-    color: "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400",
+    color: "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400",
     label: "Promotion",
     icon: DollarSign,
   },
@@ -60,8 +60,8 @@ const triggerIcons = {
 
 const severityConfig = {
   critical: {
-    color: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400",
-    dot: "bg-red-500",
+    color: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300",
+    dot: "bg-red-600",
     ring: "ring-red-200 dark:ring-red-800",
   },
   high: {
@@ -75,7 +75,7 @@ const severityConfig = {
     ring: "ring-yellow-200 dark:ring-yellow-800",
   },
   low: {
-    color: "bg-gray-100 text-gray-600 dark:bg-slate-700 dark:text-slate-400",
+    color: "bg-gray-100 text-gray-600 dark:bg-slate-700 dark:text-slate-300",
     dot: "bg-gray-400",
     ring: "ring-gray-200 dark:ring-slate-700",
   },
@@ -83,12 +83,12 @@ const severityConfig = {
 
 const statusBadge = {
   approved: {
-    color: "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400",
+    color: "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400",
     icon: CheckCircle,
   },
-  rejected: { color: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400", icon: XCircle },
+  rejected: { color: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300", icon: XCircle },
   pending: { color: "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400", icon: Clock },
-  expired: { color: "bg-gray-100 text-gray-500 dark:bg-slate-700 dark:text-slate-500", icon: Clock },
+  expired: { color: "bg-gray-100 text-gray-600 dark:bg-slate-700 dark:text-slate-300", icon: Clock },
 };
 
 function timeAgo(isoStr) {
@@ -178,9 +178,9 @@ export default function AIInsights() {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center">
-            <BrainCircuit size={28} className="mr-2 text-blue-600" /> AI Insights
+            <BrainCircuit size={28} className="mr-2 text-blue-600 dark:text-blue-400" /> AI Insights
           </h1>
-          <p className="text-sm text-gray-500 dark:text-slate-400 mt-0.5">
+          <p className="text-sm text-gray-600 dark:text-slate-400 mt-0.5">
             Patterns spotted in your sales, stock and customers, each with a suggested action for you to
             approve or dismiss.
             {statsData.engine && (
@@ -245,7 +245,7 @@ export default function AIInsights() {
               </div>
               <div>
                 <h2 className="text-base font-bold text-gray-900 dark:text-white">Action Required</h2>
-                <p className="text-xs text-gray-500 dark:text-slate-400">
+                <p className="text-xs text-gray-600 dark:text-slate-400">
                   {pending.length} suggestion{pending.length !== 1 ? "s" : ""} awaiting your decision
                 </p>
               </div>
@@ -266,7 +266,7 @@ export default function AIInsights() {
             <div className="text-center py-8">
               <Sparkles size={36} className="mx-auto text-gray-300 dark:text-slate-600 mb-2" />
               <p className="text-sm font-medium text-gray-900 dark:text-white">All Clear</p>
-              <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5 max-w-sm mx-auto">
+              <p className="text-xs text-gray-600 dark:text-slate-400 mt-0.5 max-w-sm mx-auto">
                 No pending suggestions. The AI is monitoring your cafe and will alert you when it spots
                 something.
               </p>
@@ -305,7 +305,7 @@ export default function AIInsights() {
             </div>
             <div className="text-left">
               <h2 className="text-base font-bold text-gray-900 dark:text-white">Recent Alerts</h2>
-              <p className="text-xs text-gray-500 dark:text-slate-400">
+              <p className="text-xs text-gray-600 dark:text-slate-400">
                 Business patterns detected by the AI engine
               </p>
             </div>
@@ -328,7 +328,7 @@ export default function AIInsights() {
             {triggers.length === 0 ? (
               <div className="text-center py-6">
                 <Activity size={32} className="mx-auto text-gray-300 dark:text-slate-600 mb-2" />
-                <p className="text-sm text-gray-500 dark:text-slate-400">
+                <p className="text-sm text-gray-600 dark:text-slate-400">
                   No alerts yet. The engine runs every 30 minutes.
                 </p>
               </div>
@@ -355,14 +355,14 @@ export default function AIInsights() {
             </div>
             <div className="text-left">
               <h2 className="text-base font-bold text-gray-900 dark:text-white">Decision History</h2>
-              <p className="text-xs text-gray-500 dark:text-slate-400">
+              <p className="text-xs text-gray-600 dark:text-slate-400">
                 Past suggestions you've approved or rejected
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2">
             {history.length > 0 && (
-              <span className="px-2 py-0.5 bg-gray-200 dark:bg-slate-700 text-gray-600 dark:text-slate-400 text-[10px] font-bold rounded-full">
+              <span className="px-2 py-0.5 bg-gray-200 dark:bg-slate-700 text-gray-600 dark:text-slate-300 text-[10px] font-bold rounded-full">
                 {history.length}
               </span>
             )}
@@ -378,7 +378,7 @@ export default function AIInsights() {
             {history.length === 0 ? (
               <div className="text-center py-8 px-5">
                 <History size={32} className="mx-auto text-gray-300 dark:text-slate-600 mb-2" />
-                <p className="text-sm text-gray-500 dark:text-slate-400">
+                <p className="text-sm text-gray-600 dark:text-slate-400">
                   Your approved and rejected suggestions will appear here.
                 </p>
               </div>
@@ -387,19 +387,19 @@ export default function AIInsights() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-700/50">
-                      <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 dark:text-slate-400">
+                      <th className="text-left px-4 py-3 text-xs font-medium text-gray-600 dark:text-slate-300">
                         Date
                       </th>
-                      <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 dark:text-slate-400">
+                      <th className="text-left px-4 py-3 text-xs font-medium text-gray-600 dark:text-slate-300">
                         Type
                       </th>
-                      <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 dark:text-slate-400">
+                      <th className="text-left px-4 py-3 text-xs font-medium text-gray-600 dark:text-slate-300">
                         Suggestion
                       </th>
-                      <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 dark:text-slate-400">
+                      <th className="text-left px-4 py-3 text-xs font-medium text-gray-600 dark:text-slate-300">
                         Decision
                       </th>
-                      <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 dark:text-slate-400 hidden sm:table-cell">
+                      <th className="text-left px-4 py-3 text-xs font-medium text-gray-600 dark:text-slate-300 hidden sm:table-cell">
                         Impact
                       </th>
                     </tr>
@@ -415,7 +415,7 @@ export default function AIInsights() {
                       const BadgeIcon = badge.icon;
                       return (
                         <tr key={s.id} className="hover:bg-gray-50 dark:hover:bg-slate-700/50">
-                          <td className="px-4 py-3 text-gray-500 dark:text-slate-400 whitespace-nowrap text-xs">
+                          <td className="px-4 py-3 text-gray-600 dark:text-slate-400 whitespace-nowrap text-xs">
                             {new Date(s.createdAt).toLocaleDateString("en-AU", {
                               day: "numeric",
                               month: "short",
@@ -436,7 +436,7 @@ export default function AIInsights() {
                               <BadgeIcon size={11} /> {status}
                             </span>
                           </td>
-                          <td className="px-4 py-3 text-gray-500 dark:text-slate-400 text-xs hidden sm:table-cell">
+                          <td className="px-4 py-3 text-gray-600 dark:text-slate-400 text-xs hidden sm:table-cell">
                             {s.expectedImpact || "—"}
                           </td>
                         </tr>
@@ -461,7 +461,7 @@ function StatCard({ label, value, color, icon: Icon, alert, isText }) {
       className={`p-4 rounded-xl shadow-sm border ${alert ? "border-yellow-300 dark:border-yellow-700 bg-yellow-50/50 dark:bg-yellow-900/10" : "border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800"}`}
     >
       <div className="flex items-center justify-between mb-1">
-        <p className="text-[10px] text-gray-500 dark:text-slate-400 uppercase font-medium tracking-wide">
+        <p className="text-[10px] text-gray-600 dark:text-slate-400 uppercase font-medium tracking-wide">
           {label}
         </p>
         <Icon size={14} className={color} />
@@ -499,9 +499,9 @@ function SuggestionCard({
               <CfgIcon size={14} />
             </div>
             <span className={`px-2 py-0.5 rounded text-xs font-medium ${cfg.color}`}>{cfg.label}</span>
-            <span className="text-xs text-gray-400 dark:text-slate-500">{timeAgo(s.createdAt)}</span>
+            <span className="text-xs text-gray-500 dark:text-slate-400">{timeAgo(s.createdAt)}</span>
             <span
-              className="px-2 py-0.5 rounded text-[10px] font-medium bg-gray-100 dark:bg-slate-700 text-gray-500 dark:text-slate-400"
+              className="px-2 py-0.5 rounded text-[10px] font-medium bg-gray-100 dark:bg-slate-700 text-gray-600 dark:text-slate-300"
               title={
                 s.generatedBy === "ai"
                   ? "Written by the language model from your figures"
@@ -512,7 +512,7 @@ function SuggestionCard({
             </span>
           </div>
           {s.expectedImpact && (
-            <span className="text-sm font-bold text-green-600 dark:text-green-400">{s.expectedImpact}</span>
+            <span className="text-sm font-bold text-green-700 dark:text-green-400">{s.expectedImpact}</span>
           )}
         </div>
 
@@ -540,7 +540,7 @@ function SuggestionCard({
           <>
             <button
               onClick={() => setExpandedId(isExpanded ? null : s.id)}
-              className="flex items-center text-xs text-gray-500 dark:text-slate-400 hover:text-gray-700 dark:hover:text-slate-300 mb-3"
+              className="flex items-center text-xs text-gray-600 dark:text-slate-400 hover:text-gray-700 dark:hover:text-slate-300 mb-3"
             >
               {isExpanded ? (
                 <ChevronUp size={14} className="mr-1" />
@@ -597,7 +597,7 @@ function SuggestionCard({
             <button
               onClick={() => onApprove(s.id)}
               disabled={isLoading}
-              className="flex items-center px-4 py-2 bg-green-600 text-white rounded-lg text-sm font-medium hover:bg-green-700 transition-colors disabled:opacity-50"
+              className="flex items-center px-4 py-2 bg-green-700 text-white rounded-lg text-sm font-medium hover:bg-green-800 transition-colors disabled:opacity-50"
             >
               <CheckCircle size={15} className="mr-1.5" />
               {isLoading ? "Approving…" : "Approve"}
@@ -641,10 +641,10 @@ function TriggerCard({ trigger: t }) {
           <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${sev.color}`}>
             {t.severity}
           </span>
-          <span className="text-[10px] text-gray-400 dark:text-slate-500">{timeAgo(t.detectedAt)}</span>
+          <span className="text-[10px] text-gray-500 dark:text-slate-400">{timeAgo(t.detectedAt)}</span>
         </div>
         <h4 className="text-sm font-semibold text-gray-900 dark:text-white">{t.title}</h4>
-        {detail && <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5 truncate">{detail}</p>}
+        {detail && <p className="text-xs text-gray-600 dark:text-slate-400 mt-0.5 truncate">{detail}</p>}
       </div>
     </div>
   );

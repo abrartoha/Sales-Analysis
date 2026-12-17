@@ -30,7 +30,7 @@ const segmentColors = {
   VIP: { bg: "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400", icon: Crown },
   Regular: { bg: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400", icon: User },
   Normal: { bg: "bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300", icon: User },
-  Low: { bg: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400", icon: UserMinus },
+  Low: { bg: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300", icon: UserMinus },
 };
 
 const SEGMENTS = ["All", "VIP", "Regular", "Normal", "Low"];
@@ -202,13 +202,13 @@ export default function Customers() {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Customer Analytics</h1>
-          <p className="text-sm text-gray-500 dark:text-slate-400">CRM and customer behavior insights</p>
+          <p className="text-sm text-gray-600 dark:text-slate-400">CRM and customer behavior insights</p>
         </div>
         <div className="flex gap-2 flex-wrap">
           {selectedIds.size > 0 && (
             <button
               onClick={() => setShowCompose(true)}
-              className="flex items-center px-3 py-2 bg-green-600 text-white rounded-lg text-sm hover:bg-green-700"
+              className="flex items-center px-3 py-2 bg-green-700 text-white rounded-lg text-sm hover:bg-green-800"
             >
               <Mail size={15} className="mr-1.5" /> Message ({selectedIds.size})
             </button>
@@ -291,7 +291,7 @@ export default function Customers() {
       {/* Filters */}
       <div className="flex flex-col sm:flex-row flex-wrap gap-3">
         <div className="flex items-center bg-white dark:bg-slate-800 rounded-lg px-3 py-2 border border-gray-200 dark:border-slate-700 w-full sm:w-auto">
-          <Search size={16} className="text-gray-400 mr-2 shrink-0" />
+          <Search size={16} className="text-gray-500 dark:text-slate-400 mr-2 shrink-0" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -304,7 +304,7 @@ export default function Customers() {
             <button
               key={s}
               onClick={() => setSegment(s)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${segment === s ? "bg-white dark:bg-slate-600 text-gray-900 dark:text-white shadow-sm" : "text-gray-600 dark:text-slate-400"}`}
+              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${segment === s ? "bg-white dark:bg-slate-600 text-gray-900 dark:text-white shadow-sm" : "text-gray-600 dark:text-slate-300"}`}
             >
               {s}
             </button>
@@ -329,13 +329,13 @@ export default function Customers() {
           </span>
           <button
             onClick={() => setShowCompose(true)}
-            className="ml-auto px-3 py-1 bg-green-600 text-white rounded-lg text-xs font-medium hover:bg-green-700"
+            className="ml-auto px-3 py-1 bg-green-700 text-white rounded-lg text-xs font-medium hover:bg-green-800"
           >
             Send Promotion
           </button>
           <button
             onClick={() => setSelectedIds(new Set())}
-            className="text-green-600 hover:text-green-800 text-xs underline"
+            className="text-green-700 dark:text-green-400 hover:text-green-800 text-xs underline"
           >
             Clear
           </button>
@@ -348,7 +348,7 @@ export default function Customers() {
           {filtered.length === 0 ? (
             <div className="text-center py-16">
               <Users size={40} className="mx-auto text-gray-300 dark:text-slate-600 mb-3" />
-              <p className="text-gray-500 dark:text-slate-400 text-sm">
+              <p className="text-gray-600 dark:text-slate-400 text-sm">
                 {customers.length === 0
                   ? "No customers yet. Add your first customer to get started."
                   : "No customers match your filters."}
@@ -356,7 +356,7 @@ export default function Customers() {
               {customers.length === 0 && (
                 <button
                   onClick={openAdd}
-                  className="mt-3 text-sm text-blue-600 hover:text-blue-700 font-medium"
+                  className="mt-3 text-sm text-blue-600 dark:text-blue-400 hover:text-blue-700 font-medium"
                 >
                   + Add your first customer
                 </button>
@@ -372,25 +372,25 @@ export default function Customers() {
                         type="checkbox"
                         checked={allFilteredSelected}
                         onChange={toggleSelectAll}
-                        className="rounded border-gray-300 text-blue-600"
+                        className="rounded border-gray-300 text-blue-600 dark:text-blue-400"
                       />
                     </th>
-                    <th className="text-left py-3 px-4 font-medium text-gray-500 dark:text-slate-400">
+                    <th className="text-left py-3 px-4 font-medium text-gray-600 dark:text-slate-300">
                       Customer
                     </th>
-                    <th className="text-center py-3 px-4 font-medium text-gray-500 dark:text-slate-400">
+                    <th className="text-center py-3 px-4 font-medium text-gray-600 dark:text-slate-300">
                       Segment
                     </th>
-                    <th className="text-right py-3 px-4 font-medium text-gray-500 dark:text-slate-400">
+                    <th className="text-right py-3 px-4 font-medium text-gray-600 dark:text-slate-300">
                       Visits
                     </th>
-                    <th className="text-right py-3 px-4 font-medium text-gray-500 dark:text-slate-400">
+                    <th className="text-right py-3 px-4 font-medium text-gray-600 dark:text-slate-300">
                       Total Spent
                     </th>
-                    <th className="text-left py-3 px-4 font-medium text-gray-500 dark:text-slate-400 hidden md:table-cell">
+                    <th className="text-left py-3 px-4 font-medium text-gray-600 dark:text-slate-300 hidden md:table-cell">
                       Favorite
                     </th>
-                    <th className="text-center py-3 px-4 font-medium text-gray-500 dark:text-slate-400 w-24">
+                    <th className="text-center py-3 px-4 font-medium text-gray-600 dark:text-slate-300 w-24">
                       Actions
                     </th>
                   </tr>
@@ -407,12 +407,12 @@ export default function Customers() {
                           type="checkbox"
                           checked={selectedIds.has(c.id)}
                           onChange={() => toggleSelect(c.id)}
-                          className="rounded border-gray-300 text-blue-600"
+                          className="rounded border-gray-300 text-blue-600 dark:text-blue-400"
                         />
                       </td>
                       <td className="py-3 px-4">
                         <p className="font-medium text-gray-900 dark:text-white">{c.name}</p>
-                        <p className="text-xs text-gray-500">{c.email || "No email"}</p>
+                        <p className="text-xs text-gray-600 dark:text-slate-400">{c.email || "No email"}</p>
                       </td>
                       <td className="py-3 px-4 text-center">
                         <span
@@ -440,14 +440,14 @@ export default function Customers() {
                           <button
                             onClick={() => openEdit(c)}
                             title="Edit"
-                            className="p-1.5 text-gray-400 hover:text-blue-600 rounded"
+                            className="p-1.5 text-gray-500 dark:text-slate-400 hover:text-blue-600 rounded"
                           >
                             <Edit2 size={14} />
                           </button>
                           <button
                             onClick={() => setDeleteId(c.id)}
                             title="Delete"
-                            className="p-1.5 text-gray-400 hover:text-red-500 rounded"
+                            className="p-1.5 text-gray-500 dark:text-slate-400 hover:text-red-500 rounded"
                           >
                             <Trash2 size={14} />
                           </button>
@@ -458,7 +458,7 @@ export default function Customers() {
                 </tbody>
               </table>
               <div className="px-4 py-3 border-t border-gray-100 dark:border-slate-700 flex items-center justify-between gap-3">
-                <p className="text-xs text-gray-500 dark:text-slate-400">
+                <p className="text-xs text-gray-600 dark:text-slate-400">
                   {filtered.length.toLocaleString("en-AU")} member{filtered.length === 1 ? "" : "s"}
                 </p>
                 <Pagination page={currentPage} totalPages={pageCount} onChange={setPage} />
@@ -472,7 +472,7 @@ export default function Customers() {
           {selectedCustomer ? (
             <div>
               <div className="flex items-center mb-4">
-                <div className="w-12 h-12 bg-blue-100 dark:bg-blue-900/30 rounded-full flex items-center justify-center text-blue-600 font-bold text-lg">
+                <div className="w-12 h-12 bg-blue-100 dark:bg-blue-900/30 rounded-full flex items-center justify-center text-blue-700 dark:text-blue-400 font-bold text-lg">
                   {selectedCustomer.name.charAt(0)}
                 </div>
                 <div className="ml-3">
@@ -497,7 +497,7 @@ export default function Customers() {
                   <div key={label} className="flex justify-between">
                     <span className="text-gray-500">{label}</span>
                     <span
-                      className={`text-gray-800 dark:text-white ${label === "CLV" ? "font-bold text-green-600" : ""}`}
+                      className={`text-gray-800 dark:text-white ${label === "CLV" ? "font-bold text-green-700 dark:text-green-400" : ""}`}
                     >
                       {value}
                     </span>
@@ -513,7 +513,7 @@ export default function Customers() {
               <div className="flex gap-2 mt-4">
                 <button
                   onClick={() => openVisit(selectedCustomer)}
-                  className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 bg-green-600 text-white rounded-lg text-sm hover:bg-green-700"
+                  className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 bg-green-700 text-white rounded-lg text-sm hover:bg-green-800"
                 >
                   <DollarSign size={14} /> Record Visit
                 </button>
@@ -531,7 +531,7 @@ export default function Customers() {
               </div>
             </div>
           ) : (
-            <div className="flex flex-col items-center justify-center h-full text-gray-400 py-12">
+            <div className="flex flex-col items-center justify-center h-full text-gray-500 dark:text-slate-400 py-12">
               <Users size={40} className="mb-3" />
               <p className="text-sm">Select a customer to view details</p>
             </div>
@@ -556,7 +556,7 @@ export default function Customers() {
             </div>
             <form onSubmit={handleSubmit} className="p-5 space-y-4">
               {formError && (
-                <div className="flex items-center gap-2 p-3 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 rounded-lg text-sm">
+                <div className="flex items-center gap-2 p-3 bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 rounded-lg text-sm">
                   <AlertCircle size={15} /> {formError}
                 </div>
               )}
@@ -680,7 +680,7 @@ export default function Customers() {
                 Recording a visit for{" "}
                 <strong className="text-gray-900 dark:text-white">{visitCustomer.name}</strong>
               </p>
-              <p className="text-xs text-gray-400 dark:text-slate-500">
+              <p className="text-xs text-gray-500 dark:text-slate-400">
                 Current: {visitCustomer.visits} visits · {formatCurrency(visitCustomer.totalSpent)} spent
               </p>
               <div className="grid grid-cols-2 gap-3">
@@ -735,7 +735,7 @@ export default function Customers() {
                 <button
                   type="submit"
                   disabled={visitLoading}
-                  className="flex-1 py-2.5 bg-green-600 text-white rounded-lg text-sm hover:bg-green-700 disabled:opacity-50 flex items-center justify-center gap-2"
+                  className="flex-1 py-2.5 bg-green-700 text-white rounded-lg text-sm hover:bg-green-800 disabled:opacity-50 flex items-center justify-center gap-2"
                 >
                   {visitLoading ? <RefreshCw size={14} className="animate-spin" /> : <Check size={15} />}
                   {visitLoading ? "Recording…" : "Record Visit"}
@@ -788,7 +788,7 @@ function StatCardWithTip({ label, value, sub, tip }) {
   return (
     <div className="relative bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border border-gray-200 dark:border-slate-700">
       <div className="flex items-center justify-between">
-        <p className="text-xs text-gray-500 dark:text-slate-400 uppercase font-medium">{label}</p>
+        <p className="text-xs text-gray-600 dark:text-slate-400 uppercase font-medium">{label}</p>
         <button
           onClick={(e) => {
             e.stopPropagation();
@@ -800,7 +800,7 @@ function StatCardWithTip({ label, value, sub, tip }) {
         </button>
       </div>
       <p className="text-xl font-bold text-gray-900 dark:text-white mt-1">{value}</p>
-      <p className="text-xs text-gray-400 mt-1">{sub}</p>
+      <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">{sub}</p>
       {showTip && (
         <div className="absolute z-10 top-full left-0 right-0 mt-1 p-3 bg-gray-900 dark:bg-slate-700 text-white text-xs rounded-lg shadow-lg leading-relaxed">
           {tip}

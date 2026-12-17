@@ -71,7 +71,7 @@ export default function Dashboard() {
       />
 
       <section aria-label="Today">
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-slate-400 mb-2">
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-600 dark:text-slate-400 mb-2">
           Today so far
         </h2>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -108,7 +108,7 @@ export default function Dashboard() {
       </section>
 
       <section aria-label="Month to date">
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-slate-400 mb-2">
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-600 dark:text-slate-400 mb-2">
           Month to date{" "}
           <span className="normal-case font-normal tracking-normal">
             · compared with the same days last month
@@ -200,7 +200,7 @@ export default function Dashboard() {
                     {suggestion.description}
                   </p>
                   {suggestion.expectedImpact && (
-                    <p className="text-xs text-green-600 dark:text-green-400 mt-1.5 font-semibold">
+                    <p className="text-xs text-green-700 dark:text-green-400 mt-1.5 font-semibold">
                       {suggestion.expectedImpact}
                     </p>
                   )}
@@ -267,7 +267,7 @@ export default function Dashboard() {
                     <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">
                       {branch.name}
                     </p>
-                    <p className="text-xs text-gray-500 dark:text-slate-400">
+                    <p className="text-xs text-gray-600 dark:text-slate-400">
                       {formatNumber(branch.orders)} orders · {formatCurrency(branch.avgOrderValue)} average
                     </p>
                   </div>
@@ -297,7 +297,7 @@ export default function Dashboard() {
                     <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">
                       {product.name}
                     </p>
-                    <p className="text-xs text-gray-500 dark:text-slate-400">
+                    <p className="text-xs text-gray-600 dark:text-slate-400">
                       {formatNumber(product.units)} sold · {product.marginPct}% margin
                     </p>
                   </div>
@@ -409,7 +409,7 @@ function QuickStat({ icon: Icon, label, value, to, alert = false }) {
     >
       <Icon size={18} className={alert ? "text-red-500" : "text-blue-600 dark:text-blue-400"} />
       <div className="min-w-0">
-        <p className="text-[11px] text-gray-500 dark:text-slate-400 uppercase tracking-wide truncate">
+        <p className="text-[11px] text-gray-600 dark:text-slate-400 uppercase tracking-wide truncate">
           {label}
         </p>
         <p

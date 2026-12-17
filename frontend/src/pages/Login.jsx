@@ -186,7 +186,7 @@ export default function Login() {
           )}
         </div>
 
-        <p className="text-center text-sm text-slate-500 mt-6">
+        <p className="text-center text-sm text-slate-400 mt-6">
           Team member?{" "}
           <Link to="/staff_login" className="text-slate-300 hover:text-white underline underline-offset-2">
             Go to the staff portal

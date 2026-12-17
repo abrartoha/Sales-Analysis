@@ -31,7 +31,7 @@ const STATUS_STYLES = {
     rowBg: "bg-gray-50/50 dark:bg-gray-900/10",
   },
   critical: {
-    bg: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400",
+    bg: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300",
     icon: XCircle,
     color: "text-red-500",
     rowBg: "bg-red-50/50 dark:bg-red-900/10",
@@ -43,7 +43,7 @@ const STATUS_STYLES = {
     rowBg: "",
   },
   ok: {
-    bg: "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400",
+    bg: "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400",
     icon: CheckCircle,
     color: "text-green-500",
     rowBg: "",
@@ -196,7 +196,7 @@ export default function Inventory() {
   if (loading && !categories) {
     return (
       <div className="flex items-center justify-center py-20">
-        <RefreshCw size={24} className="animate-spin text-blue-500" />
+        <RefreshCw size={24} className="animate-spin text-blue-600 dark:text-blue-400" />
       </div>
     );
   }
@@ -207,7 +207,7 @@ export default function Inventory() {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Inventory Management</h1>
-          <p className="text-sm text-gray-500 dark:text-slate-400">
+          <p className="text-sm text-gray-600 dark:text-slate-400">
             Track stock levels, stock-in deliveries, and daily usage
           </p>
         </div>
@@ -226,7 +226,7 @@ export default function Inventory() {
               setSelectedItem(null);
               setShowStockIn(true);
             }}
-            className="flex items-center gap-1.5 px-3 py-2 bg-green-600 text-white rounded-lg text-sm hover:bg-green-700 transition-colors"
+            className="flex items-center gap-1.5 px-3 py-2 bg-green-700 text-white rounded-lg text-sm hover:bg-green-800 transition-colors"
           >
             <ArrowDownToLine size={15} /> Stock In
           </button>
@@ -235,7 +235,7 @@ export default function Inventory() {
               setSelectedItem(null);
               setShowStockOut(true);
             }}
-            className="flex items-center gap-1.5 px-3 py-2 bg-orange-600 text-white rounded-lg text-sm hover:bg-orange-700 transition-colors"
+            className="flex items-center gap-1.5 px-3 py-2 bg-orange-700 text-white rounded-lg text-sm hover:bg-orange-800 transition-colors"
           >
             <ArrowUpFromLine size={15} /> Stock Out
           </button>
@@ -284,7 +284,7 @@ export default function Inventory() {
             className={`flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-md transition-colors ${
               tab === t.key
                 ? "bg-white dark:bg-slate-600 text-gray-900 dark:text-white shadow-sm"
-                : "text-gray-500 dark:text-slate-400"
+                : "text-gray-600 dark:text-slate-300"
             }`}
           >
             <t.icon size={15} /> {t.label}
@@ -320,7 +320,7 @@ export default function Inventory() {
                   className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
                     filterStatus === f.value
                       ? "bg-white dark:bg-slate-600 text-gray-900 dark:text-white shadow-sm"
-                      : "text-gray-600 dark:text-slate-400"
+                      : "text-gray-600 dark:text-slate-300"
                   }`}
                 >
                   {f.label}
@@ -353,7 +353,7 @@ export default function Inventory() {
           {filtered.length === 0 ? (
             <div className="text-center py-12 bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700">
               <Package size={36} className="mx-auto text-gray-300 dark:text-slate-600 mb-3" />
-              <p className="text-gray-500 dark:text-slate-400 text-sm">
+              <p className="text-gray-600 dark:text-slate-400 text-sm">
                 {items.length === 0
                   ? "No stock items yet. Add your first item to get started."
                   : "No items match your filters."}
@@ -365,25 +365,25 @@ export default function Inventory() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="bg-gray-50 dark:bg-slate-700 border-b border-gray-200 dark:border-slate-600">
-                      <th className="text-left py-3 px-4 font-medium text-gray-500 dark:text-slate-400">
+                      <th className="text-left py-3 px-4 font-medium text-gray-600 dark:text-slate-300">
                         Item
                       </th>
-                      <th className="text-center py-3 px-4 font-medium text-gray-500 dark:text-slate-400">
+                      <th className="text-center py-3 px-4 font-medium text-gray-600 dark:text-slate-300">
                         Status
                       </th>
-                      <th className="text-right py-3 px-4 font-medium text-gray-500 dark:text-slate-400">
+                      <th className="text-right py-3 px-4 font-medium text-gray-600 dark:text-slate-300">
                         Stock
                       </th>
-                      <th className="text-right py-3 px-4 font-medium text-gray-500 dark:text-slate-400">
+                      <th className="text-right py-3 px-4 font-medium text-gray-600 dark:text-slate-300">
                         Min
                       </th>
-                      <th className="text-right py-3 px-4 font-medium text-gray-500 dark:text-slate-400">
+                      <th className="text-right py-3 px-4 font-medium text-gray-600 dark:text-slate-300">
                         Cost/Unit
                       </th>
-                      <th className="text-left py-3 px-4 font-medium text-gray-500 dark:text-slate-400 hidden lg:table-cell">
+                      <th className="text-left py-3 px-4 font-medium text-gray-600 dark:text-slate-300 hidden lg:table-cell">
                         Supplier
                       </th>
-                      <th className="text-center py-3 px-4 font-medium text-gray-500 dark:text-slate-400">
+                      <th className="text-center py-3 px-4 font-medium text-gray-600 dark:text-slate-300">
                         Actions
                       </th>
                     </tr>
@@ -402,7 +402,7 @@ export default function Inventory() {
                               <StatusIcon size={16} className={st.color} />
                               <div>
                                 <p className="font-medium text-gray-900 dark:text-white">{item.name}</p>
-                                <p className="text-[10px] text-gray-400 dark:text-slate-500">
+                                <p className="text-[10px] text-gray-500 dark:text-slate-400">
                                   {getCatLabel(item.category)}
                                 </p>
                               </div>
@@ -418,7 +418,7 @@ export default function Inventory() {
                           <td className="py-3 px-4 text-right font-medium text-gray-900 dark:text-white">
                             {item.currentStock} <span className="text-gray-400 text-xs">{item.unit}</span>
                           </td>
-                          <td className="py-3 px-4 text-right text-gray-500 dark:text-slate-400">
+                          <td className="py-3 px-4 text-right text-gray-600 dark:text-slate-400">
                             {item.minStock} <span className="text-xs">{item.unit}</span>
                           </td>
                           <td className="py-3 px-4 text-right text-gray-700 dark:text-slate-300">
@@ -439,21 +439,21 @@ export default function Inventory() {
                               <button
                                 onClick={() => openStockOut(item)}
                                 title="Stock Out"
-                                className="p-1.5 text-orange-500 hover:bg-orange-50 dark:hover:bg-orange-900/20 rounded transition-colors"
+                                className="p-1.5 text-orange-700 dark:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-900/20 rounded transition-colors"
                               >
                                 <ArrowUpFromLine size={14} />
                               </button>
                               <button
                                 onClick={() => openEditItem(item)}
                                 title="Edit"
-                                className="p-1.5 text-gray-400 hover:text-blue-600 rounded"
+                                className="p-1.5 text-gray-500 dark:text-slate-400 hover:text-blue-600 rounded"
                               >
                                 <Edit2 size={14} />
                               </button>
                               <button
                                 onClick={() => setDeleteId(item.id)}
                                 title="Delete"
-                                className="p-1.5 text-gray-400 hover:text-red-500 rounded"
+                                className="p-1.5 text-gray-500 dark:text-slate-400 hover:text-red-500 rounded"
                               >
                                 <Trash2 size={14} />
                               </button>
@@ -484,14 +484,14 @@ export default function Inventory() {
                   className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
                     txnFilter === f.value
                       ? "bg-white dark:bg-slate-600 text-gray-900 dark:text-white shadow-sm"
-                      : "text-gray-600 dark:text-slate-400"
+                      : "text-gray-600 dark:text-slate-300"
                   }`}
                 >
                   {f.label}
                 </button>
               ))}
             </div>
-            <p className="text-sm text-gray-400 dark:text-slate-500">
+            <p className="text-sm text-gray-500 dark:text-slate-400">
               {filteredTxns.length} most recent movement{filteredTxns.length === 1 ? "" : "s"}
             </p>
           </div>
@@ -499,7 +499,7 @@ export default function Inventory() {
           {filteredTxns.length === 0 ? (
             <div className="text-center py-12 bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700">
               <History size={36} className="mx-auto text-gray-300 dark:text-slate-600 mb-3" />
-              <p className="text-gray-500 dark:text-slate-400 text-sm">No transactions recorded yet.</p>
+              <p className="text-gray-600 dark:text-slate-400 text-sm">No transactions recorded yet.</p>
             </div>
           ) : (
             <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 shadow-sm overflow-hidden">
@@ -507,28 +507,28 @@ export default function Inventory() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="bg-gray-50 dark:bg-slate-700 border-b border-gray-200 dark:border-slate-600">
-                      <th className="text-left py-3 px-4 font-medium text-gray-500 dark:text-slate-400">
+                      <th className="text-left py-3 px-4 font-medium text-gray-600 dark:text-slate-300">
                         Date
                       </th>
-                      <th className="text-center py-3 px-4 font-medium text-gray-500 dark:text-slate-400">
+                      <th className="text-center py-3 px-4 font-medium text-gray-600 dark:text-slate-300">
                         Type
                       </th>
-                      <th className="text-left py-3 px-4 font-medium text-gray-500 dark:text-slate-400">
+                      <th className="text-left py-3 px-4 font-medium text-gray-600 dark:text-slate-300">
                         Item
                       </th>
-                      <th className="text-right py-3 px-4 font-medium text-gray-500 dark:text-slate-400">
+                      <th className="text-right py-3 px-4 font-medium text-gray-600 dark:text-slate-300">
                         Qty
                       </th>
-                      <th className="text-right py-3 px-4 font-medium text-gray-500 dark:text-slate-400">
+                      <th className="text-right py-3 px-4 font-medium text-gray-600 dark:text-slate-300">
                         Stock After
                       </th>
-                      <th className="text-right py-3 px-4 font-medium text-gray-500 dark:text-slate-400">
+                      <th className="text-right py-3 px-4 font-medium text-gray-600 dark:text-slate-300">
                         Cost
                       </th>
-                      <th className="text-left py-3 px-4 font-medium text-gray-500 dark:text-slate-400 hidden md:table-cell">
+                      <th className="text-left py-3 px-4 font-medium text-gray-600 dark:text-slate-300 hidden md:table-cell">
                         Reason
                       </th>
-                      <th className="text-center py-3 px-4 font-medium text-gray-500 dark:text-slate-400 w-16">
+                      <th className="text-center py-3 px-4 font-medium text-gray-600 dark:text-slate-300 w-16">
                         Undo
                       </th>
                     </tr>
@@ -541,7 +541,7 @@ export default function Inventory() {
                           key={txn.id}
                           className="border-b border-gray-100 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700/50"
                         >
-                          <td className="py-2.5 px-4 text-gray-500 dark:text-slate-400 whitespace-nowrap">
+                          <td className="py-2.5 px-4 text-gray-600 dark:text-slate-400 whitespace-nowrap">
                             {new Date(txn.date + "T12:00:00").toLocaleDateString("en-AU", {
                               day: "numeric",
                               month: "short",
@@ -551,7 +551,7 @@ export default function Inventory() {
                             <span
                               className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium ${
                                 isIn
-                                  ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"
+                                  ? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400"
                                   : "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400"
                               }`}
                             >
@@ -574,7 +574,7 @@ export default function Inventory() {
                           <td className="py-2.5 px-4 text-right text-gray-600 dark:text-slate-300">
                             {formatCurrency(txn.totalCost)}
                           </td>
-                          <td className="py-2.5 px-4 text-gray-500 dark:text-slate-400 hidden md:table-cell capitalize text-xs">
+                          <td className="py-2.5 px-4 text-gray-600 dark:text-slate-400 hidden md:table-cell capitalize text-xs">
                             {txn.reason?.replace(/-/g, " ") || "—"}
                           </td>
                           <td className="py-2.5 px-4 text-center">
@@ -582,7 +582,7 @@ export default function Inventory() {
                               onClick={() => setReversing(txn)}
                               title="Reverse this movement"
                               aria-label="Reverse this movement"
-                              className="p-1 text-gray-400 hover:text-red-500 rounded"
+                              className="p-1 text-gray-500 dark:text-slate-400 hover:text-red-500 rounded"
                             >
                               <RefreshCw size={13} />
                             </button>
@@ -692,18 +692,18 @@ export default function Inventory() {
 
 function SumCard({ label, value, icon: Icon, color, raw, alert: isAlert }) {
   const colors = {
-    blue: "text-blue-600 bg-blue-100 dark:bg-blue-900/30",
-    red: "text-red-600 bg-red-100 dark:bg-red-900/30",
-    amber: "text-amber-600 bg-amber-100 dark:bg-amber-900/30",
-    green: "text-green-600 bg-green-100 dark:bg-green-900/30",
-    gray: "text-gray-600 bg-gray-100 dark:bg-gray-700",
+    blue: "text-blue-700 dark:text-blue-400 bg-blue-100 dark:bg-blue-900/30",
+    red: "text-red-700 dark:text-red-400 bg-red-100 dark:bg-red-900/30",
+    amber: "text-amber-700 dark:text-amber-400 bg-amber-100 dark:bg-amber-900/30",
+    green: "text-green-800 dark:text-green-400 bg-green-100 dark:bg-green-900/30",
+    gray: "text-gray-600 dark:text-slate-400 bg-gray-100 dark:bg-gray-700",
   };
   return (
     <div
       className={`p-4 rounded-xl border shadow-sm ${isAlert ? "border-red-300 dark:border-red-800 bg-red-50/50 dark:bg-red-900/10" : "border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800"}`}
     >
       <div className="flex items-center justify-between mb-1">
-        <p className="text-xs text-gray-500 dark:text-slate-400 uppercase font-medium">{label}</p>
+        <p className="text-xs text-gray-600 dark:text-slate-400 uppercase font-medium">{label}</p>
         <div className={`p-1.5 rounded-lg ${colors[color]}`}>
           <Icon size={14} />
         </div>
@@ -803,7 +803,7 @@ function ItemModal({ categories, editingItem, onClose, onSaved }) {
 
         <div className="p-5 space-y-4">
           {error && (
-            <div className="flex items-center gap-2 p-3 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 rounded-lg text-sm">
+            <div className="flex items-center gap-2 p-3 bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 rounded-lg text-sm">
               <AlertCircle size={15} /> {error}
             </div>
           )}
@@ -814,13 +814,13 @@ function ItemModal({ categories, editingItem, onClose, onSaved }) {
               <div className="flex items-center gap-3 mb-3">
                 <button
                   onClick={() => setUsePreset(true)}
-                  className={`text-xs px-3 py-1.5 rounded-md ${usePreset ? "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400" : "bg-gray-100 dark:bg-slate-700 text-gray-600 dark:text-slate-400"}`}
+                  className={`text-xs px-3 py-1.5 rounded-md ${usePreset ? "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400" : "bg-gray-100 dark:bg-slate-700 text-gray-600 dark:text-slate-300"}`}
                 >
                   Choose from list
                 </button>
                 <button
                   onClick={() => setUsePreset(false)}
-                  className={`text-xs px-3 py-1.5 rounded-md ${!usePreset ? "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400" : "bg-gray-100 dark:bg-slate-700 text-gray-600 dark:text-slate-400"}`}
+                  className={`text-xs px-3 py-1.5 rounded-md ${!usePreset ? "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400" : "bg-gray-100 dark:bg-slate-700 text-gray-600 dark:text-slate-300"}`}
                 >
                   Custom item
                 </button>
@@ -849,7 +849,7 @@ function ItemModal({ categories, editingItem, onClose, onSaved }) {
                           className="w-full text-left px-3 py-2.5 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors"
                         >
                           <p className="text-sm font-medium text-gray-900 dark:text-white">{item.name}</p>
-                          <p className="text-xs text-gray-400 dark:text-slate-500">
+                          <p className="text-xs text-gray-500 dark:text-slate-400">
                             Unit: {item.unit} — {item.guidance}
                           </p>
                         </button>
@@ -1084,7 +1084,7 @@ function TransactionModal({ type, items, preselectedItem, reasons, onClose, onSa
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
           {error && (
-            <div className="flex items-center gap-2 p-3 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 rounded-lg text-sm">
+            <div className="flex items-center gap-2 p-3 bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 rounded-lg text-sm">
               <AlertCircle size={15} /> {error}
             </div>
           )}
@@ -1196,7 +1196,7 @@ function TransactionModal({ type, items, preselectedItem, reasons, onClose, onSa
                 placeholder="Purchase price per unit"
                 className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-gray-900 dark:text-white"
               />
-              <p className="text-[10px] text-gray-400 mt-0.5">
+              <p className="text-[10px] text-gray-500 dark:text-slate-400 mt-0.5">
                 Updates the item's cost per unit with latest purchase price
               </p>
             </div>
@@ -1229,7 +1229,7 @@ function TransactionModal({ type, items, preselectedItem, reasons, onClose, onSa
               type="submit"
               disabled={saving}
               className={`flex-1 py-2.5 text-white rounded-lg text-sm disabled:opacity-50 flex items-center justify-center gap-2 ${
-                isIn ? "bg-green-600 hover:bg-green-700" : "bg-orange-600 hover:bg-orange-700"
+                isIn ? "bg-green-700 hover:bg-green-800" : "bg-orange-700 hover:bg-orange-800"
               }`}
             >
               {saving ? <RefreshCw size={14} className="animate-spin" /> : <Check size={15} />}

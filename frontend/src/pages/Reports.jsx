@@ -143,7 +143,7 @@ export default function Reports() {
                 <FileText size={16} className="text-blue-600 dark:text-blue-400 shrink-0" />
                 {entry.title}
               </span>
-              <span className="block text-xs text-gray-500 dark:text-slate-400 mt-1">
+              <span className="block text-xs text-gray-600 dark:text-slate-400 mt-1">
                 {entry.description}
               </span>
             </button>
@@ -247,7 +247,7 @@ export default function Reports() {
                 </Table>
               </div>
               {current.rows.length > PREVIEW_ROWS && (
-                <p className="px-5 sm:px-6 py-3 text-xs text-gray-400 border-t border-gray-100 dark:border-slate-700">
+                <p className="px-5 sm:px-6 py-3 text-xs text-gray-500 dark:text-slate-400 border-t border-gray-100 dark:border-slate-700">
                   Showing the first {PREVIEW_ROWS} of {formatNumber(current.rows.length)} rows. The downloads
                   contain all of them.
                 </p>
@@ -270,7 +270,7 @@ function SummaryFigure({ label, value, highlight = false }) {
     <div
       className={`rounded-lg px-4 py-3 ${highlight ? "bg-green-50 dark:bg-green-900/20" : "bg-gray-50 dark:bg-slate-700/50"}`}
     >
-      <dt className="text-xs uppercase tracking-wide text-gray-500 dark:text-slate-400">{label}</dt>
+      <dt className="text-xs uppercase tracking-wide text-gray-600 dark:text-slate-400">{label}</dt>
       <dd
         className={`text-lg font-bold tabular-nums ${highlight ? (value >= 0 ? "text-green-700 dark:text-green-400" : "text-red-600") : "text-gray-900 dark:text-white"}`}
       >
@@ -353,33 +353,33 @@ function WeeklyDigest({ canEdit }) {
       )}
 
       <div className="rounded-lg bg-gray-50 dark:bg-slate-700/40 p-4 mb-5">
-        <p className="text-xs uppercase tracking-wide text-gray-500 dark:text-slate-400 flex items-center gap-1.5">
+        <p className="text-xs uppercase tracking-wide text-gray-600 dark:text-slate-400 flex items-center gap-1.5">
           <Mail size={13} /> This week's summary would say · {formatRange(preview.range)}
         </p>
         <dl className="grid grid-cols-3 gap-3 mt-3 text-sm">
           <div>
-            <dt className="text-xs text-gray-500 dark:text-slate-400">Revenue</dt>
+            <dt className="text-xs text-gray-600 dark:text-slate-400">Revenue</dt>
             <dd className="font-bold text-gray-900 dark:text-white tabular-nums">
               {formatCurrency(preview.revenue)}
             </dd>
-            <dd className="text-xs text-gray-500">
+            <dd className="text-xs text-gray-600 dark:text-slate-400">
               {formatChange(preview.revenueChange)} on the week before
             </dd>
           </div>
           <div>
-            <dt className="text-xs text-gray-500 dark:text-slate-400">Orders</dt>
+            <dt className="text-xs text-gray-600 dark:text-slate-400">Orders</dt>
             <dd className="font-bold text-gray-900 dark:text-white tabular-nums">
               {formatNumber(preview.orders)}
             </dd>
             <dd className="text-xs text-gray-500">{formatCurrency(preview.avgOrderValue)} average</dd>
           </div>
           <div>
-            <dt className="text-xs text-gray-500 dark:text-slate-400">Needs attention</dt>
+            <dt className="text-xs text-gray-600 dark:text-slate-400">Needs attention</dt>
             <dd className="font-bold text-gray-900 dark:text-white">{preview.lowStockCount} low stock</dd>
             <dd className="text-xs text-gray-500">{preview.invoicesDue.count} bills due</dd>
           </div>
         </dl>
-        <p className="text-xs text-gray-500 dark:text-slate-400 mt-3">
+        <p className="text-xs text-gray-600 dark:text-slate-400 mt-3">
           Best sellers:{" "}
           {preview.topProducts
             .slice(0, 3)
@@ -549,7 +549,7 @@ function SalesImport() {
         Product names must match your menu. Every row is checked before anything is saved, so a file imports
         completely or not at all.
       </p>
-      <p className="text-xs text-gray-500 dark:text-slate-400 mt-2">
+      <p className="text-xs text-gray-600 dark:text-slate-400 mt-2">
         Columns: {template.columns.map((column) => `${column.key}${column.required ? "*" : ""}`).join(", ")}{" "}
         <span className="text-gray-400">(* required)</span>
       </p>

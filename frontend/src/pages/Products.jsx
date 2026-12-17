@@ -153,7 +153,7 @@ export default function Products() {
 
       <div className="flex flex-col sm:flex-row flex-wrap gap-3">
         <label className="flex items-center bg-white dark:bg-slate-800 rounded-lg px-3 py-2 border border-gray-200 dark:border-slate-700 w-full sm:w-64">
-          <Search size={16} className="text-gray-400 mr-2 shrink-0" />
+          <Search size={16} className="text-gray-500 dark:text-slate-400 mr-2 shrink-0" />
           <input
             type="search"
             value={search}
@@ -264,10 +264,10 @@ export default function Products() {
                     <span
                       className={
                         product.marginPct >= 65
-                          ? "text-green-600 dark:text-green-400 font-medium"
+                          ? "text-green-700 dark:text-green-400 font-medium"
                           : product.marginPct >= 50
-                            ? "text-amber-600 dark:text-amber-400 font-medium"
-                            : "text-red-500 font-medium"
+                            ? "text-amber-700 dark:text-amber-400 font-medium"
+                            : "text-red-600 dark:text-red-400 font-medium"
                       }
                     >
                       {product.marginPct}%
@@ -287,7 +287,7 @@ export default function Products() {
                         type="button"
                         aria-label={`Edit ${product.name}`}
                         onClick={() => setEditing(product)}
-                        className="p-1.5 rounded text-gray-400 hover:text-blue-600 hover:bg-gray-100 dark:hover:bg-slate-700"
+                        className="p-1.5 rounded text-gray-500 dark:text-slate-400 hover:text-blue-600 hover:bg-gray-100 dark:hover:bg-slate-700"
                       >
                         <Pencil size={15} />
                       </button>
@@ -295,7 +295,7 @@ export default function Products() {
                         type="button"
                         aria-label={`Retire ${product.name}`}
                         onClick={() => setRetiring(product)}
-                        className="p-1.5 rounded text-gray-400 hover:text-red-600 hover:bg-gray-100 dark:hover:bg-slate-700"
+                        className="p-1.5 rounded text-gray-500 dark:text-slate-400 hover:text-red-600 hover:bg-gray-100 dark:hover:bg-slate-700"
                       >
                         <Trash2 size={15} />
                       </button>
@@ -425,7 +425,7 @@ function ProductForm({ product, categories, onClose, onSaved }) {
           />
           <span>
             GST-free
-            <span className="block text-xs text-gray-400">
+            <span className="block text-xs text-gray-500 dark:text-slate-400">
               For example unflavoured coffee beans sold to take home. Check with your accountant if unsure.
             </span>
           </span>

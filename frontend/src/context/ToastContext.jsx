@@ -47,7 +47,7 @@ export function ToastProvider({ children }) {
             }`}
           >
             {toast.tone === "error" ? (
-              <AlertCircle size={18} className="text-red-500 shrink-0 mt-0.5" />
+              <AlertCircle size={18} className="text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
             ) : (
               <CheckCircle2 size={18} className="text-green-500 shrink-0 mt-0.5" />
             )}
@@ -56,7 +56,7 @@ export function ToastProvider({ children }) {
               type="button"
               onClick={() => dismiss(toast.id)}
               aria-label="Dismiss"
-              className="text-gray-400 hover:text-gray-600"
+              className="text-gray-500 dark:text-slate-400 hover:text-gray-600"
             >
               <X size={14} />
             </button>

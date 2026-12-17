@@ -65,7 +65,7 @@ export default function ComposeMessageModal({ recipients, onClose }) {
           <ErrorNote message={error} />
 
           <div>
-            <p className="text-xs font-medium text-gray-500 dark:text-slate-400 uppercase mb-2">
+            <p className="text-xs font-medium text-gray-600 dark:text-slate-400 uppercase mb-2">
               To {reachable.length} member{reachable.length === 1 ? "" : "s"}
               {leftOut > 0 && (
                 <span className="normal-case font-normal">
@@ -88,7 +88,7 @@ export default function ComposeMessageModal({ recipients, onClose }) {
               )}
             </div>
             {tooMany && (
-              <p className="text-xs text-red-600 mt-2">
+              <p className="text-xs text-red-600 dark:text-red-400 mt-2">
                 At most {email.maxRecipients} members can be emailed at once. Narrow the selection.
               </p>
             )}

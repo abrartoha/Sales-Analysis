@@ -264,7 +264,7 @@ export default function Roster() {
         />
         <div className="text-center">
           <p className="font-semibold text-gray-900 dark:text-white">{weekLabel(monday, thisMonday)}</p>
-          <p className="text-xs text-gray-500 dark:text-slate-400">
+          <p className="text-xs text-gray-600 dark:text-slate-400">
             {formatShortDate(monday)} – {formatDate(dates[6])}
             {monday !== thisMonday && (
               <button
@@ -356,7 +356,7 @@ export default function Roster() {
           <Card padded={false} className="overflow-x-auto">
             <table className="w-full text-sm border-collapse min-w-[920px]">
               <thead>
-                <tr className="text-xs text-gray-500 dark:text-slate-400">
+                <tr className="text-xs text-gray-600 dark:text-slate-400">
                   <th className="text-left py-3 px-4 font-medium w-44">Team</th>
                   {dates.map((date, index) => (
                     <th
@@ -385,12 +385,12 @@ export default function Roster() {
                     <tr key={member.id} className="border-t border-gray-100 dark:border-slate-700/60">
                       <td className="py-2 px-4 align-top">
                         <p className="font-medium text-gray-900 dark:text-white text-xs">{member.name}</p>
-                        <p className="text-xs text-gray-400 dark:text-slate-500 capitalize">
+                        <p className="text-xs text-gray-500 dark:text-slate-400 capitalize">
                           {member.role.replace("-", " ")}
                           {!member.former && member.branch !== branch && ` · ${member.branch}`}
                         </p>
                         {member.baseHourlyRate !== undefined && (
-                          <p className="text-xs text-gray-400 dark:text-slate-500">
+                          <p className="text-xs text-gray-500 dark:text-slate-400">
                             {formatCurrency(member.baseHourlyRate)}/hr · {member.employmentType}
                           </p>
                         )}
@@ -422,7 +422,7 @@ export default function Roster() {
                 })}
                 {rows.length === 0 && (
                   <tr>
-                    <td colSpan={9} className="py-10 text-center text-sm text-gray-400 dark:text-slate-500">
+                    <td colSpan={9} className="py-10 text-center text-sm text-gray-500 dark:text-slate-400">
                       Nobody is assigned to {branch} yet. Add staff on the Staff page.
                     </td>
                   </tr>
@@ -493,7 +493,7 @@ export default function Roster() {
       >
         {shiftForm && (
           <form onSubmit={saveShift} className="space-y-4">
-            <p className="text-sm text-gray-500 dark:text-slate-400 -mt-1">
+            <p className="text-sm text-gray-600 dark:text-slate-400 -mt-1">
               {formatDate(shiftForm.date, { weekday: "long", day: "numeric", month: "long" })} · {branch}
             </p>
             {shiftForm.mode === "edit" ? (
@@ -722,7 +722,7 @@ function DayCell({ shift, note, canEdit, label, onAdd, onOpen }) {
             <AlertTriangle size={12} className="text-amber-500 shrink-0" aria-label="Availability conflict" />
           )}
         </span>
-        <span className="flex items-center gap-1.5 mt-0.5 text-xs text-gray-500 dark:text-slate-400">
+        <span className="flex items-center gap-1.5 mt-0.5 text-xs text-gray-600 dark:text-slate-400">
           {shift.pay ? `${shift.pay.hoursWorked}h` : ""}
           {shift.pay && shift.pay.multiplier !== 1 && (
             <span
@@ -739,7 +739,7 @@ function DayCell({ shift, note, canEdit, label, onAdd, onOpen }) {
           </span>
         )}
         {shift.note && (
-          <span className="block text-[10px] text-gray-400 dark:text-slate-500 italic truncate">
+          <span className="block text-[10px] text-gray-500 dark:text-slate-400 italic truncate">
             {shift.note}
           </span>
         )}

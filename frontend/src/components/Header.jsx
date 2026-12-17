@@ -83,7 +83,7 @@ export default function Header() {
       <button
         type="button"
         onClick={toggleMobileSidebar}
-        className="md:hidden p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg shrink-0"
+        className="md:hidden p-2 text-gray-600 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg shrink-0"
         aria-label="Open menu"
       >
         <Menu size={20} />
@@ -94,7 +94,7 @@ export default function Header() {
         role="search"
         className="flex items-center bg-gray-100 dark:bg-slate-700 rounded-lg px-3 py-2 flex-1 max-w-md min-w-0"
       >
-        <Search size={16} className="text-gray-500 dark:text-slate-400 mr-2 shrink-0" />
+        <Search size={16} className="text-gray-600 dark:text-slate-400 mr-2 shrink-0" />
         <input
           type="text"
           value={question}
@@ -112,7 +112,7 @@ export default function Header() {
         <button
           type="button"
           onClick={toggleDarkMode}
-          className="p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-full"
+          className="p-2 text-gray-600 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-full"
           aria-label={darkMode ? "Use light theme" : "Use dark theme"}
         >
           {darkMode ? <Sun size={20} /> : <Moon size={20} />}
@@ -169,10 +169,10 @@ export default function Header() {
                           <span className="block text-sm font-medium text-gray-800 dark:text-white">
                             {alert.title}
                           </span>
-                          <span className="block text-xs text-gray-500 dark:text-slate-400 mt-0.5">
+                          <span className="block text-xs text-gray-600 dark:text-slate-400 mt-0.5">
                             {alert.message}
                           </span>
-                          <span className="block text-xs text-gray-400 dark:text-slate-500 mt-1">
+                          <span className="block text-xs text-gray-500 dark:text-slate-400 mt-1">
                             {timeAgo(alert.createdAt)}
                           </span>
                         </span>
@@ -205,7 +205,7 @@ export default function Header() {
             <div className="absolute right-0 top-12 w-60 bg-white dark:bg-slate-800 rounded-lg shadow-xl border border-gray-200 dark:border-slate-700 z-50 py-1">
               <div className="px-4 py-3 border-b border-gray-200 dark:border-slate-700">
                 <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">{user?.name}</p>
-                <p className="text-xs text-gray-500 dark:text-slate-400 truncate">{user?.email}</p>
+                <p className="text-xs text-gray-600 dark:text-slate-400 truncate">{user?.email}</p>
               </div>
               <button
                 type="button"

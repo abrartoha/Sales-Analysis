@@ -37,11 +37,11 @@ export default function StaffPortal() {
           </div>
           <div className="min-w-0">
             <p className="text-sm font-bold text-gray-900 dark:text-white truncate">InsightBrew</p>
-            <p className="text-xs text-gray-500 dark:text-slate-400 truncate">Staff Portal</p>
+            <p className="text-xs text-gray-600 dark:text-slate-400 truncate">Staff Portal</p>
           </div>
           <button
             onClick={() => setMobileOpen(false)}
-            className="ml-auto md:hidden p-1 text-gray-400 hover:text-gray-600 dark:hover:text-slate-200"
+            className="ml-auto md:hidden p-1 text-gray-500 hover:text-gray-600 dark:hover:text-slate-200"
           >
             <X size={18} />
           </button>
@@ -71,10 +71,10 @@ export default function StaffPortal() {
         {/* User + logout */}
         <div className="px-4 py-4 border-t border-gray-200 dark:border-slate-700">
           <p className="text-xs font-semibold text-gray-900 dark:text-white truncate">{staffUser?.name}</p>
-          <p className="text-xs text-gray-400 dark:text-slate-500 truncate">{staffUser?.email}</p>
+          <p className="text-xs text-gray-500 dark:text-slate-400 truncate">{staffUser?.email}</p>
           <button
             onClick={logout}
-            className="mt-3 flex items-center gap-2 text-xs text-red-500 hover:text-red-600 dark:hover:text-red-400"
+            className="mt-3 flex items-center gap-2 text-xs text-red-600 hover:text-red-600 dark:hover:text-red-400"
           >
             <LogOut size={14} /> Sign Out
           </button>
@@ -87,12 +87,12 @@ export default function StaffPortal() {
         <header className="md:hidden flex items-center gap-3 px-4 py-3 bg-white dark:bg-slate-800 border-b border-gray-200 dark:border-slate-700">
           <button
             onClick={() => setMobileOpen(true)}
-            className="p-1.5 text-gray-500 hover:text-gray-700 dark:text-slate-400 dark:hover:text-white"
+            className="p-1.5 text-gray-600 hover:text-gray-700 dark:text-slate-400 dark:hover:text-white"
           >
             <Menu size={20} />
           </button>
           <span className="text-sm font-semibold text-gray-900 dark:text-white">Staff Portal</span>
-          <span className="ml-auto text-sm text-gray-500 dark:text-slate-400">{staffUser?.name}</span>
+          <span className="ml-auto text-sm text-gray-600 dark:text-slate-400">{staffUser?.name}</span>
         </header>
 
         <main className="flex-1 overflow-y-auto p-4 sm:p-6">

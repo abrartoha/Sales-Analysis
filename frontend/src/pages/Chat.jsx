@@ -107,9 +107,9 @@ export default function Chat() {
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center">
-            <BrainCircuit size={28} className="mr-2 text-blue-600" /> Ask Your Data
+            <BrainCircuit size={28} className="mr-2 text-blue-600 dark:text-blue-400" /> Ask Your Data
           </h1>
-          <p className="text-sm text-gray-500 dark:text-slate-400">
+          <p className="text-sm text-gray-600 dark:text-slate-400">
             Answers come from your own sales, stock, staff and finance records. The assistant can read them
             but never change them.
           </p>
@@ -137,7 +137,7 @@ export default function Chat() {
       </div>
 
       {status?.mode === "local" && (
-        <p className="mb-3 text-xs text-gray-500 dark:text-slate-400 bg-gray-100 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-lg px-3 py-2">
+        <p className="mb-3 text-xs text-gray-600 dark:text-slate-400 bg-gray-100 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-lg px-3 py-2">
           Running on the built-in analyst, which answers common questions straight from your data.{" "}
           {status.reason} Add a key to <code>backend/.env</code> for free-form questions and follow-ups.
         </p>
@@ -163,7 +163,7 @@ export default function Chat() {
                   />
                 ))}
               </span>
-              <span className="text-xs text-gray-400 dark:text-slate-500">Checking your data…</span>
+              <span className="text-xs text-gray-500 dark:text-slate-400">Checking your data…</span>
             </div>
           </div>
         )}
@@ -228,7 +228,7 @@ function Message({ message }) {
   const bubble = fromUser
     ? "bg-blue-600 text-white rounded-br-md"
     : message.isError
-      ? "bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 rounded-bl-md border border-red-200 dark:border-red-800"
+      ? "bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 rounded-bl-md border border-red-200 dark:border-red-800"
       : "bg-gray-100 dark:bg-slate-700 text-gray-800 dark:text-slate-200 rounded-bl-md";
 
   return (
@@ -239,7 +239,7 @@ function Message({ message }) {
           {message.isError && <AlertCircle size={14} className="inline mr-1 -mt-0.5" />}
           <MessageContent content={message.content} />
           {message.toolsUsed?.length > 0 && (
-            <p className="mt-2 pt-2 border-t border-gray-200 dark:border-slate-600 flex items-center gap-1 text-[11px] text-gray-400 dark:text-slate-400">
+            <p className="mt-2 pt-2 border-t border-gray-200 dark:border-slate-600 flex items-center gap-1 text-[11px] text-gray-600 dark:text-slate-300">
               <Database size={11} />
               From your{" "}
               {message.toolsUsed

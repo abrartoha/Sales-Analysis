@@ -23,7 +23,7 @@ export function PageHeader({ title, subtitle, children }) {
     <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
       <div className="min-w-0">
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{title}</h1>
-        {subtitle && <p className="text-sm text-gray-500 dark:text-slate-400 mt-0.5">{subtitle}</p>}
+        {subtitle && <p className="text-sm text-gray-600 dark:text-slate-400 mt-0.5">{subtitle}</p>}
       </div>
       {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
     </div>
@@ -48,7 +48,7 @@ export function Card({ title, subtitle, action, children, className, padded = tr
         >
           <div className="min-w-0">
             {title && <h2 className="text-lg font-bold text-gray-900 dark:text-white">{title}</h2>}
-            {subtitle && <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">{subtitle}</p>}
+            {subtitle && <p className="text-xs text-gray-600 dark:text-slate-400 mt-0.5">{subtitle}</p>}
           </div>
           {action}
         </div>
@@ -99,7 +99,7 @@ export function Button({
 
 const BADGE_TONES = {
   gray: "bg-gray-100 text-gray-700 dark:bg-slate-700 dark:text-slate-300",
-  green: "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300",
+  green: "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300",
   yellow: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300",
   red: "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300",
   blue: "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300",
@@ -141,7 +141,7 @@ export function StatCard({
   return (
     <div className="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border border-gray-200 dark:border-slate-700">
       <div className="flex items-center justify-between gap-2 mb-1.5">
-        <p className="text-xs text-gray-500 dark:text-slate-400 uppercase font-medium tracking-wide">
+        <p className="text-xs text-gray-600 dark:text-slate-400 uppercase font-medium tracking-wide">
           {label}
         </p>
         {Icon && (
@@ -155,15 +155,15 @@ export function StatCard({
         <p
           className={classNames(
             "text-xs mt-1 font-semibold flex items-center gap-1",
-            good ? "text-green-600 dark:text-green-400" : "text-red-500 dark:text-red-400",
+            good ? "text-green-700 dark:text-green-400" : "text-red-600 dark:text-red-400",
           )}
         >
           {change >= 0 ? <TrendingUp size={13} /> : <TrendingDown size={13} />}
           {formatChange(change, changeSuffix)}
-          {comparison && <span className="font-normal text-gray-400 dark:text-slate-500">{comparison}</span>}
+          {comparison && <span className="font-normal text-gray-500 dark:text-slate-400">{comparison}</span>}
         </p>
       ) : (
-        hint && <p className="text-xs mt-1 text-gray-400 dark:text-slate-500">{hint}</p>
+        hint && <p className="text-xs mt-1 text-gray-500 dark:text-slate-400">{hint}</p>
       )}
     </div>
   );
@@ -174,7 +174,7 @@ export function Trend({ value }) {
   if (value === null || value === undefined) return <span className="text-xs text-gray-400">new</span>;
   const tone =
     value > 0
-      ? "text-green-600 dark:text-green-400"
+      ? "text-green-700 dark:text-green-400"
       : value < 0
         ? "text-red-500 dark:text-red-400"
         : "text-gray-500";
@@ -188,7 +188,7 @@ export function Trend({ value }) {
 export function Spinner({ label = "Loading" }) {
   return (
     <div
-      className="flex items-center justify-center gap-2 py-12 text-sm text-gray-500 dark:text-slate-400"
+      className="flex items-center justify-center gap-2 py-12 text-sm text-gray-600 dark:text-slate-400"
       role="status"
     >
       <Loader2 size={18} className="animate-spin" />
@@ -203,7 +203,7 @@ export function EmptyState({ icon: Icon = Inbox, title, message, children }) {
       <Icon size={32} className="mx-auto text-gray-300 dark:text-slate-600 mb-3" />
       <p className="text-sm font-semibold text-gray-700 dark:text-slate-200">{title}</p>
       {message && (
-        <p className="text-sm text-gray-500 dark:text-slate-400 mt-1 max-w-md mx-auto">{message}</p>
+        <p className="text-sm text-gray-600 dark:text-slate-400 mt-1 max-w-md mx-auto">{message}</p>
       )}
       {children && <div className="mt-4">{children}</div>}
     </div>
@@ -252,7 +252,7 @@ export function Field({ label, hint, error, required, children }) {
       {error ? (
         <p className="text-xs text-red-600 dark:text-red-400 mt-1">{error}</p>
       ) : (
-        hint && <p className="text-xs text-gray-400 dark:text-slate-500 mt-1">{hint}</p>
+        hint && <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">{hint}</p>
       )}
     </div>
   );
@@ -312,12 +312,12 @@ export function SegmentedControl({ value, onChange, options, label }) {
             "px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap",
             value === option.value
               ? "bg-white dark:bg-slate-600 text-gray-900 dark:text-white shadow-sm"
-              : "text-gray-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white",
+              : "text-gray-600 dark:text-slate-300 hover:text-gray-900 dark:hover:text-white",
           )}
         >
           {option.label}
           {option.count !== undefined && (
-            <span className="ml-1.5 text-gray-400 dark:text-slate-500">{option.count}</span>
+            <span className="ml-1.5 font-normal text-gray-600 dark:text-slate-300">{option.count}</span>
           )}
         </button>
       ))}
@@ -381,7 +381,7 @@ export function Th({ children, align = "left", className }) {
     <th
       scope="col"
       className={classNames(
-        "py-3 px-4 font-medium text-xs uppercase tracking-wide text-gray-500 dark:text-slate-400 bg-gray-50 dark:bg-slate-700/60 whitespace-nowrap",
+        "py-3 px-4 font-medium text-xs uppercase tracking-wide text-gray-600 dark:text-slate-300 bg-gray-50 dark:bg-slate-700/60 whitespace-nowrap",
         align === "right" ? "text-right" : align === "center" ? "text-center" : "text-left",
         className,
       )}
@@ -463,7 +463,7 @@ export function Modal({ open, title, onClose, children, footer, size = "md" }) {
             data-close
             onClick={onClose}
             aria-label="Close"
-            className="p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700"
+            className="p-1.5 rounded-lg text-gray-500 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-700"
           >
             <X size={18} />
           </button>

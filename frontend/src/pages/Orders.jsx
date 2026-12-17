@@ -88,7 +88,7 @@ export default function Orders() {
 
       <div className="flex flex-wrap items-center gap-3">
         <label className="flex items-center bg-white dark:bg-slate-800 rounded-lg px-3 py-2 border border-gray-200 dark:border-slate-700 w-full sm:w-72">
-          <Search size={16} className="text-gray-400 mr-2 shrink-0" />
+          <Search size={16} className="text-gray-500 dark:text-slate-400 mr-2 shrink-0" />
           <input
             type="search"
             value={search}
@@ -149,7 +149,7 @@ export default function Orders() {
             </span>{" "}
             completed sales
           </p>
-          {loading && <span className="text-xs text-gray-400">Updating…</span>}
+          {loading && <span className="text-xs text-gray-500 dark:text-slate-400">Updating…</span>}
         </div>
 
         {!data ? (
@@ -328,7 +328,7 @@ function OrderDetail({ orderId, canEdit, channelLabel, paymentLabel, onClose, on
 
             <table className="w-full">
               <thead>
-                <tr className="text-xs uppercase tracking-wide text-gray-500 dark:text-slate-400 border-b border-gray-200 dark:border-slate-700">
+                <tr className="text-xs uppercase tracking-wide text-gray-600 dark:text-slate-400 border-b border-gray-200 dark:border-slate-700">
                   <th className="text-left font-medium py-2">Item</th>
                   <th className="text-right font-medium py-2">Qty</th>
                   <th className="text-right font-medium py-2">Price</th>
@@ -387,7 +387,7 @@ function OrderDetail({ orderId, canEdit, channelLabel, paymentLabel, onClose, on
 function Detail({ label, value }) {
   return (
     <div>
-      <dt className="text-xs uppercase tracking-wide text-gray-500 dark:text-slate-400">{label}</dt>
+      <dt className="text-xs uppercase tracking-wide text-gray-600 dark:text-slate-400">{label}</dt>
       <dd className="text-gray-900 dark:text-white mt-0.5">{value}</dd>
     </div>
   );
@@ -396,7 +396,7 @@ function Detail({ label, value }) {
 function TotalLine({ label, value, strong = false, muted = false }) {
   return (
     <div
-      className={`flex justify-between gap-6 ${strong ? "font-bold text-gray-900 dark:text-white text-base pt-1 border-t border-gray-200 dark:border-slate-700" : muted ? "text-xs text-gray-400" : "text-gray-600 dark:text-slate-300"}`}
+      className={`flex justify-between gap-6 ${strong ? "font-bold text-gray-900 dark:text-white text-base pt-1 border-t border-gray-200 dark:border-slate-700" : muted ? "text-xs text-gray-500 dark:text-slate-400" : "text-gray-600 dark:text-slate-300"}`}
     >
       <dt>{label}</dt>
       <dd className="tabular-nums">{formatCurrency(value)}</dd>
@@ -556,7 +556,7 @@ function NewOrderModal({ meta, branches, onClose, onCreated }) {
           <div>
             <p className="text-xs font-medium text-gray-700 dark:text-slate-300 mb-1">This order</p>
             {chosen.length === 0 ? (
-              <p className="text-sm text-gray-400 border border-dashed border-gray-300 dark:border-slate-600 rounded-lg p-6 text-center">
+              <p className="text-sm text-gray-500 dark:text-slate-400 border border-dashed border-gray-300 dark:border-slate-600 rounded-lg p-6 text-center">
                 Pick items from the menu.
               </p>
             ) : (
@@ -590,7 +590,7 @@ function NewOrderModal({ meta, branches, onClose, onCreated }) {
                       type="button"
                       aria-label={`Remove ${product.name}`}
                       onClick={() => setQuantity(product.id, 0)}
-                      className="p-1 rounded text-gray-400 hover:text-red-500"
+                      className="p-1 rounded text-gray-500 dark:text-slate-400 hover:text-red-500"
                     >
                       <Trash2 size={14} />
                     </button>
@@ -602,7 +602,7 @@ function NewOrderModal({ meta, branches, onClose, onCreated }) {
               <span>Subtotal</span>
               <span className="tabular-nums">{formatCurrency(subtotal)}</span>
             </p>
-            <p className="text-xs text-gray-400 mt-1">
+            <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">
               Promo discounts and weekend or public holiday surcharges are applied when the sale is saved.
             </p>
           </div>
@@ -633,7 +633,7 @@ function NewOrderModal({ meta, branches, onClose, onCreated }) {
                       className="w-full text-left px-3 py-2 text-sm hover:bg-gray-50 dark:hover:bg-slate-700"
                     >
                       <span className="text-gray-900 dark:text-white">{match.name}</span>
-                      <span className="block text-xs text-gray-400">{match.email}</span>
+                      <span className="block text-xs text-gray-500 dark:text-slate-400">{match.email}</span>
                     </button>
                   </li>
                 ))}
