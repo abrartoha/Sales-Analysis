@@ -1,98 +1,97 @@
+/**
+ * Staff portal authentication. Mirrors the dashboard flow with its own cookie
+ * and token audience, so a staff session can only ever reach /api/staff-portal.
+ */
 import { Router } from "express";
-import bcrypt from "bcryptjs";
-import jwt from "jsonwebtoken";
+import { z } from "zod";
+import { config } from "../config/env.js";
 import { query } from "../db/pool.js";
-import { authLimiter } from "../middleware/rateLimiter.js";
+import { requireStaffAuth, verifyOrigin } from "../middleware/auth.js";
+import { loginLimiter, sessionLimiter } from "../middleware/rateLimiters.js";
+import { email, validate } from "../middleware/validate.js";
+import { verifyPassword } from "../services/passwordService.js";
+import {
+  issueRefreshToken,
+  revokeAllSessions,
+  revokeSession,
+  rotateRefreshToken,
+  signAccessToken,
+} from "../services/tokenService.js";
+import { unauthorized } from "../utils/httpError.js";
 
 const router = Router();
 
-const ACCESS_TOKEN_SECRET =
-  process.env.ACCESS_TOKEN_SECRET || "insightbrew_access_super_secret_change_in_production_2024";
-const REFRESH_TOKEN_SECRET =
-  process.env.REFRESH_TOKEN_SECRET || "insightbrew_refresh_super_secret_change_in_production_2024";
-const ACCESS_EXPIRES = "15m";
-const REFRESH_EXPIRES = "7d";
-const STAFF_COOKIE = "staffRefreshToken";
+const STAFF_COOKIE = "ib_staff_refresh";
 
-const COOKIE_OPTIONS = {
-  httpOnly: true,
-  sameSite: "strict",
-  secure: process.env.NODE_ENV === "production",
-  maxAge: 7 * 24 * 60 * 60 * 1000,
-};
-
-function issueStaffTokens(staff) {
-  const payload = { sub: staff.id, email: staff.email, name: staff.name, role: "staff" };
-  const accessToken = jwt.sign(payload, ACCESS_TOKEN_SECRET, { expiresIn: ACCESS_EXPIRES });
-  const refreshToken = jwt.sign({ sub: staff.id, role: "staff" }, REFRESH_TOKEN_SECRET, { expiresIn: REFRESH_EXPIRES });
-  return { accessToken, refreshToken };
+function cookieOptions() {
+  return { httpOnly: true, sameSite: "strict", secure: config.isProduction, path: "/auth/staff" };
 }
 
-router.post("/login", authLimiter, async (req, res) => {
-  const { email, password } = req.body;
-  if (!email || !password) return res.status(400).json({ error: "Email and password are required." });
+function publicStaff(row) {
+  return { id: row.id, name: row.name, email: row.email, role: row.role, branch: row.branch };
+}
 
+function accessTokenFor(row) {
+  return signAccessToken("staff", { id: row.id, email: row.email, name: row.name, role: "staff" });
+}
+
+const loginSchema = z.object({ email, password: z.string("password is required").min(1).max(200) });
+
+router.post("/login", loginLimiter, validate({ body: loginSchema }), async (req, res) => {
+  const { email: address, password } = req.valid.body;
+  const { rows } = await query("SELECT * FROM staff WHERE lower(email) = $1 AND active = TRUE", [address]);
+  const staff = rows[0];
+
+  // One message for every failure, so the portal does not reveal who works here.
+  if (!(await verifyPassword(password, staff?.password_hash)) || !staff) {
+    throw unauthorized(
+      "Invalid email or password. If you have not been given portal access, contact your manager.",
+    );
+  }
+
+  await query("UPDATE staff SET last_login_at = NOW() WHERE id = $1", [staff.id]);
+  const refreshToken = await issueRefreshToken("staff", staff.id, req);
+  res.cookie(STAFF_COOKIE, refreshToken, { ...cookieOptions(), maxAge: config.auth.refreshTokenTtlMs });
+  res.json({ accessToken: accessTokenFor(staff), staff: publicStaff(staff) });
+});
+
+router.post("/refresh", sessionLimiter, verifyOrigin, async (req, res) => {
+  let rotated;
   try {
-    const { rows } = await query("SELECT * FROM staff WHERE email = $1 AND active = TRUE", [email.toLowerCase()]);
-    const staff = rows[0];
-    if (!staff) return res.status(401).json({ error: "Invalid email or password." });
-    if (!staff.password_hash) return res.status(401).json({ error: "No portal access set up for this account. Contact your manager." });
-    if (!(await bcrypt.compare(password, staff.password_hash))) return res.status(401).json({ error: "Invalid email or password." });
-
-    const { accessToken, refreshToken } = issueStaffTokens(staff);
-    res.cookie(STAFF_COOKIE, refreshToken, COOKIE_OPTIONS);
-    return res.json({
-      accessToken,
-      staff: { id: staff.id, name: staff.name, email: staff.email, role: staff.role, branch: staff.branch },
-    });
+    rotated = await rotateRefreshToken("staff", req.cookies?.[STAFF_COOKIE], req);
   } catch (err) {
-    console.error("Staff login error:", err.message);
-    return res.status(500).json({ error: "Internal server error." });
+    res.clearCookie(STAFF_COOKIE, cookieOptions());
+    throw err;
   }
+
+  const { rows } = await query(
+    "SELECT * FROM staff WHERE id = $1 AND active = TRUE AND password_hash IS NOT NULL",
+    [rotated.subjectId],
+  );
+  if (!rows.length) {
+    await revokeAllSessions("staff", rotated.subjectId);
+    res.clearCookie(STAFF_COOKIE, cookieOptions());
+    throw unauthorized("Session expired. Please sign in again.");
+  }
+
+  res.cookie(STAFF_COOKIE, rotated.refreshToken, {
+    ...cookieOptions(),
+    maxAge: config.auth.refreshTokenTtlMs,
+  });
+  res.json({ accessToken: accessTokenFor(rows[0]), staff: publicStaff(rows[0]) });
 });
 
-router.post("/refresh", async (req, res) => {
-  const token = req.cookies?.[STAFF_COOKIE];
-  if (!token) return res.status(401).json({ error: "Staff refresh token not found." });
-
-  try {
-    const payload = jwt.verify(token, REFRESH_TOKEN_SECRET);
-    if (payload.role !== "staff") return res.status(403).json({ error: "Invalid token type." });
-
-    const { rows } = await query("SELECT * FROM staff WHERE id = $1 AND active = TRUE", [payload.sub]);
-    if (!rows.length) return res.status(403).json({ error: "Staff member not found or deactivated." });
-
-    const staff = rows[0];
-    const { accessToken, refreshToken: newRefreshToken } = issueStaffTokens(staff);
-    res.cookie(STAFF_COOKIE, newRefreshToken, COOKIE_OPTIONS);
-    return res.json({
-      accessToken,
-      staff: { id: staff.id, name: staff.name, email: staff.email, role: staff.role, branch: staff.branch },
-    });
-  } catch {
-    res.clearCookie(STAFF_COOKIE);
-    return res.status(403).json({ error: "Refresh token expired or invalid." });
-  }
+router.post("/logout", sessionLimiter, verifyOrigin, async (req, res) => {
+  await revokeSession("staff", req.cookies?.[STAFF_COOKIE]);
+  res.clearCookie(STAFF_COOKIE, cookieOptions());
+  res.json({ message: "Logged out successfully." });
 });
 
-router.post("/logout", (_req, res) => {
-  res.clearCookie(STAFF_COOKIE);
-  return res.json({ message: "Logged out successfully." });
-});
-
-router.get("/me", async (req, res) => {
-  const authHeader = req.headers.authorization;
-  if (!authHeader?.startsWith("Bearer ")) return res.status(401).json({ error: "No token." });
-  try {
-    const payload = jwt.verify(authHeader.slice(7), ACCESS_TOKEN_SECRET);
-    if (payload.role !== "staff") return res.status(403).json({ error: "Not a staff token." });
-    const { rows } = await query("SELECT * FROM staff WHERE id = $1 AND active = TRUE", [payload.sub]);
-    if (!rows.length) return res.status(401).json({ error: "Staff not found." });
-    const s = rows[0];
-    return res.json({ id: s.id, name: s.name, email: s.email, role: "staff", branch: s.branch });
-  } catch {
-    return res.status(401).json({ error: "Invalid token." });
-  }
+router.get("/me", requireStaffAuth, async (req, res) => {
+  const { rows } = await query("SELECT * FROM staff WHERE id = $1 AND active = TRUE", [req.staff.id]);
+  if (!rows.length) throw unauthorized("Account not found.");
+  const staff = rows[0];
+  res.json({ id: staff.id, name: staff.name, email: staff.email, role: "staff", branch: staff.branch });
 });
 
 export default router;
