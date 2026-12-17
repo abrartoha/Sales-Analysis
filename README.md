@@ -217,6 +217,14 @@ A few decisions worth knowing about, explained in full in [docs/architecture.md]
   password. This one creates no account for you, and if it finds that account still using that password in an
   upgraded database it locks it at start-up until a new password is set.
 
+## Accessibility
+
+Every page was checked with axe-core against WCAG 2.1 levels A and AA, in the light and the dark theme, with each
+page's tabs, filters and dialogs opened in turn, along with the sign-in pages, the staff portal and the public
+availability form. It reports no violations. In practice that means text meets the 4.5:1 contrast ratio, every
+field has a label tied to it, every button has a name (icon-only ones included), and wide tables and the chat can
+be scrolled from the keyboard. An automated check finds only part of what can go wrong, so treat this as a floor.
+
 ## Tests
 
 ```bash
