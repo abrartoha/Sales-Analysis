@@ -6,6 +6,7 @@ import { config } from "./config/env.js";
 import { createApp } from "./app.js";
 import { runMigrations } from "./db/migrate.js";
 import { checkDatabase, closePool } from "./db/pool.js";
+import { startScheduler, stopScheduler } from "./jobs/scheduler.js";
 import { logger } from "./utils/logger.js";
 
 const SHUTDOWN_GRACE_MS = 10_000;
@@ -35,6 +36,7 @@ async function main() {
       { port: config.port, env: config.env, timezone: config.business.timezone },
       `${config.business.name} API listening on http://localhost:${config.port}`,
     );
+    startScheduler();
   });
 
   server.on("error", (err) => {
@@ -62,6 +64,7 @@ async function main() {
     }, SHUTDOWN_GRACE_MS);
     forced.unref();
 
+    await stopScheduler().catch(() => {});
     server.close(async () => {
       await closePool().catch(() => {});
       logger.info("Shutdown complete");

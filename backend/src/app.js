@@ -15,14 +15,28 @@ import { config } from "./config/env.js";
 import { checkDatabase } from "./db/pool.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
 import { apiLimiter } from "./middleware/rateLimiters.js";
+import alertsRouter from "./routes/alerts.js";
 import authRouter from "./routes/auth.js";
 import availabilityRouter from "./routes/availability.js";
+import branchesRouter from "./routes/branches.js";
+import campaignsRouter from "./routes/campaigns.js";
+import chatRouter from "./routes/chat.js";
+import complianceRouter from "./routes/compliance.js";
+import customersRouter from "./routes/customers.js";
+import dashboardRouter from "./routes/dashboard.js";
+import emailRouter from "./routes/email.js";
 import financeRouter from "./routes/finance.js";
 import inventoryRouter from "./routes/inventory.js";
+import invoicesRouter from "./routes/invoices.js";
+import ordersRouter from "./routes/orders.js";
+import productsRouter from "./routes/products.js";
+import reportsRouter from "./routes/reports.js";
 import rosterRouter from "./routes/roster.js";
+import salesRouter from "./routes/sales.js";
 import staffRouter from "./routes/staff.js";
 import staffAuthRouter from "./routes/staffAuth.js";
 import staffPortalRouter from "./routes/staffPortal.js";
+import suggestionsRouter from "./routes/suggestions.js";
 import { logger } from "./utils/logger.js";
 
 const REQUEST_ID_RE = /^[A-Za-z0-9._-]{8,64}$/;
@@ -112,12 +126,35 @@ export function createApp() {
   app.use("/auth/staff", staffAuthRouter);
   app.use("/auth", authRouter);
 
+  // Sales and analytics
+  app.use("/api/dashboard", dashboardRouter);
+  app.use("/api/sales", salesRouter);
+  app.use("/api/orders", ordersRouter);
+  app.use("/api/products", productsRouter);
+  app.use("/api/customers", customersRouter);
+  app.use("/api/branches", branchesRouter);
+  app.use("/api/campaigns", campaignsRouter);
+
+  // Operations
+  app.use("/api/inventory", inventoryRouter);
   app.use("/api/staff-portal", staffPortalRouter);
   app.use("/api/staff", staffRouter);
   app.use("/api/roster", rosterRouter);
   app.use("/api/availability", availabilityRouter);
+
+  // Finance and compliance
   app.use("/api/finance", financeRouter);
-  app.use("/api/inventory", inventoryRouter);
+  app.use("/api/invoices", invoicesRouter);
+  app.use("/api/compliance", complianceRouter);
+  app.use("/api/reports", reportsRouter);
+
+  // Assistant and insights
+  app.use("/api/chat", chatRouter);
+  app.use("/api/suggestions", suggestionsRouter);
+
+  // Cross-cutting
+  app.use("/api/alerts", alertsRouter);
+  app.use("/api/email", emailRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
