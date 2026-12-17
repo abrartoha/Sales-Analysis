@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isDateString } from "../utils/dates.js";
+import { PERIODS, isDateString, resolvePeriod } from "../utils/dates.js";
 
 /**
  * Validate request input against zod schemas.
@@ -58,13 +58,28 @@ export const requiredText = (max, label = "value") =>
 
 export const idParams = z.object({ id: uuid });
 
-/** `?from=&to=` with the range checked for order and a sane span. */
+/**
+ * `?period=` or `?from=&to=`. A named period is resolved on the server, in the
+ * business time zone, so "today" means the same day whichever device asks.
+ */
 export const dateRangeQuery = z
-  .object({ from: dateString.optional(), to: dateString.optional() })
+  .object({ from: dateString.optional(), to: dateString.optional(), period: z.enum(PERIODS).optional() })
   .refine((range) => !range.from || !range.to || range.from <= range.to, {
     message: "from must be on or before to",
     path: ["from"],
   });
+
+/**
+ * Turn a validated range query into concrete dates. Explicit dates win over a
+ * named period, which wins over the endpoint's own default.
+ * @param {{ from?: string, to?: string, period?: string }} range
+ * @param {string} [fallback] period to use when the request names none
+ * @returns {{ from: string, to: string }}
+ */
+export function resolveRange(range, fallback = "last_30_days") {
+  const base = resolvePeriod(range.period ?? fallback);
+  return { from: range.from ?? base.from, to: range.to ?? base.to };
+}
 
 export const paginationQuery = z.object({
   page: z.coerce.number().int().min(1).default(1),

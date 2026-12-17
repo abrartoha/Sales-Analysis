@@ -157,6 +157,22 @@ export function businessDateTimeToInstant(dateString, hour = 0, minute = 0, seco
   return new Date(instant);
 }
 
+/** Named reporting periods understood by `resolvePeriod`. */
+export const PERIODS = Object.freeze([
+  "today",
+  "yesterday",
+  "this_week",
+  "last_week",
+  "this_month",
+  "last_month",
+  "last_7_days",
+  "last_30_days",
+  "last_90_days",
+  "this_quarter",
+  "this_year",
+  "last_12_months",
+]);
+
 /**
  * Resolve a named reporting period into an inclusive date range.
  * @param {string} period
@@ -193,6 +209,8 @@ export function resolvePeriod(period, { from, to, reference = today() } = {}) {
       return { from: startOfQuarter(reference), to: reference };
     case "this_year":
       return { from: startOfYear(reference), to: reference };
+    case "last_12_months":
+      return { from: addMonths(startOfMonth(reference), -11), to: reference };
     case "custom":
       return {
         from: isDateString(from) ? from : reference,
@@ -203,10 +221,33 @@ export function resolvePeriod(period, { from, to, reference = today() } = {}) {
   }
 }
 
-/** The equally long range immediately before the given one. */
+/**
+ * The period a range should be compared against, like for like.
+ *
+ *  - Whole calendar months compare with the same number of months before them.
+ *  - Ranges of about a year compare with the same dates a year earlier.
+ *  - Anything else moves back by whole weeks, so the same weekdays line up.
+ *    A cafe's Saturday looks nothing like its Monday; comparing a Saturday
+ *    with the day before would always report a "rise".
+ *
+ * @param {{ from: string, to: string }} range
+ * @returns {{ from: string, to: string }}
+ */
 export function previousRange({ from, to }) {
   const length = diffDays(from, to) + 1;
-  return { from: addDays(from, -length), to: addDays(from, -1) };
+
+  if (from === startOfMonth(from) && to === endOfMonth(to)) {
+    const months =
+      (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 +
+      Number(to.slice(5, 7)) -
+      Number(from.slice(5, 7)) +
+      1;
+    return { from: addMonths(from, -months), to: endOfMonth(addMonths(startOfMonth(to), -months)) };
+  }
+  if (length >= 300) return { from: addMonths(from, -12), to: addMonths(to, -12) };
+
+  const shift = Math.ceil(length / 7) * 7;
+  return { from: addDays(from, -shift), to: addDays(to, -shift) };
 }
 
 /** Hour of day (0–23) as a short label, e.g. 7 → "7 AM". */
