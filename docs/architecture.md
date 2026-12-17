@@ -134,8 +134,15 @@ idempotent, and the simulator does nothing in a database that was not seeded as 
 
 `src/db/migrations` holds numbered SQL files. The runner applies the pending ones in order, each in its own
 transaction, under an advisory lock so two servers starting together do not both migrate. It records a checksum
-for each file and warns if an applied file is later edited. A database created before the runner existed is
-adopted by recording the first migration as applied.
+for each file and warns if an applied file is later edited.
+
+A database created by the first version of the project, which had one `schema.sql` and no migrations, is adopted
+by recording the first migration as applied and running the rest. Those migrations therefore have to cope with
+whatever that version allowed: two rosters for one week, the same person asked for the same week's availability
+three times, stock below zero, customer tables made by hand. Each one settles such rows before it adds the rule
+that forbids them. The test suite rebuilds a database of that vintage from the original `schema.sql`, fills it
+with exactly those rows, upgrades it, and checks that its columns, constraints, indexes and triggers come out
+identical to a new database's.
 
 Migrations that change the meaning of existing rows say so and convert them: for example, moving refresh-token
 rotation into its own column reclassifies the tokens already issued, and hashing availability link tokens

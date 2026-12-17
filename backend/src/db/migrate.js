@@ -63,11 +63,12 @@ async function adoptLegacyDatabase(client, migrations) {
 
 /**
  * Apply every pending migration.
+ * @param {import("pg").Pool} [db] the database to migrate; the application's own by default
  * @returns {Promise<string[]>} versions applied in this run
  */
-export async function runMigrations() {
+export async function runMigrations(db = pool) {
   const migrations = await loadMigrations();
-  const client = await pool.connect();
+  const client = await db.connect();
   const applied = [];
   try {
     await client.query("SELECT pg_advisory_lock($1)", [ADVISORY_LOCK_KEY]);
@@ -110,9 +111,9 @@ export async function runMigrations() {
   return applied;
 }
 
-export async function migrationStatus() {
+export async function migrationStatus(db = pool) {
   const migrations = await loadMigrations();
-  const client = await pool.connect();
+  const client = await db.connect();
   try {
     await ensureLedger(client);
     const { rows } = await client.query("SELECT version, applied_at FROM schema_migrations");

@@ -13,7 +13,21 @@ ALTER TABLE availability_requests ALTER COLUMN token_hash TYPE CHAR(64);
 
 ALTER INDEX IF EXISTS idx_avail_req_token RENAME TO idx_avail_req_token_hash;
 
--- One open request per person per week.
+-- One open request per person per week. Where an older version asked the same
+-- person more than once, the answered request is kept (failing that, the most
+-- recent) and the others are closed.
+UPDATE availability_requests request
+SET status = 'cancelled'
+WHERE request.status IN ('pending', 'submitted')
+  AND EXISTS (
+    SELECT 1 FROM availability_requests better
+    WHERE better.staff_id = request.staff_id
+      AND better.requested_week = request.requested_week
+      AND better.status IN ('pending', 'submitted')
+      AND ((better.status = 'submitted')::int, better.created_at, better.id)
+        > ((request.status = 'submitted')::int, request.created_at, request.id)
+  );
+
 CREATE UNIQUE INDEX IF NOT EXISTS idx_avail_req_open
   ON availability_requests (staff_id, requested_week)
   WHERE status IN ('pending', 'submitted');

@@ -22,7 +22,54 @@ CREATE TABLE branches (
 CREATE TRIGGER trg_branches_updated BEFORE UPDATE ON branches
   FOR EACH ROW EXECUTE FUNCTION update_updated_at();
 
--- One roster per branch per week.
+-- Branch labels in use before this table existed become branches, so staff and
+-- rosters carried over from an older version still belong somewhere. Labels
+-- that differ only in capitalisation or spacing are one branch, spelt the way
+-- most rows spell it.
+WITH labels AS (
+  SELECT branch AS label, COUNT(*) AS uses
+  FROM (SELECT branch FROM staff UNION ALL SELECT branch FROM rosters) used
+  WHERE btrim(branch) <> ''
+  GROUP BY branch
+)
+INSERT INTO branches (code, name)
+SELECT DISTINCT ON (lower(btrim(label))) btrim(label), btrim(label)
+FROM labels
+ORDER BY lower(btrim(label)), uses DESC, label;
+
+UPDATE staff SET branch = branches.code
+FROM branches
+WHERE lower(btrim(staff.branch)) = lower(branches.code) AND staff.branch <> branches.code;
+
+UPDATE rosters SET branch = branches.code
+FROM branches
+WHERE lower(btrim(rosters.branch)) = lower(branches.code) AND rosters.branch <> branches.code;
+
+-- One roster per branch per week. An older version could create a second
+-- roster for the same week: its shifts are moved onto the first one, then the
+-- emptied duplicate is removed. (Two shifts that then fall on the same person
+-- and day are settled by a later migration.)
+UPDATE roster_shifts shift
+SET roster_id = first_roster.id
+FROM rosters duplicate
+JOIN rosters first_roster
+  ON first_roster.week_start_date = duplicate.week_start_date
+ AND first_roster.branch = duplicate.branch
+ AND (first_roster.created_at, first_roster.id) < (duplicate.created_at, duplicate.id)
+WHERE shift.roster_id = duplicate.id
+  AND NOT EXISTS (
+    SELECT 1 FROM rosters earlier
+    WHERE earlier.week_start_date = first_roster.week_start_date
+      AND earlier.branch = first_roster.branch
+      AND (earlier.created_at, earlier.id) < (first_roster.created_at, first_roster.id)
+  );
+
+DELETE FROM rosters duplicate
+USING rosters first_roster
+WHERE first_roster.week_start_date = duplicate.week_start_date
+  AND first_roster.branch = duplicate.branch
+  AND (first_roster.created_at, first_roster.id) < (duplicate.created_at, duplicate.id);
+
 CREATE UNIQUE INDEX IF NOT EXISTS idx_rosters_week_branch_unique ON rosters (week_start_date, branch);
 
 -- ═══════════════════ PRODUCTS ═══════════════════
