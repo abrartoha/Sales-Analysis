@@ -11,6 +11,28 @@ export default defineConfig({
   server: {
     proxy: { "/auth": api, "/api": api },
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        // Libraries change far less often than pages do. Keeping them in chunks of
+        // their own lets the browser reuse them when only application code changes.
+        codeSplitting: {
+          groups: [
+            {
+              name: "react",
+              test: /node_modules[\\/](react|react-dom|react-router|scheduler)[\\/]/,
+              priority: 20,
+            },
+            {
+              name: "charts",
+              test: /node_modules[\\/](recharts|d3-[a-z-]+|victory-vendor)[\\/]/,
+              priority: 10,
+            },
+          ],
+        },
+      },
+    },
+  },
   test: {
     environment: "jsdom",
     include: ["src/**/*.test.{js,jsx}"],
