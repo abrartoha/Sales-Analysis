@@ -1,170 +1,469 @@
-import { useState } from "react";
-import { FileText, Plus, Download, Search } from "lucide-react";
+import { useMemo, useState } from "react";
+import { CheckCircle2, Download, FileText, Pencil, Plus, RotateCcw, Search, Trash2 } from "lucide-react";
+import { apiDelete, apiPost, apiPut } from "../api/client";
+import {
+  Badge,
+  Button,
+  Card,
+  ConfirmDialog,
+  EmptyState,
+  ErrorNote,
+  Modal,
+  PageHeader,
+  SegmentedControl,
+  SelectField,
+  Spinner,
+  StatCard,
+  Table,
+  Td,
+  TextAreaField,
+  TextField,
+  Th,
+  rowClass,
+} from "../components/ui";
+import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
 import { useApiData } from "../hooks/useApiData";
-import { formatCurrency, exportToCSV } from "../utils/helpers";
+import { exportToCSV, formatCurrency, formatDate, localToday } from "../utils/format";
 
-const statusStyles = {
-  paid: "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400",
-  pending: "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400",
-  overdue: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400",
+const STATUS_BADGE = {
+  paid: <Badge tone="green">Paid</Badge>,
+  pending: <Badge tone="yellow">Awaiting payment</Badge>,
+  overdue: <Badge tone="red">Overdue</Badge>,
+  void: <Badge>Void</Badge>,
 };
 
+const iconButton = "p-1.5 rounded text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700";
+
 export default function Invoices() {
-  const { data: invoices } = useApiData("/api/invoices", []);
+  const { canEdit } = useAuth();
+  const toast = useToast();
+  const [status, setStatus] = useState("all");
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState("all");
-  const [showCreate, setShowCreate] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [confirm, setConfirm] = useState(null);
+  const [busy, setBusy] = useState(false);
 
-  const filtered = invoices
-    .filter((inv) => filter === "all" || inv.status === filter)
-    .filter(
-      (inv) =>
-        inv.supplier.toLowerCase().includes(search.toLowerCase()) ||
-        inv.id.toLowerCase().includes(search.toLowerCase()),
-    );
+  const { data, error, refetch } = useApiData("/api/invoices", null);
+  const { data: categories } = useApiData("/api/invoices/categories", []);
 
-  const totalPending = invoices.filter((i) => i.status === "pending").reduce((sum, i) => sum + i.amount, 0);
-  const totalOverdue = invoices.filter((i) => i.status === "overdue").reduce((sum, i) => sum + i.amount, 0);
+  const invoices = useMemo(() => data?.invoices ?? [], [data]);
+  const visible = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return invoices
+      .filter((invoice) => status === "all" || invoice.status === status)
+      .filter(
+        (invoice) =>
+          !term ||
+          `${invoice.supplier} ${invoice.invoiceNumber} ${invoice.description}`.toLowerCase().includes(term),
+      );
+  }, [invoices, status, search]);
+  const count = (key) => invoices.filter((invoice) => invoice.status === key).length;
+
+  async function run(action, message) {
+    setBusy(true);
+    try {
+      await action();
+      toast.success(message);
+      setConfirm(null);
+      refetch();
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const CONFIRMATIONS = {
+    pay: (invoice) => ({
+      title: "Mark as paid?",
+      message: `${formatCurrency(invoice.amount)} to ${invoice.supplier} will be recorded as an expense dated today.`,
+      label: "Mark as paid",
+      action: () =>
+        run(
+          () => apiPost(`/api/invoices/${invoice.id}/pay`, {}),
+          `${invoice.invoiceNumber} marked as paid and posted to the ledger.`,
+        ),
+    }),
+    reopen: (invoice) => ({
+      title: "Reopen this invoice?",
+      message: "It goes back to awaiting payment and its expense is removed from the ledger.",
+      label: "Reopen",
+      action: () =>
+        run(() => apiPost(`/api/invoices/${invoice.id}/reopen`), `${invoice.invoiceNumber} reopened.`),
+    }),
+    remove: (invoice) => ({
+      title: "Delete this invoice?",
+      message: `${invoice.invoiceNumber} from ${invoice.supplier} will be removed, along with any expense it posted.`,
+      label: "Delete",
+      danger: true,
+      action: () => run(() => apiDelete(`/api/invoices/${invoice.id}`), `${invoice.invoiceNumber} deleted.`),
+    }),
+  };
+  const pending = confirm && CONFIRMATIONS[confirm.kind](confirm.invoice);
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Invoices & Billing</h1>
-          <p className="text-sm text-gray-500 dark:text-slate-400">Track supplier invoices and payments</p>
-        </div>
-        <div className="flex gap-3">
-          <button
-            onClick={() => exportToCSV(invoices, "invoices")}
-            className="flex items-center px-4 py-2 bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-slate-300 rounded-lg text-sm hover:bg-gray-200"
-          >
-            <Download size={16} className="mr-2" /> Export
-          </button>
-          <button
-            onClick={() => setShowCreate(!showCreate)}
-            className="flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700"
-          >
-            <Plus size={16} className="mr-2" /> New Invoice
-          </button>
-        </div>
+      <PageHeader
+        title="Supplier Invoices"
+        subtitle="Bills to pay. Paying one records the expense in your profit and loss."
+      >
+        <Button
+          variant="secondary"
+          icon={Download}
+          disabled={!visible.length}
+          onClick={() =>
+            exportToCSV(
+              visible.map((invoice) => ({
+                "Invoice number": invoice.invoiceNumber,
+                Supplier: invoice.supplier,
+                Description: invoice.description,
+                Category: invoice.categoryLabel,
+                Amount: invoice.amount,
+                "GST included": invoice.gstAmount,
+                "Issue date": invoice.issueDate,
+                "Due date": invoice.dueDate,
+                Status: invoice.status,
+                "Paid on": invoice.paidOn ?? "",
+              })),
+              `supplier-invoices_${localToday()}`,
+            )
+          }
+        >
+          Export CSV
+        </Button>
+        {canEdit && (
+          <Button icon={Plus} onClick={() => setEditing({})}>
+            Add invoice
+          </Button>
+        )}
+      </PageHeader>
+
+      <ErrorNote message={error} onRetry={refetch} />
+
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCard
+          label="Awaiting payment"
+          value={formatCurrency(data?.summary.pendingAmount)}
+          hint={`${data?.summary.pendingCount ?? 0} invoices`}
+        />
+        <StatCard
+          label="Overdue"
+          value={formatCurrency(data?.summary.overdueAmount)}
+          hint={`${data?.summary.overdueCount ?? 0} invoices`}
+        />
+        <StatCard label="Due in the next 7 days" value={formatCurrency(data?.summary.dueNext7Days)} />
+        <StatCard label="Paid this month" value={formatCurrency(data?.summary.paidThisMonth)} />
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border border-gray-200 dark:border-slate-700">
-          <p className="text-xs text-gray-500 uppercase font-medium">Total Invoices</p>
-          <p className="text-xl font-bold text-gray-900 dark:text-white mt-1">{invoices.length}</p>
-        </div>
-        <div className="bg-yellow-50 dark:bg-yellow-900/20 p-4 rounded-xl border border-yellow-200 dark:border-yellow-800">
-          <p className="text-xs text-yellow-600 uppercase font-medium">Pending</p>
-          <p className="text-xl font-bold text-yellow-700">{formatCurrency(totalPending)}</p>
-        </div>
-        <div className="bg-red-50 dark:bg-red-900/20 p-4 rounded-xl border border-red-200 dark:border-red-800">
-          <p className="text-xs text-red-600 uppercase font-medium">Overdue</p>
-          <p className="text-xl font-bold text-red-700">{formatCurrency(totalOverdue)}</p>
-        </div>
-      </div>
-
-      {showCreate && (
-        <div className="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-gray-200 dark:border-slate-700">
-          <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-4">Create New Invoice</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {[
-              ["Supplier", "text", "Supplier name"],
-              ["Amount", "number", "0.00"],
-              ["Items", "text", "Item description"],
-              ["Due Date", "date", ""],
-            ].map(([label, type, placeholder]) => (
-              <div key={label}>
-                <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
-                  {label}
-                </label>
-                <input
-                  type={type}
-                  placeholder={placeholder}
-                  className="w-full px-3 py-2 border border-gray-200 dark:border-slate-700 rounded-lg text-sm bg-white dark:bg-slate-700 text-gray-800 dark:text-white"
-                />
-              </div>
-            ))}
-          </div>
-          <div className="mt-4 flex gap-3">
-            <button className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700">
-              Save Invoice
-            </button>
-            <button
-              onClick={() => setShowCreate(false)}
-              className="px-4 py-2 bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-slate-300 rounded-lg text-sm"
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
-      )}
-
-      <div className="flex flex-col sm:flex-row flex-wrap gap-3">
-        <div className="flex items-center bg-white dark:bg-slate-800 rounded-lg px-3 py-2 border border-gray-200 dark:border-slate-700 w-full sm:w-auto">
+      <div className="flex flex-wrap items-center gap-3">
+        <SegmentedControl
+          label="Status"
+          value={status}
+          onChange={setStatus}
+          options={[
+            { value: "all", label: "All", count: invoices.length },
+            { value: "pending", label: "Awaiting payment", count: count("pending") },
+            { value: "overdue", label: "Overdue", count: count("overdue") },
+            { value: "paid", label: "Paid", count: count("paid") },
+          ]}
+        />
+        <label className="flex items-center bg-white dark:bg-slate-800 rounded-lg px-3 py-2 border border-gray-200 dark:border-slate-700 w-full sm:w-72">
           <Search size={16} className="text-gray-400 mr-2 shrink-0" />
           <input
-            type="text"
+            type="search"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search invoices..."
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Supplier or invoice number"
+            aria-label="Search invoices"
             className="bg-transparent border-none outline-none text-sm flex-1 min-w-0 text-gray-800 dark:text-white"
           />
-        </div>
-        <div className="flex bg-gray-100 dark:bg-slate-700 rounded-lg p-1 overflow-x-auto">
-          {["all", "paid", "pending", "overdue"].map((f) => (
-            <button
-              key={f}
-              onClick={() => setFilter(f)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors capitalize ${filter === f ? "bg-white dark:bg-slate-600 text-gray-900 dark:text-white shadow-sm" : "text-gray-600 dark:text-slate-400"}`}
-            >
-              {f}
-            </button>
-          ))}
-        </div>
+        </label>
       </div>
 
-      <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-gray-200 dark:border-slate-700 overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+      <Card padded={false}>
+        {!data ? (
+          <Spinner label="Loading invoices" />
+        ) : visible.length === 0 ? (
+          <EmptyState
+            icon={FileText}
+            title="No invoices match"
+            message={
+              invoices.length
+                ? "Change the filter or clear the search."
+                : "Add a supplier invoice to track what you owe."
+            }
+          />
+        ) : (
+          <Table>
             <thead>
-              <tr className="bg-gray-50 dark:bg-slate-700 border-b border-gray-200 dark:border-slate-600">
-                {["Invoice", "Supplier", "Items", "Date", "Amount", "Status"].map((h, i) => (
-                  <th
-                    key={h}
-                    className={`py-3 px-4 font-medium text-gray-500 ${i >= 4 ? "text-right" : "text-left"} ${h === "Status" ? "text-center" : ""}`}
-                  >
-                    {h}
-                  </th>
-                ))}
+              <tr>
+                <Th>Invoice</Th>
+                <Th>Supplier</Th>
+                <Th>Category</Th>
+                <Th>Issued</Th>
+                <Th>Due</Th>
+                <Th align="right">Amount</Th>
+                <Th>Status</Th>
+                {canEdit && <Th align="right">Actions</Th>}
               </tr>
             </thead>
             <tbody>
-              {filtered.map((inv) => (
-                <tr
-                  key={inv.id}
-                  className="border-b border-gray-100 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700/50"
-                >
-                  <td className="py-3 px-4 font-medium text-gray-900 dark:text-white">{inv.id}</td>
-                  <td className="py-3 px-4 text-gray-700 dark:text-slate-300">{inv.supplier}</td>
-                  <td className="py-3 px-4 text-gray-500 dark:text-slate-400 text-xs">{inv.items}</td>
-                  <td className="py-3 px-4 text-gray-500 dark:text-slate-400">{inv.date}</td>
-                  <td className="py-3 px-4 text-right font-medium text-gray-900 dark:text-white">
-                    {formatCurrency(inv.amount)}
-                  </td>
-                  <td className="py-3 px-4 text-center">
-                    <span
-                      className={`px-2 py-1 rounded text-xs font-medium capitalize ${statusStyles[inv.status]}`}
-                    >
-                      {inv.status}
-                    </span>
-                  </td>
+              {visible.slice(0, 200).map((invoice) => (
+                <tr key={invoice.id} className={rowClass}>
+                  <Td className="font-mono text-xs font-semibold text-gray-900 dark:text-white">
+                    {invoice.invoiceNumber}
+                  </Td>
+                  <Td>
+                    <span className="text-gray-900 dark:text-white">{invoice.supplier}</span>
+                    {invoice.description && (
+                      <span className="block text-xs text-gray-400 truncate max-w-xs">
+                        {invoice.description}
+                      </span>
+                    )}
+                    {invoice.notes && (
+                      <span className="block text-xs text-amber-600 dark:text-amber-400 max-w-xs">
+                        {invoice.notes}
+                      </span>
+                    )}
+                  </Td>
+                  <Td>{invoice.categoryLabel}</Td>
+                  <Td className="whitespace-nowrap">{formatDate(invoice.issueDate)}</Td>
+                  <Td className="whitespace-nowrap">{formatDate(invoice.dueDate)}</Td>
+                  <Td align="right" className="font-semibold text-gray-900 dark:text-white">
+                    {formatCurrency(invoice.amount)}
+                    {invoice.gstAmount > 0 && (
+                      <span className="block text-xs font-normal text-gray-400">
+                        incl. {formatCurrency(invoice.gstAmount)} GST
+                      </span>
+                    )}
+                  </Td>
+                  <Td>
+                    {STATUS_BADGE[invoice.status]}
+                    {invoice.paidOn && (
+                      <span className="block text-xs text-gray-400 mt-0.5">{formatDate(invoice.paidOn)}</span>
+                    )}
+                  </Td>
+                  {canEdit && (
+                    <Td align="right" className="whitespace-nowrap">
+                      {invoice.status === "paid" ? (
+                        <button
+                          type="button"
+                          title="Reopen"
+                          aria-label={`Reopen ${invoice.invoiceNumber}`}
+                          onClick={() => setConfirm({ kind: "reopen", invoice })}
+                          className={`${iconButton} hover:text-amber-600`}
+                        >
+                          <RotateCcw size={15} />
+                        </button>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            title="Mark as paid"
+                            aria-label={`Mark ${invoice.invoiceNumber} as paid`}
+                            onClick={() => setConfirm({ kind: "pay", invoice })}
+                            className={`${iconButton} hover:text-green-600`}
+                          >
+                            <CheckCircle2 size={15} />
+                          </button>
+                          <button
+                            type="button"
+                            title="Edit"
+                            aria-label={`Edit ${invoice.invoiceNumber}`}
+                            onClick={() => setEditing(invoice)}
+                            className={`${iconButton} hover:text-blue-600`}
+                          >
+                            <Pencil size={15} />
+                          </button>
+                        </>
+                      )}
+                      <button
+                        type="button"
+                        title="Delete"
+                        aria-label={`Delete ${invoice.invoiceNumber}`}
+                        onClick={() => setConfirm({ kind: "remove", invoice })}
+                        className={`${iconButton} hover:text-red-600`}
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </Td>
+                  )}
                 </tr>
               ))}
             </tbody>
-          </table>
-        </div>
-      </div>
+          </Table>
+        )}
+        {visible.length > 200 && (
+          <p className="px-5 py-3 text-xs text-gray-400 border-t border-gray-100 dark:border-slate-700">
+            Showing the 200 most recent of {visible.length}. Search or filter to narrow the list.
+          </p>
+        )}
+      </Card>
+
+      {editing && (
+        <InvoiceForm
+          invoice={editing}
+          categories={categories}
+          onClose={() => setEditing(null)}
+          onSaved={(saved) => {
+            toast.success(`Invoice ${saved.invoiceNumber} saved.`);
+            setEditing(null);
+            refetch();
+          }}
+        />
+      )}
+      <ConfirmDialog
+        open={Boolean(pending)}
+        title={pending?.title}
+        message={pending?.message}
+        confirmLabel={pending?.label}
+        danger={pending?.danger}
+        busy={busy}
+        onConfirm={pending?.action}
+        onCancel={() => setConfirm(null)}
+      />
     </div>
+  );
+}
+
+function InvoiceForm({ invoice, categories, onClose, onSaved }) {
+  const isNew = !invoice.id;
+  const [form, setForm] = useState({
+    supplier: invoice.supplier ?? "",
+    invoiceNumber: invoice.invoiceNumber ?? "",
+    description: invoice.description ?? "",
+    category: invoice.category ?? "cogs",
+    subcategory: invoice.subcategory ?? "food-ingredients",
+    amount: invoice.amount ? String(invoice.amount) : "",
+    gstIncluded: invoice.gstIncluded ?? true,
+    issueDate: invoice.issueDate ?? localToday(),
+    dueDate: invoice.dueDate ?? "",
+    notes: invoice.notes ?? "",
+  });
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const set = (key) => (event) =>
+    setForm((current) => ({
+      ...current,
+      [key]: event.target.type === "checkbox" ? event.target.checked : event.target.value,
+    }));
+
+  const subcategories = categories.find((category) => category.key === form.category)?.subcategories ?? [];
+
+  function changeCategory(event) {
+    const next = categories.find((category) => category.key === event.target.value);
+    setForm((current) => ({
+      ...current,
+      category: event.target.value,
+      subcategory: next?.subcategories[0]?.key ?? "",
+    }));
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    const body = {
+      supplier: form.supplier.trim(),
+      invoiceNumber: form.invoiceNumber.trim() || null,
+      description: form.description.trim() || null,
+      category: form.category,
+      subcategory: form.subcategory,
+      amount: Number(form.amount),
+      gstIncluded: form.gstIncluded,
+      issueDate: form.issueDate || undefined,
+      dueDate: form.dueDate || undefined,
+      notes: form.notes.trim() || null,
+    };
+    try {
+      onSaved(
+        isNew ? await apiPost("/api/invoices", body) : await apiPut(`/api/invoices/${invoice.id}`, body),
+      );
+    } catch (err) {
+      setError(err.details?.map((detail) => detail.message).join(" ") || err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Modal open title={isNew ? "Add a supplier invoice" : `Edit ${invoice.invoiceNumber}`} onClose={onClose}>
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <ErrorNote message={error} />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <TextField
+            label="Supplier"
+            value={form.supplier}
+            onChange={set("supplier")}
+            required
+            maxLength={200}
+          />
+          <TextField
+            label="Invoice number"
+            value={form.invoiceNumber}
+            onChange={set("invoiceNumber")}
+            maxLength={40}
+            hint="Leave blank to have one assigned"
+          />
+          <SelectField label="Expense category" value={form.category} onChange={changeCategory}>
+            {categories.map((category) => (
+              <option key={category.key} value={category.key}>
+                {category.label}
+              </option>
+            ))}
+          </SelectField>
+          <SelectField label="Type" value={form.subcategory} onChange={set("subcategory")}>
+            {subcategories.map((subcategory) => (
+              <option key={subcategory.key} value={subcategory.key}>
+                {subcategory.label}
+              </option>
+            ))}
+          </SelectField>
+          <TextField
+            label="Amount"
+            type="number"
+            min="0.01"
+            step="0.01"
+            value={form.amount}
+            onChange={set("amount")}
+            required
+          />
+          <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-slate-300 sm:mt-6">
+            <input
+              type="checkbox"
+              checked={form.gstIncluded}
+              onChange={set("gstIncluded")}
+              className="rounded border-gray-300"
+            />
+            Amount includes GST
+          </label>
+          <TextField label="Issue date" type="date" value={form.issueDate} onChange={set("issueDate")} />
+          <TextField
+            label="Due date"
+            type="date"
+            value={form.dueDate}
+            onChange={set("dueDate")}
+            min={form.issueDate}
+            hint="Defaults to 14 days after the issue date"
+          />
+        </div>
+        <TextField
+          label="Description"
+          value={form.description}
+          onChange={set("description")}
+          maxLength={500}
+        />
+        <TextAreaField label="Notes" value={form.notes} onChange={set("notes")} maxLength={1000} rows={2} />
+        <div className="flex justify-end gap-2 pt-2">
+          <Button variant="secondary" onClick={onClose} disabled={saving}>
+            Cancel
+          </Button>
+          <Button type="submit" loading={saving}>
+            {isNew ? "Add invoice" : "Save changes"}
+          </Button>
+        </div>
+      </form>
+    </Modal>
   );
 }
