@@ -11,5 +11,6 @@ export const restoreStaffSession = client.refresh;
 export const staffFetch = client.request;
 export const staffGet = client.get;
 export const staffPost = client.post;
+export const staffPut = client.put;
 export const staffPatch = client.patch;
 export const staffDelete = client.del;

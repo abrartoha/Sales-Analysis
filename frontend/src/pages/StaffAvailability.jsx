@@ -10,7 +10,12 @@ import {
   RefreshCw,
   X,
 } from "lucide-react";
-import { staffGet, staffPost, staffDelete } from "../api/staffClient";
+import { staffGet, staffPost, staffPut, staffDelete } from "../api/staffClient";
+import WeekAvailabilityFields from "../components/WeekAvailabilityFields";
+import { availableDays, weekFormValues, weekProblem } from "../components/weekAvailability";
+import { Badge, Button, ConfirmDialog } from "../components/ui";
+import { useToast } from "../context/ToastContext";
+import { formatDate as formatCalendarDate, formatDateTime } from "../utils/format";
 
 const REASON_LABELS = {
   "annual-leave": "Annual Leave",
@@ -81,9 +86,12 @@ const MONTHS = [
 ];
 
 export default function StaffAvailability() {
+  const toast = useToast();
   const [submissions, setSubmissions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
+  const [cancelling, setCancelling] = useState(null);
+  const [cancelBusy, setCancelBusy] = useState(false);
 
   // Form state
   const [mode, setMode] = useState("range"); // "range" | "individual"
@@ -205,13 +213,17 @@ export default function StaffAvailability() {
     }
   }
 
-  async function handleCancel(id) {
-    if (!confirm("Cancel this submission?")) return;
+  async function confirmCancel() {
+    setCancelBusy(true);
     try {
-      await staffDelete(`/api/staff-portal/availability/${id}`);
+      await staffDelete(`/api/staff-portal/availability/${cancelling.id}`);
+      toast.success("Submission withdrawn.");
+      setCancelling(null);
       await loadSubmissions();
     } catch (err) {
-      alert(err.message);
+      toast.error(err.message);
+    } finally {
+      setCancelBusy(false);
     }
   }
 
@@ -252,6 +264,8 @@ export default function StaffAvailability() {
           {showForm ? "Cancel" : "Add Availability"}
         </button>
       </div>
+
+      <WeeklyRequests />
 
       {/* Submission Form */}
       {showForm && (
@@ -567,8 +581,9 @@ export default function StaffAvailability() {
                 </div>
                 {s.status === "pending" && (
                   <button
-                    onClick={() => handleCancel(s.id)}
-                    title="Cancel submission"
+                    onClick={() => setCancelling(s)}
+                    title="Withdraw submission"
+                    aria-label="Withdraw submission"
                     className="p-1.5 text-gray-300 hover:text-red-500 transition-colors shrink-0"
                   >
                     <Trash2 size={14} />
@@ -579,6 +594,125 @@ export default function StaffAvailability() {
           </ul>
         )}
       </div>
+
+      <ConfirmDialog
+        open={Boolean(cancelling)}
+        title="Withdraw this submission?"
+        message="Your manager will no longer see it as waiting for a decision."
+        confirmLabel="Withdraw"
+        danger
+        busy={cancelBusy}
+        onCancel={() => setCancelling(null)}
+        onConfirm={confirmCancel}
+      />
+    </div>
+  );
+}
+
+/** Weeks the manager has asked about: answer them here, or change an answer until the week begins. */
+function WeeklyRequests() {
+  const toast = useToast();
+  const [requests, setRequests] = useState([]);
+  const [editing, setEditing] = useState(null); // { id, values }
+  const [saving, setSaving] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const data = await staffGet("/api/staff-portal/availability-requests");
+      setRequests(data.requests);
+    } catch {
+      // The rest of the page still works without this section.
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function save(event) {
+    event.preventDefault();
+    const problem = weekProblem(editing.values);
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
+    setSaving(true);
+    try {
+      await staffPut(`/api/staff-portal/availability-requests/${editing.id}`, {
+        availability: editing.values,
+      });
+      toast.success("Availability sent to your manager.");
+      setEditing(null);
+      await load();
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (!requests.length) return null;
+
+  return (
+    <div className="space-y-3">
+      {requests.map((request) => {
+        const answered = request.status === "submitted";
+        const open = editing?.id === request.id;
+        const days = open ? availableDays(editing.values) : 0;
+        return (
+          <div
+            key={request.id}
+            className={`rounded-xl border shadow-sm bg-white ${answered ? "border-gray-200" : "border-amber-300"}`}
+          >
+            <div className="flex flex-wrap items-center gap-3 px-5 py-4">
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold text-gray-900">
+                  Which days can you work in the week of{" "}
+                  {formatCalendarDate(request.requestedWeek, { day: "numeric", month: "long" })}?
+                </p>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  {answered
+                    ? `You answered ${formatDateTime(request.submittedAt)}.`
+                    : "Your manager is waiting for your answer to build the roster."}
+                  {!request.open && " This week has started, so answers are closed."}
+                </p>
+              </div>
+              <Badge tone={answered ? "green" : "yellow"}>
+                {answered ? "Answered" : "Needs your answer"}
+              </Badge>
+              {request.open && !open && (
+                <Button
+                  size="sm"
+                  variant={answered ? "secondary" : "primary"}
+                  onClick={() => setEditing({ id: request.id, values: weekFormValues(request.availability) })}
+                >
+                  {answered ? "Change answer" : "Answer now"}
+                </Button>
+              )}
+            </div>
+            {open && (
+              <form onSubmit={save} className="px-5 pb-5 space-y-4 border-t border-gray-100 pt-4">
+                <WeekAvailabilityFields
+                  weekStart={request.requestedWeek}
+                  value={editing.values}
+                  onChange={(values) => setEditing({ ...editing, values })}
+                  disabled={saving}
+                />
+                <div className="flex justify-end gap-2">
+                  <Button variant="secondary" onClick={() => setEditing(null)} disabled={saving}>
+                    Cancel
+                  </Button>
+                  <Button type="submit" loading={saving}>
+                    {days === 0
+                      ? "Send: not available this week"
+                      : `Send (${days} day${days === 1 ? "" : "s"})`}
+                  </Button>
+                </div>
+              </form>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }
