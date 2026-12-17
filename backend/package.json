@@ -2,7 +2,7 @@
   "name": "insightbrew-backend",
   "version": "1.0.0",
   "private": true,
-  "description": "InsightBrew API \u2014 Express and PostgreSQL",
+  "description": "InsightBrew API — Express and PostgreSQL",
   "type": "module",
   "engines": {
     "node": ">=20.19.0"
@@ -11,8 +11,14 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "env:init": "node scripts/init-env.js",
+    "db:create": "node scripts/create-database.js",
     "db:migrate": "node src/db/migrate.js",
-    "lint": "eslint ."
+    "db:seed": "node scripts/seed.js",
+    "db:setup": "node scripts/create-database.js && node src/db/migrate.js && node scripts/seed.js --if-empty",
+    "db:reset": "node scripts/reset-db.js",
+    "user:create": "node scripts/create-user.js",
+    "lint": "eslint .",
+    "test": "node --test"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.22.0",
