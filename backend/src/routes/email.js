@@ -15,7 +15,7 @@ import { query } from "../db/pool.js";
 import { requireAuth } from "../middleware/auth.js";
 import { emailLimiter } from "../middleware/rateLimiters.js";
 import { requiredText, uuid, validate } from "../middleware/validate.js";
-import { badRequest } from "../utils/httpError.js";
+import { badRequest, serviceUnavailable } from "../utils/httpError.js";
 import { escHtml, isEmailConfigured, sendBulkEmail } from "../utils/mailer.js";
 
 const router = Router();
@@ -77,6 +77,11 @@ router.get("/status", (_req, res) => {
 
 router.post("/send", emailLimiter, validate({ body: sendBody }), async (req, res) => {
   const { customerIds, subject, message, senderName } = req.valid.body;
+  if (!isEmailConfigured()) {
+    throw serviceUnavailable(
+      "Email is not set up yet. Add EMAIL_USER and EMAIL_PASS to backend/.env and restart the server.",
+    );
+  }
 
   const { rows } = await query(
     `SELECT id, name, email, marketing_opt_in FROM customers

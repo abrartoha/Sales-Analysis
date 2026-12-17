@@ -72,7 +72,19 @@ const CAMPAIGNS_WITH_RESULTS = `
       AND (c.end_date IS NULL OR o.business_date <= c.end_date)
   ) r ON TRUE`;
 
-function mapCampaign(row) {
+/**
+ * Where a campaign is in its life. An active campaign that has not started
+ * yet is "scheduled", and one whose end date has passed is "completed" even
+ * before the nightly job updates its stored status.
+ */
+function phaseOf(row, reference) {
+  if (row.status !== "active") return row.status;
+  if (row.start_date > reference) return "scheduled";
+  if (row.end_date && row.end_date < reference) return "completed";
+  return "active";
+}
+
+function mapCampaign(row, reference = today()) {
   const revenue = round2(row.revenue ?? 0);
   return {
     id: row.id,
@@ -80,6 +92,7 @@ function mapCampaign(row) {
     platform: row.platform,
     objective: row.objective || "",
     status: row.status,
+    phase: phaseOf(row, reference),
     startDate: row.start_date,
     endDate: row.end_date,
     budget: row.budget,
@@ -121,7 +134,7 @@ router.get("/meta", (_req, res) => {
 
 router.get("/", async (_req, res) => {
   const { rows } = await query(`${CAMPAIGNS_WITH_RESULTS} ORDER BY c.start_date DESC, c.created_at DESC`);
-  const campaigns = rows.map(mapCampaign);
+  const campaigns = rows.map((row) => mapCampaign(row));
   const sum = (key) => campaigns.reduce((total, campaign) => total + (campaign[key] ?? 0), 0);
   const spent = round2(sum("spent"));
   const revenue = round2(sum("revenue"));
@@ -129,7 +142,7 @@ router.get("/", async (_req, res) => {
     asOf: today(),
     campaigns,
     summary: {
-      active: campaigns.filter((campaign) => campaign.status === "active").length,
+      active: campaigns.filter((campaign) => campaign.phase === "active").length,
       totalBudget: round2(sum("budget")),
       totalSpent: spent,
       totalImpressions: sum("impressions"),

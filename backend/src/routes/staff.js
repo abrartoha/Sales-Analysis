@@ -95,8 +95,14 @@ router.get("/inactive", async (_req, res) => {
 });
 
 // GET /api/staff/roles
-router.get("/roles", (_req, res) => {
-  res.json({ roles: VALID_ROLES, employmentTypes: VALID_EMPLOYMENT_TYPES });
+router.get("/roles", async (_req, res) => {
+  const { rows } = await query("SELECT code FROM branches WHERE active ORDER BY name");
+  res.json({
+    roles: VALID_ROLES,
+    employmentTypes: VALID_EMPLOYMENT_TYPES,
+    branches: rows.map((row) => row.code),
+    minimumHourlyRate: NATIONAL_MINIMUM_WAGE,
+  });
 });
 
 // GET /api/staff/meta/penalty-rates

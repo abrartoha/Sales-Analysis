@@ -142,8 +142,9 @@ router.post(
     const { currentPassword, newPassword } = req.valid.body;
     const { rows } = await query("SELECT * FROM users WHERE id = $1 AND is_active", [req.user.id]);
     const user = rows[0];
+    // 400, not 401: the session is fine, so the client must not try to refresh it.
     if (!user || !(await verifyPassword(currentPassword, user.password_hash))) {
-      throw unauthorized("Current password is incorrect.");
+      throw badRequest("Current password is incorrect.");
     }
     if (currentPassword === newPassword)
       throw badRequest("New password must be different from the current one.");
