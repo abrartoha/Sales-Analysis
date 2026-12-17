@@ -94,7 +94,6 @@ router.use(requireAuth);
 const weekQuery = z.object({ week: dateString.optional() });
 
 router.get("/requests", validate({ query: weekQuery }), async (req, res) => {
-  // Default to the most recent week anyone has been asked about.
   let week = req.valid.query.week ? startOfWeek(req.valid.query.week) : null;
   const weeks = await query(
     `SELECT requested_week AS week,
@@ -103,7 +102,13 @@ router.get("/requests", validate({ query: weekQuery }), async (req, res) => {
      FROM availability_requests WHERE status <> 'cancelled'
      GROUP BY requested_week ORDER BY requested_week DESC LIMIT 12`,
   );
-  week ??= weeks.rows[0]?.week ?? addDays(startOfWeek(today()), 7);
+  // With no week named, show the next one to be rostered: the soonest week still open
+  // for answers, else the last one asked about, else simply next week.
+  const reference = today();
+  week ??=
+    weeks.rows.findLast((entry) => entry.week > reference)?.week ??
+    weeks.rows[0]?.week ??
+    addDays(startOfWeek(reference), 7);
 
   // One line per person: their latest request for the week.
   const { rows } = await query(

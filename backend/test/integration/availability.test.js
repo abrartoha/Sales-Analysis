@@ -122,6 +122,24 @@ describe("asking for a week's availability", () => {
     assert.equal((await ask({ staffIds: [randomUUID()] })).status, 404);
   });
 
+  it("opens on the next week to be rostered when no week is named", async () => {
+    const empty = await admin.get("/api/availability/requests");
+    assert.equal(empty.body.week, nextMonday);
+    assert.deepEqual(empty.body.requests, []);
+
+    await ask({ weekStartDate: addDays(nextMonday, 14), staffIds: [mia.id] });
+    await ask({ weekStartDate: nextMonday, staffIds: [sam.id] });
+    await ask({ weekStartDate: addDays(nextMonday, 7), staffIds: [mia.id] });
+
+    const { body } = await admin.get("/api/availability/requests");
+    assert.equal(body.week, nextMonday);
+    assert.equal(body.open, true);
+    assert.deepEqual(
+      body.weeks.map((entry) => entry.week),
+      [addDays(nextMonday, 14), addDays(nextMonday, 7), nextMonday],
+    );
+  });
+
   it("is only for a week that has not started", async () => {
     assert.equal((await ask({ weekStartDate: today() })).status, 400);
     assert.equal((await ask({ weekStartDate: "next week" })).status, 400);
