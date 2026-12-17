@@ -1,217 +1,208 @@
+/**
+ * Dashboard figures.
+ *
+ * Profit-and-loss numbers come from the ledger (`finance_entries`), which holds
+ * every income and expense line including the day's posted sales. Trading
+ * numbers (orders, average order value) come straight from the orders table.
+ *
+ *   GET /api/dashboard/summary       month to date vs the same days last month
+ *   GET /api/dashboard/daily         revenue and costs per day (?from=&to=, default 30 days)
+ *   GET /api/dashboard/weekly        the last seven days
+ *   GET /api/dashboard/monthly       revenue and profit for the last twelve months
+ *   GET /api/dashboard/by-category   this month's income by ledger category
+ *   GET /api/dashboard/top-income    this month's largest income lines
+ */
 import { Router } from "express";
-import { requireAuth } from "../middleware/auth.js";
 import { query } from "../db/pool.js";
+import { requireAuth } from "../middleware/auth.js";
+import { dateRangeQuery, resolveRange, validate } from "../middleware/validate.js";
+import {
+  addDays,
+  addMonths,
+  eachDay,
+  formatDate,
+  startOfMonth,
+  today,
+  weekdayShort,
+} from "../utils/dates.js";
+import { percentChange, percentOf, round1, round2 } from "../utils/money.js";
 
 const router = Router();
 router.use(requireAuth);
 
-function fmtDate(d) { return d instanceof Date ? d.toISOString().slice(0, 10) : d; }
+const CATEGORY_LABELS = {
+  "sales-revenue": "In-store sales",
+  "delivery-platform": "Delivery & online",
+  catering: "Catering",
+  "gift-cards-vouchers": "Gift cards",
+  "loyalty-program": "Loyalty",
+  "other-income": "Other",
+};
 
-// GET /api/dashboard/summary — top-level metrics
+const SUBCATEGORY_LABELS = {
+  "coffee-hot-drinks": "Coffee & Hot Drinks",
+  "food-meals": "Food & Bakery",
+  "cold-drinks-smoothies": "Cold Drinks",
+  merchandise: "Retail & Merchandise",
+  "uber-eats": "Uber Eats",
+  doordash: "DoorDash",
+  menulog: "Menulog",
+  "own-delivery": "Online Orders",
+  "corporate-catering": "Corporate Catering",
+  "event-catering": "Event Catering",
+  "other-sales": "Other Sales",
+};
+
+const CATEGORY_COLORS = ["#3B82F6", "#8B5CF6", "#F59E0B", "#10B981", "#EF4444", "#EC4899"];
+
+const titleCase = (key) => key.replace(/-/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+
+/** Income and expense totals for a date range. */
+async function ledgerTotals(from, to) {
+  const { rows } = await query(
+    `SELECT COALESCE(SUM(amount) FILTER (WHERE type = 'income'), 0)::float8 AS income,
+            COALESCE(SUM(amount) FILTER (WHERE type = 'expense'), 0)::float8 AS expenses
+     FROM finance_entries WHERE active AND date BETWEEN $1 AND $2`,
+    [from, to],
+  );
+  const { income, expenses } = rows[0];
+  return { income, expenses, profit: income - expenses, margin: percentOf(income - expenses, income) };
+}
+
 router.get("/summary", async (_req, res) => {
-  try {
-    const today = new Date().toISOString().slice(0, 10);
-    const monthStart = today.slice(0, 8) + "01";
-    const lastMonthEnd = new Date(new Date().getFullYear(), new Date().getMonth(), 0).toISOString().slice(0, 10);
-    const lastMonthStart = lastMonthEnd.slice(0, 8) + "01";
+  const reference = today();
+  const monthStart = startOfMonth(reference);
+  // Compare like with like: the same number of days into last month.
+  const lastMonthStart = addMonths(monthStart, -1);
+  const lastMonthSameDay = addMonths(reference, -1);
 
-    // This month totals
-    const { rows: thisMonth } = await query(`
-      SELECT type, SUM(amount) AS total, COUNT(*) AS entries FROM finance_entries
-      WHERE active = TRUE AND date >= $1 AND date <= $2 GROUP BY type`, [monthStart, today]);
+  const [current, previous, todayLedger, trading, counts] = await Promise.all([
+    ledgerTotals(monthStart, reference),
+    ledgerTotals(lastMonthStart, lastMonthSameDay),
+    ledgerTotals(reference, reference),
+    query(
+      `SELECT COUNT(*) FILTER (WHERE business_date = $1)::int AS orders_today,
+              COALESCE(SUM(total) FILTER (WHERE business_date = $1), 0)::float8 AS sales_today,
+              COUNT(*) FILTER (WHERE business_date >= $2)::int AS orders_month,
+              COALESCE(SUM(total) FILTER (WHERE business_date >= $2), 0)::float8 AS sales_month,
+              COUNT(*) FILTER (WHERE business_date BETWEEN $3 AND $4)::int AS orders_last_month
+       FROM orders WHERE status = 'completed' AND business_date BETWEEN $3 AND $1`,
+      [reference, monthStart, lastMonthStart, lastMonthSameDay],
+    ),
+    query(
+      `SELECT (SELECT COUNT(*) FROM customers WHERE active)::int AS customers,
+              (SELECT COUNT(*) FROM staff WHERE active = TRUE)::int AS staff,
+              (SELECT COUNT(*) FROM inventory_items
+                 WHERE active AND min_stock > 0 AND current_stock <= min_stock)::int AS low_stock`,
+    ),
+  ]);
 
-    // Last month totals
-    const { rows: lastMonth } = await query(`
-      SELECT type, SUM(amount) AS total FROM finance_entries
-      WHERE active = TRUE AND date >= $1 AND date <= $2 GROUP BY type`, [lastMonthStart, lastMonthEnd]);
-
-    // Today's income
-    const { rows: todayRows } = await query(
-      "SELECT SUM(amount) AS total, COUNT(*) AS entries FROM finance_entries WHERE active = TRUE AND type = 'income' AND date = $1", [today]
-    );
-
-    const tmIncome = parseFloat(thisMonth.find((r) => r.type === "income")?.total || 0);
-    const tmExpense = parseFloat(thisMonth.find((r) => r.type === "expense")?.total || 0);
-    const lmIncome = parseFloat(lastMonth.find((r) => r.type === "income")?.total || 0);
-    const lmExpense = parseFloat(lastMonth.find((r) => r.type === "expense")?.total || 0);
-
-    const incomeChange = lmIncome > 0 ? Math.round(((tmIncome - lmIncome) / lmIncome) * 100) : 0;
-    const expenseChange = lmExpense > 0 ? Math.round(((tmExpense - lmExpense) / lmExpense) * 100) : 0;
-    const profit = tmIncome - tmExpense;
-    const lmProfit = lmIncome - lmExpense;
-    const profitChange = lmProfit > 0 ? Math.round(((profit - lmProfit) / lmProfit) * 100) : 0;
-    const margin = tmIncome > 0 ? Math.round(((tmIncome - tmExpense) / tmIncome) * 1000) / 10 : 0;
-    const lmMargin = lmIncome > 0 ? Math.round(((lmIncome - lmExpense) / lmIncome) * 1000) / 10 : 0;
-
-    // Customer + staff counts
-    const { rows: custCount } = await query("SELECT COUNT(*) AS c FROM customers WHERE active = TRUE");
-    const { rows: staffCount } = await query("SELECT COUNT(*) AS c FROM staff WHERE active = TRUE");
-
-    // Low stock count
-    const { rows: invItems } = await query("SELECT current_stock, min_stock FROM inventory_items WHERE active = TRUE");
-    const lowStock = invItems.filter((i) => parseFloat(i.min_stock) > 0 && parseFloat(i.current_stock) <= parseFloat(i.min_stock)).length;
-
-    res.json({
-      todayRevenue: parseFloat(todayRows[0].total || 0),
-      todayEntries: parseInt(todayRows[0].entries || 0),
-      monthRevenue: Math.round(tmIncome * 100) / 100,
-      monthExpenses: Math.round(tmExpense * 100) / 100,
-      monthProfit: Math.round(profit * 100) / 100,
-      profitMargin: margin,
-      incomeChange, expenseChange, profitChange,
-      marginChange: Math.round((margin - lmMargin) * 10) / 10,
-      customers: parseInt(custCount[0].c),
-      staffCount: parseInt(staffCount[0].c),
-      lowStockItems: lowStock,
-    });
-  } catch (err) { console.error(err.message); res.status(500).json({ error: "Internal server error." }); }
+  const sales = trading.rows[0];
+  res.json({
+    asOf: reference,
+    todayRevenue: round2(todayLedger.income),
+    todayOrders: sales.orders_today,
+    monthRevenue: round2(current.income),
+    monthExpenses: round2(current.expenses),
+    monthProfit: round2(current.profit),
+    profitMargin: current.margin,
+    incomeChange: percentChange(current.income, previous.income) ?? 0,
+    expenseChange: percentChange(current.expenses, previous.expenses) ?? 0,
+    profitChange: previous.profit > 0 ? percentChange(current.profit, previous.profit) : 0,
+    marginChange: previous.income > 0 ? round1(current.margin - previous.margin) : 0,
+    monthOrders: sales.orders_month,
+    ordersChange: percentChange(sales.orders_month, sales.orders_last_month) ?? 0,
+    avgOrderValue: sales.orders_month ? round2(sales.sales_month / sales.orders_month) : 0,
+    customers: counts.rows[0].customers,
+    staffCount: counts.rows[0].staff,
+    lowStockItems: counts.rows[0].low_stock,
+  });
 });
 
-// GET /api/dashboard/daily?from=...&to=... — daily revenue + expenses
-router.get("/daily", async (req, res) => {
-  try {
-    const to = req.query.to || new Date().toISOString().slice(0, 10);
-    const from = req.query.from || (() => { const d = new Date(); d.setDate(d.getDate() - 30); return d.toISOString().slice(0, 10); })();
+/** Revenue and costs for each day in a range, with empty days filled in. */
+async function dailySeries(from, to) {
+  const { rows } = await query(
+    `SELECT date,
+            COALESCE(SUM(amount) FILTER (WHERE type = 'income'), 0)::float8 AS revenue,
+            COALESCE(SUM(amount) FILTER (WHERE type = 'expense'), 0)::float8 AS costs
+     FROM finance_entries WHERE active AND date BETWEEN $1 AND $2
+     GROUP BY date`,
+    [from, to],
+  );
+  const byDate = new Map(rows.map((row) => [row.date, row]));
+  return eachDay(from, to).map((date) => ({
+    date,
+    day: weekdayShort(date),
+    revenue: round2(byDate.get(date)?.revenue ?? 0),
+    costs: round2(byDate.get(date)?.costs ?? 0),
+  }));
+}
 
-    const { rows } = await query(`
-      SELECT date, type, SUM(amount) AS total FROM finance_entries
-      WHERE active = TRUE AND date >= $1 AND date <= $2
-      GROUP BY date, type ORDER BY date`, [from, to]);
-
-    const dayMap = {};
-    for (const r of rows) {
-      const d = fmtDate(r.date);
-      if (!dayMap[d]) dayMap[d] = { date: d, revenue: 0, costs: 0 };
-      if (r.type === "income") dayMap[d].revenue = parseFloat(r.total);
-      else dayMap[d].costs = parseFloat(r.total);
-    }
-
-    // Fill gaps with zero
-    const result = [];
-    const cur = new Date(from + "T12:00:00");
-    const end = new Date(to + "T12:00:00");
-    while (cur <= end) {
-      const d = cur.toISOString().slice(0, 10);
-      result.push(dayMap[d] || { date: d, revenue: 0, costs: 0 });
-      cur.setDate(cur.getDate() + 1);
-    }
-
-    res.json(result);
-  } catch (err) { console.error(err.message); res.status(500).json({ error: "Internal server error." }); }
+router.get("/daily", validate({ query: dateRangeQuery }), async (req, res) => {
+  const { from, to } = resolveRange(req.valid.query);
+  res.json(await dailySeries(from, to));
 });
 
-// GET /api/dashboard/weekly — last 7 days by day name
 router.get("/weekly", async (_req, res) => {
-  try {
-    const days = [];
-    for (let i = 6; i >= 0; i--) {
-      const d = new Date(); d.setDate(d.getDate() - i);
-      days.push(d.toISOString().slice(0, 10));
-    }
-
-    const { rows } = await query(`
-      SELECT date, type, SUM(amount) AS total FROM finance_entries
-      WHERE active = TRUE AND date >= $1 AND date <= $2
-      GROUP BY date, type`, [days[0], days[6]]);
-
-    const dayMap = {};
-    for (const r of rows) {
-      const d = fmtDate(r.date);
-      if (!dayMap[d]) dayMap[d] = { revenue: 0, costs: 0 };
-      if (r.type === "income") dayMap[d].revenue = parseFloat(r.total);
-      else dayMap[d].costs = parseFloat(r.total);
-    }
-
-    const result = days.map((d) => ({
-      day: new Date(d + "T12:00:00").toLocaleDateString("en-AU", { weekday: "short" }),
-      date: d,
-      revenue: dayMap[d]?.revenue || 0,
-      costs: dayMap[d]?.costs || 0,
-    }));
-
-    res.json(result);
-  } catch (err) { console.error(err.message); res.status(500).json({ error: "Internal server error." }); }
+  const reference = today();
+  res.json(await dailySeries(addDays(reference, -6), reference));
 });
 
-// GET /api/dashboard/monthly — monthly totals for the year
 router.get("/monthly", async (_req, res) => {
-  try {
-    const year = new Date().getFullYear();
-    const { rows } = await query(`
-      SELECT to_char(date, 'YYYY-MM') AS month, type, SUM(amount) AS total
-      FROM finance_entries WHERE active = TRUE AND EXTRACT(YEAR FROM date) = $1
-      GROUP BY to_char(date, 'YYYY-MM'), type ORDER BY month`, [year]);
-
-    const monthMap = {};
-    for (const r of rows) {
-      if (!monthMap[r.month]) monthMap[r.month] = { revenue: 0, expenses: 0 };
-      if (r.type === "income") monthMap[r.month].revenue = parseFloat(r.total);
-      else monthMap[r.month].expenses = parseFloat(r.total);
-    }
-
-    const result = Object.entries(monthMap)
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([key, v]) => {
-        const [y, m] = key.split("-");
-        return {
-          month: new Date(parseInt(y), parseInt(m) - 1).toLocaleDateString("en-AU", { month: "short" }),
-          revenue: Math.round(v.revenue * 100) / 100,
-          profit: Math.round((v.revenue - v.expenses) * 100) / 100,
-        };
-      });
-
-    res.json(result);
-  } catch (err) { console.error(err.message); res.status(500).json({ error: "Internal server error." }); }
+  const reference = today();
+  const firstMonth = addMonths(startOfMonth(reference), -11);
+  const { rows } = await query(
+    `SELECT date_trunc('month', date)::date AS month,
+            COALESCE(SUM(amount) FILTER (WHERE type = 'income'), 0)::float8 AS revenue,
+            COALESCE(SUM(amount) FILTER (WHERE type = 'expense'), 0)::float8 AS expenses
+     FROM finance_entries WHERE active AND date BETWEEN $1 AND $2
+     GROUP BY 1 ORDER BY 1`,
+    [firstMonth, reference],
+  );
+  res.json(
+    rows.map((row) => ({
+      key: row.month.slice(0, 7),
+      month: formatDate(row.month, { month: "short" }),
+      label: formatDate(row.month, { month: "short", year: "2-digit" }),
+      revenue: round2(row.revenue),
+      expenses: round2(row.expenses),
+      profit: round2(row.revenue - row.expenses),
+    })),
+  );
 });
 
-// GET /api/dashboard/by-category — income breakdown by category
-router.get("/by-category", async (req, res) => {
-  try {
-    const monthStart = new Date().toISOString().slice(0, 8) + "01";
-    const today = new Date().toISOString().slice(0, 10);
-
-    const { rows } = await query(`
-      SELECT category, SUM(amount) AS total FROM finance_entries
-      WHERE active = TRUE AND type = 'income' AND date >= $1 AND date <= $2
-      GROUP BY category ORDER BY total DESC`, [monthStart, today]);
-
-    const COLORS = ["#3B82F6", "#8B5CF6", "#F59E0B", "#10B981", "#EF4444", "#EC4899"];
-    const LABELS = {
-      "sales-revenue": "Sales", "delivery-platform": "Delivery",
-      catering: "Catering", "gift-cards-vouchers": "Gift Cards",
-      "loyalty-program": "Loyalty", "other-income": "Other",
-    };
-
-    res.json(rows.map((r, i) => ({
-      name: LABELS[r.category] || r.category,
-      value: Math.round(parseFloat(r.total) * 100) / 100,
-      color: COLORS[i % COLORS.length],
-    })));
-  } catch (err) { console.error(err.message); res.status(500).json({ error: "Internal server error." }); }
+router.get("/by-category", async (_req, res) => {
+  const reference = today();
+  const { rows } = await query(
+    `SELECT category, SUM(amount)::float8 AS total
+     FROM finance_entries WHERE active AND type = 'income' AND date BETWEEN $1 AND $2
+     GROUP BY category ORDER BY total DESC`,
+    [startOfMonth(reference), reference],
+  );
+  res.json(
+    rows.map((row, index) => ({
+      name: CATEGORY_LABELS[row.category] ?? titleCase(row.category),
+      value: round2(row.total),
+      color: CATEGORY_COLORS[index % CATEGORY_COLORS.length],
+    })),
+  );
 });
 
-// GET /api/dashboard/top-income — top subcategories by revenue
 router.get("/top-income", async (_req, res) => {
-  try {
-    const monthStart = new Date().toISOString().slice(0, 8) + "01";
-    const { rows } = await query(`
-      SELECT subcategory, SUM(amount) AS total, COUNT(*) AS entries
-      FROM finance_entries WHERE active = TRUE AND type = 'income' AND date >= $1
-      GROUP BY subcategory ORDER BY total DESC LIMIT 5`, [monthStart]);
-
-    const LABELS = {
-      "coffee-hot-drinks": "Coffee & Hot Drinks", "food-meals": "Food & Meals",
-      "cold-drinks-smoothies": "Cold Drinks", "uber-eats": "UberEats",
-      "doordash": "DoorDash", merchandise: "Merchandise",
-      "corporate-catering": "Catering", "other-sales": "Other",
-    };
-
-    res.json(rows.map((r) => ({
-      name: LABELS[r.subcategory] || r.subcategory.replace(/-/g, " "),
-      total: Math.round(parseFloat(r.total) * 100) / 100,
-      entries: parseInt(r.entries),
-    })));
-  } catch (err) { console.error(err.message); res.status(500).json({ error: "Internal server error." }); }
+  const reference = today();
+  const { rows } = await query(
+    `SELECT subcategory, SUM(amount)::float8 AS total, COUNT(*)::int AS entries
+     FROM finance_entries WHERE active AND type = 'income' AND date BETWEEN $1 AND $2
+     GROUP BY subcategory ORDER BY total DESC LIMIT 6`,
+    [startOfMonth(reference), reference],
+  );
+  res.json(
+    rows.map((row) => ({
+      name: SUBCATEGORY_LABELS[row.subcategory] ?? titleCase(row.subcategory),
+      total: round2(row.total),
+      entries: row.entries,
+    })),
+  );
 });
 
 export default router;

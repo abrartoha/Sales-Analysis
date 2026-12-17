@@ -1,267 +1,250 @@
+/**
+ * Customers (loyalty members).
+ *
+ *   GET    /api/customers?segment=&search=
+ *   GET    /api/customers/stats        headline numbers and month-on-month growth
+ *   GET    /api/customers/growth       new vs returning members by month
+ *   GET    /api/customers/dormant      regulars who have stopped coming in
+ *   GET    /api/customers/:id
+ *   GET    /api/customers/:id/visits
+ *   POST   /api/customers
+ *   PUT    /api/customers/:id
+ *   DELETE /api/customers/:id          soft delete
+ *   POST   /api/customers/:id/visit    record a visit that did not go through the till
+ */
 import { Router } from "express";
+import { z } from "zod";
+import { query, withTransaction } from "../db/pool.js";
 import { requireAuth } from "../middleware/auth.js";
-import { query } from "../db/pool.js";
+import {
+  dateString,
+  email,
+  idParams,
+  money,
+  optionalText,
+  requiredText,
+  validate,
+} from "../middleware/validate.js";
+import { DORMANT_AFTER_DAYS, SEGMENTS, mapCustomer, recordVisit } from "../services/customerService.js";
+import { addDays, addMonths, formatDate, startOfMonth, today } from "../utils/dates.js";
+import { badRequest, conflict, notFound } from "../utils/httpError.js";
+import { round2 } from "../utils/money.js";
 
 const router = Router();
 router.use(requireAuth);
 
-const VALID_SEGMENTS = ["VIP", "Regular", "Normal", "Low"];
+const listQuery = z.object({
+  segment: z.enum(SEGMENTS).optional(),
+  search: z.string().trim().max(100).optional(),
+});
 
-function mapCustomer(row) {
-  return {
-    id: row.id,
-    name: row.name,
-    email: row.email || "",
-    phone: row.phone || "",
-    visits: row.visits,
-    totalSpent: parseFloat(row.total_spent),
-    lastVisit: row.last_visit ? row.last_visit.toISOString().slice(0, 10) : null,
-    segment: row.segment,
-    favorite: row.favorite || "",
-    notes: row.notes || "",
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  };
+const customerBody = z.object({
+  name: requiredText(200, "Name"),
+  email: email.nullish().or(z.literal("").transform(() => null)),
+  phone: optionalText(30),
+  segment: z.enum(SEGMENTS, `Segment must be one of: ${SEGMENTS.join(", ")}`).optional(),
+  favorite: optionalText(200),
+  notes: optionalText(2000),
+  marketingOptIn: z.boolean().optional(),
+});
+
+const visitBody = z.object({
+  amount: z.coerce.number().pipe(money).default(0),
+  date: dateString.optional(),
+  notes: optionalText(500),
+});
+
+async function assertEmailFree(address, exceptId = null) {
+  if (!address) return;
+  const { rows } = await query(
+    "SELECT 1 FROM customers WHERE lower(email) = $1 AND active AND ($2::uuid IS NULL OR id <> $2)",
+    [address, exceptId],
+  );
+  if (rows.length) throw conflict("A customer with this email already exists.");
 }
 
-// GET /api/customers — list all active customers
-router.get("/", async (req, res) => {
-  try {
-    const { segment, search } = req.query;
-    let sql = "SELECT * FROM customers WHERE active = TRUE";
-    const params = [];
-    if (segment && VALID_SEGMENTS.includes(segment)) {
-      params.push(segment); sql += ` AND segment = $${params.length}`;
-    }
-    if (search) {
-      params.push(`%${search.toLowerCase()}%`);
-      sql += ` AND (lower(name) LIKE $${params.length} OR lower(email) LIKE $${params.length})`;
-    }
-    sql += " ORDER BY total_spent DESC, visits DESC";
-
-    const { rows } = await query(sql, params);
-    res.json(rows.map(mapCustomer));
-  } catch (err) {
-    console.error(err.message);
-    res.status(500).json({ error: "Internal server error." });
+router.get("/", validate({ query: listQuery }), async (req, res) => {
+  const { segment, search } = req.valid.query;
+  const params = [];
+  let sql = "SELECT * FROM customers WHERE active";
+  if (segment) {
+    params.push(segment);
+    sql += ` AND segment = $${params.length}`;
   }
+  if (search) {
+    params.push(`%${search.replace(/[\\%_]/g, "\\$&")}%`);
+    sql += ` AND (name ILIKE $${params.length} OR email ILIKE $${params.length})`;
+  }
+  sql += " ORDER BY total_spent DESC, visits DESC, name";
+  const { rows } = await query(sql, params);
+  res.json(rows.map(mapCustomer));
 });
 
-// GET /api/customers/stats — summary metrics
 router.get("/stats", async (_req, res) => {
-  try {
-    const { rows: all } = await query("SELECT * FROM customers WHERE active = TRUE");
-    const total = all.length;
-    const vip = all.filter((c) => c.segment === "VIP").length;
-    const totalSpent = all.reduce((s, c) => s + parseFloat(c.total_spent), 0);
-    const totalVisits = all.reduce((s, c) => s + c.visits, 0);
-    const avgVisits = total > 0 ? Math.round(totalVisits / total) : 0;
+  const reference = today();
+  const thisMonth = startOfMonth(reference);
+  const lastMonth = addMonths(thisMonth, -1);
+  const dormantBefore = addDays(reference, -DORMANT_AFTER_DAYS);
 
-    // Growth: new customers this month vs last month
-    const now = new Date();
-    const thisMonthStart = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
-    const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1).toISOString().slice(0, 10);
-    const lastMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0).toISOString().slice(0, 10);
-
-    const { rows: thisMonthNew } = await query(
-      "SELECT COUNT(*) AS count FROM customers WHERE active = TRUE AND created_at >= $1", [thisMonthStart]
-    );
-    const { rows: lastMonthNew } = await query(
-      "SELECT COUNT(*) AS count FROM customers WHERE active = TRUE AND created_at >= $1 AND created_at <= $2",
-      [lastMonthStart, lastMonthEnd + "T23:59:59Z"]
-    );
-
-    res.json({
-      totalCustomers: total,
-      vipCustomers: vip,
-      avgVisits,
-      totalCLV: Math.round(totalSpent * 100) / 100,
-      newThisMonth: parseInt(thisMonthNew[0].count),
-      newLastMonth: parseInt(lastMonthNew[0].count),
-    });
-  } catch (err) {
-    console.error(err.message);
-    res.status(500).json({ error: "Internal server error." });
-  }
+  const { rows } = await query(
+    `SELECT COUNT(*)::int AS total,
+            COUNT(*) FILTER (WHERE segment = 'VIP')::int AS vip,
+            COALESCE(SUM(total_spent), 0)::float8 AS total_spent,
+            COALESCE(SUM(visits), 0)::int AS total_visits,
+            COUNT(*) FILTER (WHERE joined_on >= $1)::int AS new_this_month,
+            COUNT(*) FILTER (WHERE joined_on >= $2 AND joined_on < $1)::int AS new_last_month,
+            COUNT(*) FILTER (WHERE visits >= 3 AND last_visit < $3)::int AS dormant
+     FROM customers WHERE active`,
+    [thisMonth, lastMonth, dormantBefore],
+  );
+  const stats = rows[0];
+  res.json({
+    totalCustomers: stats.total,
+    vipCustomers: stats.vip,
+    avgVisits: stats.total ? Math.round(stats.total_visits / stats.total) : 0,
+    avgSpend: stats.total ? round2(stats.total_spent / stats.total) : 0,
+    totalCLV: round2(stats.total_spent),
+    newThisMonth: stats.new_this_month,
+    newLastMonth: stats.new_last_month,
+    dormantCustomers: stats.dormant,
+  });
 });
 
-// GET /api/customers/growth — monthly new vs returning for chart
 router.get("/growth", async (_req, res) => {
-  try {
-    const { rows } = await query(`
-      SELECT
-        to_char(created_at, 'Mon') AS month,
-        to_char(created_at, 'YYYY-MM') AS sort_key,
-        COUNT(*) AS new_customers
-      FROM customers WHERE active = TRUE AND created_at >= NOW() - INTERVAL '6 months'
-      GROUP BY to_char(created_at, 'Mon'), to_char(created_at, 'YYYY-MM')
-      ORDER BY sort_key
-    `);
+  const reference = today();
+  const firstMonth = addMonths(startOfMonth(reference), -5);
 
-    // For returning, count visits per month
-    const { rows: visitRows } = await query(`
-      SELECT
-        to_char(visit_date, 'Mon') AS month,
-        to_char(visit_date, 'YYYY-MM') AS sort_key,
-        COUNT(DISTINCT customer_id) AS returning_customers
-      FROM customer_visits WHERE visit_date >= NOW() - INTERVAL '6 months'
-      GROUP BY to_char(visit_date, 'Mon'), to_char(visit_date, 'YYYY-MM')
-      ORDER BY sort_key
-    `);
-
-    // Merge into one array
-    const monthMap = {};
-    for (const r of rows) {
-      monthMap[r.sort_key] = { month: r.month, new: parseInt(r.new_customers), returning: 0 };
-    }
-    for (const r of visitRows) {
-      if (!monthMap[r.sort_key]) monthMap[r.sort_key] = { month: r.month, new: 0, returning: 0 };
-      monthMap[r.sort_key].returning = parseInt(r.returning_customers);
-    }
-
-    const growth = Object.entries(monthMap)
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([, v]) => v);
-
-    res.json(growth);
-  } catch (err) {
-    console.error(err.message);
-    res.status(500).json({ error: "Internal server error." });
-  }
+  // "New" joined in the month; "returning" visited in a month after the one they joined.
+  const { rows } = await query(
+    `WITH months AS (
+       SELECT generate_series($1::date, $2::date, INTERVAL '1 month')::date AS month
+     ),
+     joined AS (
+       SELECT date_trunc('month', joined_on)::date AS month, COUNT(*)::int AS n
+       FROM customers WHERE active AND joined_on >= $1 GROUP BY 1
+     ),
+     came_back AS (
+       SELECT date_trunc('month', v.visit_date)::date AS month, COUNT(DISTINCT v.customer_id)::int AS n
+       FROM customer_visits v JOIN customers c ON c.id = v.customer_id
+       WHERE c.active AND v.visit_date >= $1
+         AND date_trunc('month', v.visit_date) > date_trunc('month', c.joined_on)
+       GROUP BY 1
+     )
+     SELECT m.month, COALESCE(j.n, 0) AS joined, COALESCE(r.n, 0) AS came_back
+     FROM months m LEFT JOIN joined j ON j.month = m.month LEFT JOIN came_back r ON r.month = m.month
+     ORDER BY m.month`,
+    [firstMonth, startOfMonth(reference)],
+  );
+  res.json(
+    rows.map((row) => ({
+      month: formatDate(row.month, { month: "short" }),
+      new: row.joined,
+      returning: row.came_back,
+    })),
+  );
 });
 
-// GET /api/customers/:id
-router.get("/:id", async (req, res) => {
-  try {
-    const { rows } = await query("SELECT * FROM customers WHERE id = $1 AND active = TRUE", [req.params.id]);
-    if (!rows.length) return res.status(404).json({ error: "Customer not found." });
-    res.json(mapCustomer(rows[0]));
-  } catch (err) {
-    console.error(err.message);
-    res.status(500).json({ error: "Internal server error." });
-  }
+router.get("/dormant", async (_req, res) => {
+  const { rows } = await query(
+    `SELECT * FROM customers
+     WHERE active AND visits >= 3 AND last_visit < $1
+     ORDER BY total_spent DESC LIMIT 50`,
+    [addDays(today(), -DORMANT_AFTER_DAYS)],
+  );
+  res.json(rows.map(mapCustomer));
 });
 
-// POST /api/customers — create customer
-router.post("/", async (req, res) => {
-  const { name, email, phone, segment, favorite, notes } = req.body;
-  if (!name?.trim()) return res.status(400).json({ error: "Name is required." });
-  if (segment && !VALID_SEGMENTS.includes(segment)) return res.status(400).json({ error: `Segment must be one of: ${VALID_SEGMENTS.join(", ")}` });
-
-  try {
-    const { rows } = await query(`
-      INSERT INTO customers (name, email, phone, segment, favorite, notes)
-      VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-      [name.trim(), email?.trim() || null, phone?.trim() || null,
-        segment || "Normal", favorite?.trim() || null, notes?.trim() || null]
-    );
-    res.status(201).json(mapCustomer(rows[0]));
-  } catch (err) {
-    console.error(err.message);
-    res.status(500).json({ error: "Internal server error." });
-  }
+router.get("/:id", validate({ params: idParams }), async (req, res) => {
+  const { rows } = await query("SELECT * FROM customers WHERE id = $1 AND active", [req.valid.params.id]);
+  if (!rows.length) throw notFound("Customer not found.");
+  res.json(mapCustomer(rows[0]));
 });
 
-// PUT /api/customers/:id — update customer
-router.put("/:id", async (req, res) => {
-  try {
-    const { rows: existing } = await query("SELECT id FROM customers WHERE id = $1 AND active = TRUE", [req.params.id]);
-    if (!existing.length) return res.status(404).json({ error: "Customer not found." });
-
-    const { name, email, phone, segment, favorite, notes } = req.body;
-    if (segment && !VALID_SEGMENTS.includes(segment)) return res.status(400).json({ error: `Segment must be one of: ${VALID_SEGMENTS.join(", ")}` });
-
-    const { rows } = await query(`
-      UPDATE customers SET
-        name = COALESCE($2, name), email = $3, phone = $4,
-        segment = COALESCE($5, segment), favorite = $6, notes = $7
-      WHERE id = $1 RETURNING *`,
-      [req.params.id, name?.trim(), email?.trim() || null, phone?.trim() || null,
-        segment, favorite?.trim() || null, notes?.trim() || null]
-    );
-    res.json(mapCustomer(rows[0]));
-  } catch (err) {
-    console.error(err.message);
-    res.status(500).json({ error: "Internal server error." });
-  }
+router.get("/:id/visits", validate({ params: idParams }), async (req, res) => {
+  const { rows } = await query(
+    `SELECT v.*, o.order_number, o.channel, o.item_count
+     FROM customer_visits v LEFT JOIN orders o ON o.id = v.order_id
+     WHERE v.customer_id = $1 ORDER BY v.visit_date DESC, v.created_at DESC LIMIT 50`,
+    [req.valid.params.id],
+  );
+  res.json(
+    rows.map((row) => ({
+      id: row.id,
+      visitDate: row.visit_date,
+      amountSpent: row.amount_spent,
+      notes: row.notes || "",
+      orderNumber: row.order_number ?? null,
+      channel: row.channel ?? null,
+      itemCount: row.item_count ?? null,
+      createdAt: row.created_at,
+    })),
+  );
 });
 
-// DELETE /api/customers/:id — soft delete
-router.delete("/:id", async (req, res) => {
-  try {
-    const result = await query("UPDATE customers SET active = FALSE WHERE id = $1 AND active = TRUE", [req.params.id]);
-    if (!result.rowCount) return res.status(404).json({ error: "Customer not found." });
-    res.json({ success: true });
-  } catch (err) {
-    console.error(err.message);
-    res.status(500).json({ error: "Internal server error." });
-  }
+router.post("/", validate({ body: customerBody }), async (req, res) => {
+  const body = req.valid.body;
+  await assertEmailFree(body.email);
+  const { rows } = await query(
+    `INSERT INTO customers (name, email, phone, segment, favorite, notes, marketing_opt_in, joined_on)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+    [
+      body.name,
+      body.email ?? null,
+      body.phone,
+      body.segment ?? "Low",
+      body.favorite,
+      body.notes,
+      body.marketingOptIn ?? true,
+      today(),
+    ],
+  );
+  res.status(201).json(mapCustomer(rows[0]));
 });
 
-// POST /api/customers/:id/visit — record a visit (updates visits + totalSpent + lastVisit)
-router.post("/:id/visit", async (req, res) => {
-  const { amount, date, notes } = req.body;
-  const amountSpent = parseFloat(amount) || 0;
-  const visitDate = date || new Date().toISOString().slice(0, 10);
-
-  try {
-    const { rows: existing } = await query("SELECT * FROM customers WHERE id = $1 AND active = TRUE", [req.params.id]);
-    if (!existing.length) return res.status(404).json({ error: "Customer not found." });
-
-    // Insert visit record
-    await query(
-      "INSERT INTO customer_visits (customer_id, visit_date, amount_spent, notes) VALUES ($1, $2, $3, $4)",
-      [req.params.id, visitDate, amountSpent, notes?.trim() || null]
-    );
-
-    // Update customer aggregates
-    const { rows } = await query(`
-      UPDATE customers SET
-        visits = visits + 1,
-        total_spent = total_spent + $2,
-        last_visit = GREATEST(last_visit, $3::date)
-      WHERE id = $1 RETURNING *`,
-      [req.params.id, amountSpent, visitDate]
-    );
-
-    // Auto-upgrade segment based on visits + spend
-    const c = rows[0];
-    let newSegment = c.segment;
-    if (c.visits >= 50 || parseFloat(c.total_spent) >= 1000) newSegment = "VIP";
-    else if (c.visits >= 20 || parseFloat(c.total_spent) >= 400) newSegment = "Regular";
-    else if (c.visits >= 5) newSegment = "Normal";
-    else newSegment = "Low";
-
-    if (newSegment !== c.segment) {
-      await query("UPDATE customers SET segment = $2 WHERE id = $1", [req.params.id, newSegment]);
-      c.segment = newSegment;
-    }
-
-    res.json(mapCustomer(c));
-  } catch (err) {
-    console.error(err.message);
-    res.status(500).json({ error: "Internal server error." });
-  }
+router.put("/:id", validate({ params: idParams, body: customerBody }), async (req, res) => {
+  const { id } = req.valid.params;
+  const body = req.valid.body;
+  await assertEmailFree(body.email, id);
+  const { rows } = await query(
+    `UPDATE customers
+     SET name = $2, email = $3, phone = $4, segment = COALESCE($5, segment), favorite = $6, notes = $7,
+         marketing_opt_in = COALESCE($8, marketing_opt_in)
+     WHERE id = $1 AND active RETURNING *`,
+    [
+      id,
+      body.name,
+      body.email ?? null,
+      body.phone,
+      body.segment ?? null,
+      body.favorite,
+      body.notes,
+      body.marketingOptIn ?? null,
+    ],
+  );
+  if (!rows.length) throw notFound("Customer not found.");
+  res.json(mapCustomer(rows[0]));
 });
 
-// GET /api/customers/:id/visits — visit history for a customer
-router.get("/:id/visits", async (req, res) => {
-  try {
-    const { rows } = await query(
-      "SELECT * FROM customer_visits WHERE customer_id = $1 ORDER BY visit_date DESC LIMIT 50",
-      [req.params.id]
-    );
-    res.json(rows.map((r) => ({
-      id: r.id,
-      visitDate: r.visit_date.toISOString().slice(0, 10),
-      amountSpent: parseFloat(r.amount_spent),
-      notes: r.notes || "",
-      createdAt: r.created_at,
-    })));
-  } catch (err) {
-    console.error(err.message);
-    res.status(500).json({ error: "Internal server error." });
-  }
+router.delete("/:id", validate({ params: idParams }), async (req, res) => {
+  const result = await query("UPDATE customers SET active = FALSE WHERE id = $1 AND active", [
+    req.valid.params.id,
+  ]);
+  if (!result.rowCount) throw notFound("Customer not found.");
+  res.json({ success: true });
+});
+
+router.post("/:id/visit", validate({ params: idParams, body: visitBody }), async (req, res) => {
+  const { id } = req.valid.params;
+  const { amount, notes } = req.valid.body;
+  const date = req.valid.body.date ?? today();
+  if (date > today()) throw badRequest("Visit date cannot be in the future.");
+
+  const customer = await withTransaction(async (client) => {
+    const { rows } = await client.query("SELECT id FROM customers WHERE id = $1 AND active FOR UPDATE", [id]);
+    if (!rows.length) throw notFound("Customer not found.");
+    return recordVisit(client, { customerId: id, date, amount, notes });
+  });
+  res.json(mapCustomer(customer));
 });
 
 export default router;
