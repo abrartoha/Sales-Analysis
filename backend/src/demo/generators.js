@@ -534,13 +534,13 @@ async function salesDrivenEntries(from, to) {
 }
 
 /**
- * Bring the expense side of the ledger up to date: wages from finished
- * roster weeks, fixed overheads, card fees, platform commissions, and the
- * occasional catering job on the income side.
+ * Bring the expense side of the ledger up to date: wages for each finished
+ * day, fixed overheads, card fees, platform commissions, and the occasional
+ * catering job on the income side.
  * @returns {Promise<number>} ledger entries created
  */
 export async function syncLedger(from, today) {
-  const payroll = await postPayroll({ from: startOfWeek(from), through: today });
+  const payroll = await postPayroll({ from, through: today });
   const scheduled = await insertLedgerExpenses(scheduledEntries(from, today));
   const salesDriven = await insertLedgerExpenses(await salesDrivenEntries(from, today));
   return payroll + scheduled + salesDriven;

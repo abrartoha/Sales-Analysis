@@ -65,7 +65,7 @@ async function completeFinishedCampaigns() {
 async function nightlyHousekeeping() {
   await purgeExpiredTokens();
   await completeFinishedCampaigns();
-  // Safety nets: both are normally done at the time of the sale or the week's end.
+  // Safety nets: sales are normally posted as they happen, wages once each day is over.
   await postUnpostedSales();
   await postPayroll();
 }
